@@ -9,23 +9,41 @@ import {
 } from 'lucide-react';
 import { clsx } from 'clsx';
 import { useState } from 'react';
+import { useAuthStore } from '@/store/auth';
 
-const navItems = [
-  { href: '/',           icon: LayoutDashboard, label: 'Dashboard' },
-  { href: '/orders',     icon: ShoppingCart,     label: 'Orders' },
-  { href: '/menu',       icon: UtensilsCrossed,  label: 'Menu' },
-  { href: '/users',      icon: Users,            label: 'Users' },
-  { href: '/reports',    icon: BarChart3,        label: 'Reports' },
-  { href: '/inventory',  icon: PackageSearch,    label: 'Inventory',  flag: 'inventory' },
-  { href: '/compliance', icon: Shield,           label: 'Compliance', flag: 'fbr' },
-  { href: '/loyalty',    icon: Star,             label: 'Loyalty',    flag: 'loyalty' },
-  { href: '/reviews',    icon: MessageSquare,    label: 'Reviews',    flag: 'reviews' },
-  { href: '/settings',   icon: Settings,         label: 'Settings' },
+type RoleKey = 'owner' | 'admin' | 'outlet_manager' | 'manager' | 'accountant' | 'auditor' | 'store_keeper' | 'inventory' | 'brand_hq' | 'brand_manager';
+
+interface NavItem {
+  href: string;
+  icon: React.ElementType;
+  label: string;
+  roles: RoleKey[];
+}
+
+const navItems: NavItem[] = [
+  { href: '/',           icon: LayoutDashboard, label: 'Dashboard',    roles: ['owner','admin','outlet_manager','manager','accountant','auditor','store_keeper','inventory','brand_hq','brand_manager'] },
+  { href: '/orders',     icon: ShoppingCart,     label: 'Orders',       roles: ['owner','admin','outlet_manager','manager','brand_hq','brand_manager'] },
+  { href: '/menu',       icon: UtensilsCrossed,  label: 'Menu',         roles: ['owner','admin','outlet_manager','manager','brand_hq','brand_manager'] },
+  { href: '/users',      icon: Users,            label: 'Users',        roles: ['owner','admin','outlet_manager','manager'] },
+  { href: '/reports',    icon: BarChart3,        label: 'Reports',      roles: ['owner','admin','outlet_manager','manager','accountant','auditor','brand_hq','brand_manager'] },
+  { href: '/inventory',  icon: PackageSearch,    label: 'Inventory',    roles: ['owner','admin','outlet_manager','manager','store_keeper','inventory','brand_hq','brand_manager'] },
+  { href: '/compliance', icon: Shield,           label: 'Compliance',   roles: ['owner','admin','outlet_manager','manager','accountant','auditor'] },
+  { href: '/loyalty',    icon: Star,             label: 'Loyalty',      roles: ['owner','admin','brand_hq','brand_manager'] },
+  { href: '/reviews',    icon: MessageSquare,    label: 'Reviews',      roles: ['owner','admin','outlet_manager','manager','brand_hq','brand_manager'] },
+  { href: '/settings',   icon: Settings,         label: 'Settings',     roles: ['owner','admin','outlet_manager','manager','accountant','auditor','store_keeper','inventory','brand_hq','brand_manager'] },
 ];
+
+function hasAnyRole(userRoles: string[], allowed: RoleKey[]): boolean {
+  return allowed.some((r) => userRoles.includes(r));
+}
 
 export default function Sidebar() {
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
+  const { user } = useAuthStore();
+  const roleKeys = user?.role_keys ?? [];
+
+  const visibleItems = navItems.filter((item) => hasAnyRole(roleKeys, item.roles));
 
   return (
     <aside
@@ -48,7 +66,7 @@ export default function Sidebar() {
 
       {/* Nav items */}
       <nav className="flex-1 space-y-1 overflow-y-auto p-2 scrollbar-thin">
-        {navItems.map(({ href, icon: Icon, label }) => {
+        {visibleItems.map(({ href, icon: Icon, label }) => {
           const isActive = pathname === href || (href !== '/' && pathname.startsWith(href));
           return (
             <Link

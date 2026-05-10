@@ -6,6 +6,7 @@ interface AuthUser {
   email: string;
   tenant_id: string;
   full_name: string;
+  role_keys: string[];
 }
 
 interface AuthState {
