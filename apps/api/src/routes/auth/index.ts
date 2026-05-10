@@ -1,0 +1,212 @@
+/**
+ * apps/api/src/routes/auth/index.ts
+ *
+ * Authentication routes (login / refresh).
+ *
+ * B-005: Tokens are now issued via signAccessToken() from @pos/auth so that
+ * every token carries the correct `aud` / `ctx` claim.
+ *
+ * The login endpoint issues 'dashboard' context tokens because it is used
+ * by the tenant management UI.  POS terminals authenticate via a separate
+ * device-auth flow (see routes/auth/devices.ts) and receive 'pos' tokens.
+ */
+import type { FastifyInstance, FastifyRequest } from "fastify";
+import { z } from "zod";
+import { getDb, sql } from "@pos/db/client";
+import bcrypt from "bcrypt";
+import jwt from "jsonwebtoken";
+import { signAccessToken } from "@pos/auth";
+import { randomUUID } from "crypto";
+import { blockToken } from "../../middleware/auth.ts";
+
+const loginSchema = z.object({
+  body: z.object({
+    email: z.string().email(),
+    password: z.string().min(1),
+  }),
+});
+
+export default async function authRoutes(fastify: FastifyInstance) {
+  // ─── GET /auth/me ──────────────────────────────────────────────────────────
+  // Returns the current user's claims from the JWT token
+  fastify.get("/me", async (request: FastifyRequest, reply) => {
+    const authHeader = request.headers["authorization"];
+    if (!authHeader?.startsWith("Bearer ")) {
+      return reply.code(401).send({ error: "Unauthorized" });
+    }
+
+    const token = authHeader.slice(7);
+    
+    try {
+      // Decode and verify the token
+      const decoded = jwt.verify(token, process.env.JWT_SECRET_DASHBOARD || process.env.JWT_SECRET_POS || "") as Record<string, unknown>;
+      
+      return reply.send({
+        success: true,
+        claims: {
+          sub: decoded.sub,
+          tenant_id: decoded.tenant_id,
+          role_keys: decoded.role_keys || [],
+          outlet_scope: decoded.outlet_scope || "all",
+          ctx: decoded.ctx,
+          aud: decoded.aud,
+        },
+      });
+    } catch (err) {
+      return reply.code(401).send({ error: "Invalid or expired token" });
+    }
+  });
+
+  // ─── POST /auth/logout ─────────────────────────────────────────────────────
+  // B-006: Writes the JTI to the Redis blocklist so the token is immediately
+  // revoked even before its natural expiry.
+  fastify.post("/logout", async (request: FastifyRequest, reply) => {
+    const authHeader = request.headers["authorization"];
+    if (!authHeader?.startsWith("Bearer ")) {
+      // Nothing to revoke — still a success from the client's perspective
+      return reply.send({ success: true });
+    }
+
+    const token = authHeader.slice(7);
+
+    // Decode without verifying — we just need the jti and exp claims.
+    // The token may already be expired; we still want to blocklist it.
+    const decoded = jwt.decode(token) as Record<string, unknown> | null;
+    if (decoded && typeof decoded === "object") {
+      const jti = decoded["jti"] as string | undefined;
+      const exp = decoded["exp"] as number | undefined;
+      if (jti && exp) {
+        const nowSecs = Math.floor(Date.now() / 1000);
+        const ttl = exp - nowSecs;
+        // Only blocklist if the token hasn't already expired naturally
+        if (ttl > 0) {
+          await blockToken(jti, ttl);
+        }
+      }
+    }
+
+    // Clear the refresh token cookie
+    reply.clearCookie("refresh_token", { path: "/api/v1/auth/refresh" });
+    return reply.send({ success: true });
+  });
+
+  // ─── POST /auth/login ──────────────────────────────────────────────────────
+  fastify.post(
+    "/login",
+    {
+      schema: {
+        body: {
+          type: "object",
+          required: ["email", "password"],
+          properties: {
+            email: { type: "string", format: "email" },
+            password: { type: "string", minLength: 1 },
+          },
+        },
+      },
+    },
+    async (request: FastifyRequest, reply) => {
+      try {
+        const input = request.body as any;
+        console.log(`Login attempt for: ${input.email}`);
+        const db = getDb();
+
+        const res = await db.execute(sql`
+          SELECT u.*, array_agg(ur.role_key) as role_keys
+          FROM users u
+          LEFT JOIN user_role_assignments ur ON u.id = ur.user_id
+          WHERE u.email = ${input.email}
+          GROUP BY u.id
+        `);
+
+        const user = res.rows[0] as any;
+        console.log(
+          "User found:",
+          user
+            ? {
+                id: user.id,
+                email: user.email,
+                is_active: user.is_active,
+                is_blocked: user.is_blocked,
+              }
+            : "null",
+        );
+
+        if (!user) {
+          return reply.code(401).send({ error: "Invalid credentials" });
+        }
+
+        // Check active/blocked using snake_case as returned by raw SQL
+        if (user.is_active === false || user.is_blocked === true) {
+          return reply.code(401).send({ error: "Invalid or disabled account" });
+        }
+
+        const isValid = await bcrypt.compare(
+          input.password,
+          user.password_hash,
+        );
+
+        if (!isValid) {
+          return reply.code(401).send({ error: "Invalid credentials" });
+        }
+
+        // B-005: issue a 'dashboard' context token for web/manager login.
+        // The token carries iss:'dine-os', aud:'dashboard', ctx:'dashboard'.
+        const jti = randomUUID();
+
+        const tokenPayload = {
+          sub: user.id as string,
+          tenant_id: user.tenant_id as string,
+          role_keys: (user.role_keys as string[]) || [],
+          outlet_scope: "all" as const,
+          jti,
+        };
+
+        const accessToken = signAccessToken({
+          ctx: "dashboard",
+          payload: tokenPayload,
+          expiresIn: "15m",
+        });
+
+        const refreshToken = signAccessToken({
+          ctx: "dashboard",
+          payload: tokenPayload,
+          expiresIn: "30d",
+        });
+
+        reply.setCookie("refresh_token", refreshToken, {
+          httpOnly: true,
+          secure: process.env["NODE_ENV"] === "production",
+          sameSite: "lax",
+          path: "/api/v1/auth/refresh",
+          maxAge: 30 * 24 * 60 * 60, // 30 days
+        });
+
+        return reply.send({
+          success: true,
+          access_token: accessToken,
+          refresh_token: refreshToken,
+          claims: {
+            iss: "dine-os",
+            aud: "dashboard",
+            ctx: "dashboard",
+            sub: user.id,
+            tenant_id: user.tenant_id,
+            role_keys: user.role_keys || [],
+            outlet_scope: "all",
+            jti,
+          },
+          user: {
+            id: user.id,
+            email: user.email,
+            tenant_id: user.tenant_id,
+            full_name: user.full_name,
+          },
+        });
+      } catch (err: any) {
+        console.error("Login API Error:", err);
+        return reply.code(500).send({ error: "Internal server error" });
+      }
+    },
+  );
+}

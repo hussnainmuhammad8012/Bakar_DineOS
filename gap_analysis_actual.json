@@ -1,0 +1,1806 @@
+[
+  {
+    "id": "GAP-001",
+    "checklist_ref": "A2",
+    "title": "Wastage/Adjustment does not snapshot WAC correctly",
+    "category": "inventory",
+    "severity": "P0",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§7.12",
+      "quote": "Every stock-affecting transaction must store a snapshot of the WAC used"
+    },
+    "code_ref": {
+      "state": "incorrect",
+      "location": "apps/api/src/routes/inventory/index.ts:245",
+      "evidence_from_inventory": "cost_at_movement is hardcoded to 0 instead of current WAC"
+    },
+    "current_behavior": "When adjusting stock manually, the cost_at_movement field in inventory_movements is hardcoded to 0.",
+    "required_behavior": "Manual adjustments must store the current wavg_cost_per_base_unit in the cost_at_movement snapshot to ensure financial history is accurate.",
+    "blast_radius_modules": ["api"],
+    "fix_complexity": "S",
+    "risk_if_unfixed": "Financial COGS reports will show zero cost for adjustments, inflating profit margins incorrectly."
+  },
+  {
+    "id": "GAP-002",
+    "checklist_ref": "A2",
+    "title": "GRN posting snapshots total cost instead of unit WAC",
+    "category": "inventory",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§7.12",
+      "quote": "Every stock-affecting transaction must store a snapshot of the WAC used"
+    },
+    "code_ref": {
+      "state": "incorrect",
+      "location": "apps/api/src/routes/inventory/index.ts:172",
+      "evidence_from_inventory": "cost_at_movement is inserted as qty * unitCost"
+    },
+    "current_behavior": "During a receive operation (GRN), cost_at_movement is incorrectly set to the total cost (qty * unitCost) rather than the prevailing or new WAC per unit.",
+    "required_behavior": "The snapshot must store the unit WAC at the time of the movement so that future calculations can reference the historical per-unit valuation.",
+    "blast_radius_modules": ["api"],
+    "fix_complexity": "S",
+    "risk_if_unfixed": "WAC snapshots are inconsistently defined as totals versus unit costs, corrupting valuation logic."
+  },
+  {
+    "id": "GAP-003",
+    "checklist_ref": "A3",
+    "title": "Inter-branch transfer does not use sender WAC",
+    "category": "inventory",
+    "severity": "P0",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§7.6",
+      "quote": "receiving branch ingests stock at the sending branch's WAC at dispatch time"
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "No transfer logic or transfer table exists"
+    },
+    "current_behavior": "The codebase completely lacks any inter-branch transfer feature, entity, or API endpoint.",
+    "required_behavior": "A transfer workflow must exist, and it must snapshot the sender's WAC at dispatch to serve as the receiving branch's ingestion cost.",
+    "blast_radius_modules": ["api", "db"],
+    "fix_complexity": "XL",
+    "risk_if_unfixed": "Branches cannot transfer stock, forcing manual GRNs that break chain-wide cost accounting."
+  },
+  {
+    "id": "GAP-004",
+    "checklist_ref": "A4",
+    "title": "Negative-stock event flag not emitted",
+    "category": "inventory",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§7.8",
+      "quote": "Negative stock continues to be allowed and flagged"
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "packages/recipe-engine/src/deduction-pipeline.ts:194",
+      "evidence_from_inventory": "Negative stock is allowed (remaining > 0 is handled) but no flag/event is emitted"
+    },
+    "current_behavior": "The deduction pipeline correctly processes inventory into negative values but does not trigger any notification, audit event, or priority flag.",
+    "required_behavior": "When an order deduction pushes an item's current_stock below zero, an explicit flagged event must be created for the Auditor.",
+    "blast_radius_modules": ["recipe_engine", "worker"],
+    "fix_complexity": "S",
+    "risk_if_unfixed": "Negative inventory accumulates silently, hiding theft or recipe misconfiguration."
+  },
+  {
+    "id": "GAP-005",
+    "checklist_ref": "A5",
+    "title": "IN_TRANSIT virtual location completely absent",
+    "category": "inventory",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§7.6",
+      "quote": "incremented at virtual IN_TRANSIT/<TransferId> location"
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "No IN_TRANSIT logic found in schema or codebase"
+    },
+    "current_behavior": "Because inter-branch transfers are missing, the IN_TRANSIT virtual location does not exist in the schema or API.",
+    "required_behavior": "Stock in transit must be assigned to an IN_TRANSIT virtual location so that chain-wide stock reports balance perfectly at all times.",
+    "blast_radius_modules": ["api", "db"],
+    "fix_complexity": "L",
+    "risk_if_unfixed": "If transfers are built without IN_TRANSIT, stock will seemingly disappear during the transport window."
+  },
+  {
+    "id": "GAP-006",
+    "checklist_ref": "A6",
+    "title": "Blind stock count workflow missing",
+    "category": "inventory",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§7.9",
+      "quote": "Blind count is mandatory. During count entry, the counter must NOT see the system quantity"
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "No stock count or variance endpoints exist in apps/api/src/routes/inventory/index.ts"
+    },
+    "current_behavior": "The codebase has manual stock adjustments but no formal stock count workflow (blind count -> variance review -> approval).",
+    "required_behavior": "A blind stock count endpoint must exist that accepts counted quantities without exposing the system's expected quantities to the caller.",
+    "blast_radius_modules": ["api"],
+    "fix_complexity": "L",
+    "risk_if_unfixed": "Staff can use manual adjustments to cover up theft, completely bypassing the blind-count security mechanism."
+  },
+  {
+    "id": "GAP-007",
+    "checklist_ref": "A8",
+    "title": "GRN reversal logic missing",
+    "category": "inventory",
+    "severity": "P0",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§7.12",
+      "quote": "reversal subtracts the original received quantity at the WAC that prevailed at GRN time"
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "No GRN reversal endpoint in inventory routes"
+    },
+    "current_behavior": "There is no API endpoint to reverse a Goods Received Note (purchase receipt).",
+    "required_behavior": "A specific GRN reversal endpoint must subtract stock at the exact WAC that was snapshotted when the GRN was posted.",
+    "blast_radius_modules": ["api"],
+    "fix_complexity": "M",
+    "risk_if_unfixed": "Incorrect GRNs cannot be safely reversed, forcing manual adjustments that corrupt WAC math."
+  },
+  {
+    "id": "GAP-008",
+    "checklist_ref": "B1",
+    "title": "Void path does not enforce pre-kitchen-only constraint",
+    "category": "order_lifecycle",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§12A.1",
+      "quote": "removing the entire order before any kitchen ticket has been sent"
+    },
+    "code_ref": {
+      "state": "incorrect",
+      "location": "apps/api/src/routes/orders/index.ts:532",
+      "evidence_from_inventory": "The DELETE endpoint sets status='voided' without checking if items were sent to kitchen"
+    },
+    "current_behavior": "The void endpoint (DELETE /orders/:id) processes the void unconditionally, without checking the kitchen_status of the order items.",
+    "required_behavior": "The system must reject the void operation if any item has been sent to the kitchen. Such orders must be routed to the Cancel path.",
+    "blast_radius_modules": ["api"],
+    "fix_complexity": "S",
+    "risk_if_unfixed": "Orders already preparing can be voided without proper wastage tracking."
+  },
+  {
+    "id": "GAP-009",
+    "checklist_ref": "B2",
+    "title": "Cancel path completely absent",
+    "category": "order_lifecycle",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§12A.2",
+      "quote": "any item still PENDING → stock is reversed; any item PREPARING, READY, or SERVED → no stock reversal"
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "No POST /orders/:id/cancel endpoint exists"
+    },
+    "current_behavior": "There is no cancellation workflow that performs per-item kitchen-status-aware stock reversal.",
+    "required_behavior": "A cancel endpoint must be implemented that evaluates each item's kitchen state and handles stock reversal appropriately (none for preparing items).",
+    "blast_radius_modules": ["api"],
+    "fix_complexity": "L",
+    "risk_if_unfixed": "Post-kitchen cancellations have no supported workflow, resulting in broken inventory counts."
+  },
+  {
+    "id": "GAP-010",
+    "checklist_ref": "B3",
+    "title": "Refund path completely absent",
+    "category": "order_lifecycle",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§12A.3",
+      "quote": "reversing all or part of an already-paid order… Stock impact: never reversed"
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "No POST /orders/:id/refund endpoint exists"
+    },
+    "current_behavior": "No API endpoint exists for refunding an already paid order.",
+    "required_behavior": "A refund endpoint must be built that processes financial returns without ever reversing inventory stock.",
+    "blast_radius_modules": ["api"],
+    "fix_complexity": "L",
+    "risk_if_unfixed": "Customers cannot be refunded for valid complaints, breaking basic operational capability."
+  },
+  {
+    "id": "GAP-011",
+    "checklist_ref": "B4",
+    "title": "Refund-to-original-tender not enforced",
+    "category": "order_lifecycle",
+    "severity": "P0",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§12.13",
+      "quote": "Refund-to-original-tender is enforced. Cash payment → cash refund. Card → card reversal."
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "Refund logic is missing entirely"
+    },
+    "current_behavior": "Refund logic does not exist, so original tender validation is also completely missing.",
+    "required_behavior": "When refunds are built, they must strictly validate that the refund method matches the payment method recorded in the DB.",
+    "blast_radius_modules": ["api"],
+    "fix_complexity": "M",
+    "risk_if_unfixed": "When refunds are added, omitting this validation opens a massive cash-drawer theft vector."
+  },
+  {
+    "id": "GAP-012",
+    "checklist_ref": "B5",
+    "title": "Cross-tender refund dual-manager approval missing",
+    "category": "order_lifecycle",
+    "severity": "P0",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§12.13",
+      "quote": "dual-manager approval: two distinct manager-tier elevations from two different accounts"
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "No dual-manager authorization logic exists anywhere"
+    },
+    "current_behavior": "The codebase contains no mechanisms for requiring two distinct manager JWTs to authorize a single action.",
+    "required_behavior": "The API must accept and validate two separate override tokens from distinct managers before processing a cross-tender refund.",
+    "blast_radius_modules": ["api"],
+    "fix_complexity": "L",
+    "risk_if_unfixed": "A single compromised manager PIN could be used to authorize fraudulent cash extraction."
+  },
+  {
+    "id": "GAP-013",
+    "checklist_ref": "B7",
+    "title": "Service charge missing from receipt printout",
+    "category": "order_lifecycle",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§1.2.1",
+      "quote": "service_charge is added after tax, separate from tax, and is its own line on the receipt"
+    },
+    "code_ref": {
+      "state": "incorrect",
+      "location": "apps/pos-desktop/src/main/ipc/handlers.ts:252",
+      "evidence_from_inventory": "printReceipt IPC call passes subtotal, discount, gst, and total, but drops service charge"
+    },
+    "current_behavior": "The POS desktop printer handler completely omits the service_charge_pkr field when sending data to the generic ESC/POS adapter.",
+    "required_behavior": "The printReceipt function must pass the service charge to the printer, and it must be rendered as a distinct line item.",
+    "blast_radius_modules": ["pos_desktop"],
+    "fix_complexity": "S",
+    "risk_if_unfixed": "Receipts will not display service charges to customers, causing confusion and legal compliance issues."
+  },
+  {
+    "id": "GAP-014",
+    "checklist_ref": "C1",
+    "title": "Order entity lacks integer version field",
+    "category": "concurrency",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§12.9",
+      "quote": "Every order has an integer version field."
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "packages/db/src/schema/orders.ts:45",
+      "evidence_from_inventory": "Schema defines orders table but has no version or _rev column"
+    },
+    "current_behavior": "The orders table has no integer version field for optimistic concurrency control.",
+    "required_behavior": "Orders must have a version column that increments on every write.",
+    "blast_radius_modules": ["db", "api"],
+    "fix_complexity": "M",
+    "risk_if_unfixed": "No foundation for concurrency control exists, allowing silent overwrites."
+  },
+  {
+    "id": "GAP-015",
+    "checklist_ref": "C2",
+    "title": "409 Conflict rejection on stale order writes missing",
+    "category": "concurrency",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§12.9",
+      "quote": "write is rejected with 409 ConflictStaleVersion"
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "apps/api/src/routes/orders/index.ts:417",
+      "evidence_from_inventory": "PATCH endpoint updates without checking any incoming version parameter"
+    },
+    "current_behavior": "Order updates are applied blindly (last-write-wins) without comparing incoming client versions.",
+    "required_behavior": "The server must check the version and reject stale writes with a 409 status.",
+    "blast_radius_modules": ["api"],
+    "fix_complexity": "M",
+    "risk_if_unfixed": "Waiter and Cashier editing an order simultaneously will corrupt the items list."
+  },
+  {
+    "id": "GAP-016",
+    "checklist_ref": "C3",
+    "title": "Edit-lock with TTL completely absent",
+    "category": "concurrency",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§14.6",
+      "quote": "only one user holds an edit lock at a time. The lock auto-releases after 60 seconds"
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "No lock endpoint or mechanism exists"
+    },
+    "current_behavior": "There is no mechanism to exclusively lock an order for a specific user.",
+    "required_behavior": "An edit-lock endpoint must be implemented that grants a 60-second TTL lock, broadcasting read-only mode to others.",
+    "blast_radius_modules": ["api", "websocket_events"],
+    "fix_complexity": "L",
+    "risk_if_unfixed": "Staff experience chaotic UI behavior if two terminals open the same dine-in order."
+  },
+  {
+    "id": "GAP-017",
+    "checklist_ref": "D2",
+    "title": "Offline order IDs do not use designated format",
+    "category": "offline",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§19.2",
+      "quote": "Offline order IDs follow the format OFF-<BranchCode>-<TerminalId>-<UUIDv4>"
+    },
+    "code_ref": {
+      "state": "incorrect",
+      "location": "apps/pos-desktop/src/main/ipc/handlers.ts:172",
+      "evidence_from_inventory": "Order creation takes `parsed.id` directly, which is validated as length 26 (ULID)"
+    },
+    "current_behavior": "Order IDs generated offline are plain ULIDs, identical to standard IDs, rather than the explicit offline format.",
+    "required_behavior": "Offline-created orders must use the 'OFF-' prefix format to be visually distinct and conflict-free.",
+    "blast_radius_modules": ["pos_desktop", "validators"],
+    "fix_complexity": "S",
+    "risk_if_unfixed": "Staff cannot distinguish offline-generated orders when troubleshooting sync anomalies."
+  },
+  {
+    "id": "GAP-018",
+    "checklist_ref": "D3",
+    "title": "Sync offline orders do not trigger inventory deductions",
+    "category": "offline",
+    "severity": "P0",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§19.3",
+      "quote": "deductions are applied in offline timestamp order to keep WAC computation deterministic"
+    },
+    "code_ref": {
+      "state": "incorrect",
+      "location": "apps/api/src/routes/sync/index.ts:442",
+      "evidence_from_inventory": "Sync upserts orders directly via SQL but never enqueues them for inventory deduction"
+    },
+    "current_behavior": "Orders synced from offline devices are persisted to the database but the inventoryQueue.add('deduct') logic is never called for them.",
+    "required_behavior": "The sync engine must enqueue offline orders for deduction processing, ensuring they are processed in ascending hlc timestamp order.",
+    "blast_radius_modules": ["api", "worker"],
+    "fix_complexity": "L",
+    "risk_if_unfixed": "Sales made offline will literally never deduct inventory, causing massive stock variances."
+  },
+  {
+    "id": "GAP-019",
+    "checklist_ref": "D5",
+    "title": "Loyalty events not queued during offline",
+    "category": "offline",
+    "severity": "P2",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§19.3",
+      "quote": "Offline-created loyalty events are queued and applied after sync"
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "Loyalty functionality doesn't exist"
+    },
+    "current_behavior": "Loyalty system functionality is not implemented, therefore offline queueing is absent.",
+    "required_behavior": "Loyalty point accruals and redemptions must be supported in offline mode by queuing them in the sync outbox.",
+    "blast_radius_modules": ["pos_desktop", "api"],
+    "fix_complexity": "L",
+    "risk_if_unfixed": "Loyalty points earned while internet is down are permanently lost to customers."
+  },
+  {
+    "id": "GAP-021",
+    "checklist_ref": "E2",
+    "title": "Audit hook writes outside of DB transaction",
+    "category": "audit",
+    "severity": "P0",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§18.2",
+      "quote": "Audit write in same DB transaction as event"
+    },
+    "code_ref": {
+      "state": "incorrect",
+      "location": "apps/api/src/middleware/audit-hook.ts:25",
+      "evidence_from_inventory": "Hook fires in onSend, outside the withTenant transaction boundary using getPool"
+    },
+    "current_behavior": "The automated audit hook fires during the Fastify onSend hook, which happens entirely outside the database transaction that executed the business logic.",
+    "required_behavior": "Audit logging must be done via the active ClientBase connection inside the route's transaction to ensure atomicity.",
+    "blast_radius_modules": ["api"],
+    "fix_complexity": "M",
+    "risk_if_unfixed": "If the audit insert fails after the transaction commits, the system loses the audit trail permanently."
+  },
+  {
+    "id": "GAP-022",
+    "checklist_ref": "E3",
+    "title": "Missing mandatory audit event: Cancel executed",
+    "category": "audit",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§18.2",
+      "quote": "Cancel executed (actor, approver, per-item kitchen status, stock reversal decisions, reason, timestamp)"
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "No cancel endpoint exists"
+    },
+    "current_behavior": "Missing entirely.",
+    "required_behavior": "Must be emitted on Cancel",
+    "blast_radius_modules": ["api"],
+    "fix_complexity": "S",
+    "risk_if_unfixed": "Non-compliant with §18.2"
+  },
+  {
+    "id": "GAP-023",
+    "checklist_ref": "E3",
+    "title": "Missing mandatory audit event: Cross-tender refund",
+    "category": "audit",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§18.2",
+      "quote": "Cross-tender refund executed"
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "No refund endpoint exists"
+    },
+    "current_behavior": "Missing entirely.",
+    "required_behavior": "Must be emitted on Refund",
+    "blast_radius_modules": ["api"],
+    "fix_complexity": "S",
+    "risk_if_unfixed": "Non-compliant with §18.2"
+  },
+  {
+    "id": "GAP-024",
+    "checklist_ref": "E3",
+    "title": "Missing mandatory audit event: Pay-in",
+    "category": "audit",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§18.2",
+      "quote": "Pay-in"
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "No pay-in logic exists"
+    },
+    "current_behavior": "Missing entirely.",
+    "required_behavior": "Must be emitted on Pay-in",
+    "blast_radius_modules": ["api"],
+    "fix_complexity": "S",
+    "risk_if_unfixed": "Non-compliant with §18.2"
+  },
+  {
+    "id": "GAP-025",
+    "checklist_ref": "E3",
+    "title": "Missing mandatory audit event: Pay-out",
+    "category": "audit",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§18.2",
+      "quote": "Pay-out"
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "No pay-out logic exists"
+    },
+    "current_behavior": "Missing entirely.",
+    "required_behavior": "Must be emitted on Pay-out",
+    "blast_radius_modules": ["api"],
+    "fix_complexity": "S",
+    "risk_if_unfixed": "Non-compliant with §18.2"
+  },
+  {
+    "id": "GAP-026",
+    "checklist_ref": "E3",
+    "title": "Missing mandatory audit event: Float drop",
+    "category": "audit",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§18.2",
+      "quote": "Float Drop"
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "No float drop logic exists"
+    },
+    "current_behavior": "Missing entirely.",
+    "required_behavior": "Must be emitted on Float drop",
+    "blast_radius_modules": ["api"],
+    "fix_complexity": "S",
+    "risk_if_unfixed": "Non-compliant with §18.2"
+  },
+  {
+    "id": "GAP-027",
+    "checklist_ref": "E3",
+    "title": "Missing mandatory audit event: No-sale",
+    "category": "audit",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§18.2",
+      "quote": "No-sale"
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "No no-sale logic exists"
+    },
+    "current_behavior": "Missing entirely.",
+    "required_behavior": "Must be emitted on No-sale",
+    "blast_radius_modules": ["api"],
+    "fix_complexity": "S",
+    "risk_if_unfixed": "Non-compliant with §18.2"
+  },
+  {
+    "id": "GAP-028",
+    "checklist_ref": "E3",
+    "title": "Missing mandatory audit event: 86 event triggered",
+    "category": "audit",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§18.2",
+      "quote": "86 event triggered"
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "No 86 logic exists"
+    },
+    "current_behavior": "Missing entirely.",
+    "required_behavior": "Must be emitted on 86 trigger",
+    "blast_radius_modules": ["api"],
+    "fix_complexity": "S",
+    "risk_if_unfixed": "Non-compliant with §18.2"
+  },
+  {
+    "id": "GAP-029",
+    "checklist_ref": "E3",
+    "title": "Missing mandatory audit event: 86 event reversed",
+    "category": "audit",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§18.2",
+      "quote": "86 event reversed"
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "No 86 logic exists"
+    },
+    "current_behavior": "Missing entirely.",
+    "required_behavior": "Must be emitted on 86 reversal",
+    "blast_radius_modules": ["api"],
+    "fix_complexity": "S",
+    "risk_if_unfixed": "Non-compliant with §18.2"
+  },
+  {
+    "id": "GAP-030",
+    "checklist_ref": "E3",
+    "title": "Missing mandatory audit event: Z-Report generated",
+    "category": "audit",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§18.2",
+      "quote": "Daily Z-Report generated"
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "No Z-report logic exists"
+    },
+    "current_behavior": "Missing entirely.",
+    "required_behavior": "Must be emitted on Z-Report gen",
+    "blast_radius_modules": ["api"],
+    "fix_complexity": "S",
+    "risk_if_unfixed": "Non-compliant with §18.2"
+  },
+  {
+    "id": "GAP-031",
+    "checklist_ref": "E3",
+    "title": "Missing mandatory audit event: Z-Report signed off",
+    "category": "audit",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§18.2",
+      "quote": "signed off"
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "No Z-report logic exists"
+    },
+    "current_behavior": "Missing entirely.",
+    "required_behavior": "Must be emitted on Z-Report sign-off",
+    "blast_radius_modules": ["api"],
+    "fix_complexity": "S",
+    "risk_if_unfixed": "Non-compliant with §18.2"
+  },
+  {
+    "id": "GAP-032",
+    "checklist_ref": "E3",
+    "title": "Missing mandatory audit event: Stock dispatch",
+    "category": "audit",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§18.2",
+      "quote": "Stock dispatch"
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "No transfer logic exists"
+    },
+    "current_behavior": "Missing entirely.",
+    "required_behavior": "Must be emitted on transfer",
+    "blast_radius_modules": ["api"],
+    "fix_complexity": "S",
+    "risk_if_unfixed": "Non-compliant with §18.2"
+  },
+  {
+    "id": "GAP-033",
+    "checklist_ref": "E3",
+    "title": "Missing mandatory audit event: Stock receipt",
+    "category": "audit",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§18.2",
+      "quote": "receipt"
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "No transfer logic exists"
+    },
+    "current_behavior": "Missing entirely.",
+    "required_behavior": "Must be emitted on transfer",
+    "blast_radius_modules": ["api"],
+    "fix_complexity": "S",
+    "risk_if_unfixed": "Non-compliant with §18.2"
+  },
+  {
+    "id": "GAP-034",
+    "checklist_ref": "E3",
+    "title": "Missing mandatory audit event: Stock discrepancy resolution",
+    "category": "audit",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§18.2",
+      "quote": "discrepancy resolution for inter-branch transfer"
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "No transfer logic exists"
+    },
+    "current_behavior": "Missing entirely.",
+    "required_behavior": "Must be emitted on discrepancy",
+    "blast_radius_modules": ["api"],
+    "fix_complexity": "S",
+    "risk_if_unfixed": "Non-compliant with §18.2"
+  },
+  {
+    "id": "GAP-035",
+    "checklist_ref": "E3",
+    "title": "Missing mandatory audit event: Aggregator order ingestion",
+    "category": "audit",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§18.2",
+      "quote": "Aggregator order ingestion"
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "No aggregator logic exists"
+    },
+    "current_behavior": "Missing entirely.",
+    "required_behavior": "Must be emitted on ingestion",
+    "blast_radius_modules": ["api"],
+    "fix_complexity": "S",
+    "risk_if_unfixed": "Non-compliant with §18.2"
+  },
+  {
+    "id": "GAP-036",
+    "checklist_ref": "E5",
+    "title": "Manager elevation token issuance not audit logged",
+    "category": "audit",
+    "severity": "P0",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§4.7",
+      "quote": "token issuance/consumption logged"
+    },
+    "code_ref": {
+      "state": "incorrect",
+      "location": "apps/pos-desktop/src/main/ipc/handlers.ts:413",
+      "evidence_from_inventory": "pos:pin_override generates JWT but writes no audit log"
+    },
+    "current_behavior": "When a manager enters their PIN to generate an override token, the POS backend grants the token but does not insert any row into the audit table.",
+    "required_behavior": "The issuance of any manager override token must be strictly logged with the manager ID and target device ID.",
+    "blast_radius_modules": ["pos_desktop"],
+    "fix_complexity": "S",
+    "risk_if_unfixed": "Managers can issue override tokens for fraudulent actions without leaving a trace of the issuance."
+  },
+  {
+    "id": "GAP-037",
+    "checklist_ref": "F1",
+    "title": "Pay-in workflow completely missing",
+    "category": "finance",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§12B.1",
+      "quote": "Pay-in workflow"
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "No pay-in endpoints"
+    },
+    "current_behavior": "Missing entirely.",
+    "required_behavior": "Must support pay-in",
+    "blast_radius_modules": ["api"],
+    "fix_complexity": "L",
+    "risk_if_unfixed": "Cash drawer cannot be topped up"
+  },
+  {
+    "id": "GAP-038",
+    "checklist_ref": "F2",
+    "title": "Pay-out workflow completely missing",
+    "category": "finance",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§12B.2",
+      "quote": "Pay-out workflow"
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "No pay-out endpoints"
+    },
+    "current_behavior": "Missing entirely.",
+    "required_behavior": "Must support pay-out",
+    "blast_radius_modules": ["api"],
+    "fix_complexity": "L",
+    "risk_if_unfixed": "Cash drawer cannot expense money"
+  },
+  {
+    "id": "GAP-039",
+    "checklist_ref": "F3",
+    "title": "Float drop with two-person count missing",
+    "category": "finance",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§12B.3",
+      "quote": "Float drop with two-person count"
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "No float drop endpoints"
+    },
+    "current_behavior": "Missing entirely.",
+    "required_behavior": "Must support float drops",
+    "blast_radius_modules": ["api"],
+    "fix_complexity": "L",
+    "risk_if_unfixed": "Cash management broken"
+  },
+  {
+    "id": "GAP-040",
+    "checklist_ref": "F4",
+    "title": "No-sale rate-limit not enforced",
+    "category": "finance",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§12B.4",
+      "quote": "No-sale rate-limit"
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "No no-sale limits logic"
+    },
+    "current_behavior": "Missing entirely.",
+    "required_behavior": "Must limit no-sale button",
+    "blast_radius_modules": ["api"],
+    "fix_complexity": "M",
+    "risk_if_unfixed": "Theft vector via no-sale open"
+  },
+  {
+    "id": "GAP-041",
+    "checklist_ref": "F5",
+    "title": "Blind cash close default absent",
+    "category": "finance",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§12B.5",
+      "quote": "Blind cash close default"
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "No cash close logic"
+    },
+    "current_behavior": "Missing entirely.",
+    "required_behavior": "Must support blind close",
+    "blast_radius_modules": ["api"],
+    "fix_complexity": "M",
+    "risk_if_unfixed": "Cashiers can match drawer to system"
+  },
+  {
+    "id": "GAP-042",
+    "checklist_ref": "F6",
+    "title": "EOD distinct from shift close absent",
+    "category": "finance",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§20",
+      "quote": "EOD/Z-Report distinct from shift close"
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "No EOD logic"
+    },
+    "current_behavior": "Missing entirely.",
+    "required_behavior": "EOD must be separate",
+    "blast_radius_modules": ["api"],
+    "fix_complexity": "L",
+    "risk_if_unfixed": "Operational flow broken"
+  },
+  {
+    "id": "GAP-043",
+    "checklist_ref": "F7",
+    "title": "EOD prerequisites not enforced",
+    "category": "finance",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§20.2",
+      "quote": "EOD prerequisites enforced"
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "No EOD logic"
+    },
+    "current_behavior": "Missing entirely.",
+    "required_behavior": "EOD must block if prerequisites fail",
+    "blast_radius_modules": ["api"],
+    "fix_complexity": "L",
+    "risk_if_unfixed": "Unresolved shifts bypass EOD"
+  },
+  {
+    "id": "GAP-044",
+    "checklist_ref": "F8",
+    "title": "Day reopen missing Owner-level audit-logged action",
+    "category": "finance",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§20.3",
+      "quote": "Day reopen requires Owner-level audit-logged action"
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "No Day reopen logic"
+    },
+    "current_behavior": "Missing entirely.",
+    "required_behavior": "Day reopen must be supported",
+    "blast_radius_modules": ["api"],
+    "fix_complexity": "L",
+    "risk_if_unfixed": "Cannot correct mistakes"
+  },
+  {
+    "id": "GAP-045",
+    "checklist_ref": "G2",
+    "title": "Self-approval prevention completely absent",
+    "category": "rbac",
+    "severity": "P0",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§4.6",
+      "quote": "Self-approval prevention enforced at API layer"
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "No user ID comparison found in manager-action endpoints"
+    },
+    "current_behavior": "There is no middleware or code check that prevents a user from providing their own PIN to approve an action they initiated.",
+    "required_behavior": "The API must compare requested_by and approved_by IDs; if they match, the action must be rejected.",
+    "blast_radius_modules": ["api", "pos_desktop"],
+    "fix_complexity": "M",
+    "risk_if_unfixed": "Managers can bypass dual-control by just approving their own overrides."
+  },
+  {
+    "id": "GAP-046",
+    "checklist_ref": "H1",
+    "title": "Order type 'Aggregator' absent",
+    "category": "aggregator",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§21.3",
+      "quote": "Order type 'Aggregator' exists"
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "No aggregator code exists"
+    },
+    "current_behavior": "Missing entirely.",
+    "required_behavior": "Must support aggregator orders",
+    "blast_radius_modules": ["api"],
+    "fix_complexity": "L",
+    "risk_if_unfixed": "Cannot process foodpanda"
+  },
+  {
+    "id": "GAP-047",
+    "checklist_ref": "H2",
+    "title": "Aggregator config absent",
+    "category": "aggregator",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§21.2",
+      "quote": "Aggregator config (commission, settlement cycle, tax treatment)"
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "No aggregator config table"
+    },
+    "current_behavior": "Missing entirely.",
+    "required_behavior": "Must support aggregator config",
+    "blast_radius_modules": ["api", "db"],
+    "fix_complexity": "M",
+    "risk_if_unfixed": "Missing functionality"
+  },
+  {
+    "id": "GAP-048",
+    "checklist_ref": "H3",
+    "title": "Aggregator reconciliation report absent",
+    "category": "aggregator",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§21.5",
+      "quote": "Aggregator reconciliation report"
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "No aggregator report"
+    },
+    "current_behavior": "Missing entirely.",
+    "required_behavior": "Must support aggregator report",
+    "blast_radius_modules": ["api", "reports_engine"],
+    "fix_complexity": "L",
+    "risk_if_unfixed": "Missing functionality"
+  },
+  {
+    "id": "GAP-049",
+    "checklist_ref": "H4",
+    "title": "Item 86 aggregator checklist absent",
+    "category": "aggregator",
+    "severity": "P2",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§21.6",
+      "quote": "Item 86 surfaces aggregator-update checklist"
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "No item 86 UI/API"
+    },
+    "current_behavior": "Missing entirely.",
+    "required_behavior": "Must support item 86 checklist",
+    "blast_radius_modules": ["pos_desktop"],
+    "fix_complexity": "M",
+    "risk_if_unfixed": "Missing functionality"
+  },
+  {
+    "id": "GAP-050",
+    "checklist_ref": "I1",
+    "title": "Missing Report: Hourly Sales Report",
+    "category": "reporting",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§18.1",
+      "quote": "Each report in §18.1 exists"
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "No reporting module exists"
+    },
+    "current_behavior": "Missing entirely.",
+    "required_behavior": "Must provide this report",
+    "blast_radius_modules": ["reports_engine"],
+    "fix_complexity": "L",
+    "risk_if_unfixed": "No insights"
+  },
+  {
+    "id": "GAP-051",
+    "checklist_ref": "I1",
+    "title": "Missing Report: Product Mix Report",
+    "category": "reporting",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§18.1",
+      "quote": "Each report in §18.1 exists"
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "No reporting module exists"
+    },
+    "current_behavior": "Missing entirely.",
+    "required_behavior": "Must provide this report",
+    "blast_radius_modules": ["reports_engine"],
+    "fix_complexity": "L",
+    "risk_if_unfixed": "No insights"
+  },
+  {
+    "id": "GAP-052",
+    "checklist_ref": "I1",
+    "title": "Missing Report: Void/Cancel/Refund Report",
+    "category": "reporting",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§18.1",
+      "quote": "Each report in §18.1 exists"
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "No reporting module exists"
+    },
+    "current_behavior": "Missing entirely.",
+    "required_behavior": "Must provide this report",
+    "blast_radius_modules": ["reports_engine"],
+    "fix_complexity": "L",
+    "risk_if_unfixed": "No insights"
+  },
+  {
+    "id": "GAP-053",
+    "checklist_ref": "I1",
+    "title": "Missing Report: Discount Report",
+    "category": "reporting",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§18.1",
+      "quote": "Each report in §18.1 exists"
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "No reporting module exists"
+    },
+    "current_behavior": "Missing entirely.",
+    "required_behavior": "Must provide this report",
+    "blast_radius_modules": ["reports_engine"],
+    "fix_complexity": "L",
+    "risk_if_unfixed": "No insights"
+  },
+  {
+    "id": "GAP-054",
+    "checklist_ref": "I1",
+    "title": "Missing Report: Payment Tender Report",
+    "category": "reporting",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§18.1",
+      "quote": "Each report in §18.1 exists"
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "No reporting module exists"
+    },
+    "current_behavior": "Missing entirely.",
+    "required_behavior": "Must provide this report",
+    "blast_radius_modules": ["reports_engine"],
+    "fix_complexity": "L",
+    "risk_if_unfixed": "No insights"
+  },
+  {
+    "id": "GAP-055",
+    "checklist_ref": "I1",
+    "title": "Missing Report: Inventory Valuation Report",
+    "category": "reporting",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§18.1",
+      "quote": "Each report in §18.1 exists"
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "No reporting module exists"
+    },
+    "current_behavior": "Missing entirely.",
+    "required_behavior": "Must provide this report",
+    "blast_radius_modules": ["reports_engine"],
+    "fix_complexity": "L",
+    "risk_if_unfixed": "No insights"
+  },
+  {
+    "id": "GAP-056",
+    "checklist_ref": "I1",
+    "title": "Missing Report: Stock Movement Report",
+    "category": "reporting",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§18.1",
+      "quote": "Each report in §18.1 exists"
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "No reporting module exists"
+    },
+    "current_behavior": "Missing entirely.",
+    "required_behavior": "Must provide this report",
+    "blast_radius_modules": ["reports_engine"],
+    "fix_complexity": "L",
+    "risk_if_unfixed": "No insights"
+  },
+  {
+    "id": "GAP-057",
+    "checklist_ref": "I2",
+    "title": "Missing Report: In-transit stock report",
+    "category": "reporting",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§18",
+      "quote": "Each new report from v2 §18 exists (in-transit"
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "No reporting module exists"
+    },
+    "current_behavior": "Missing entirely.",
+    "required_behavior": "Must provide this report",
+    "blast_radius_modules": ["reports_engine"],
+    "fix_complexity": "L",
+    "risk_if_unfixed": "No insights"
+  },
+  {
+    "id": "GAP-058",
+    "checklist_ref": "I2",
+    "title": "Missing Report: Drawer movement report",
+    "category": "reporting",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§18",
+      "quote": "drawer movement"
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "No reporting module exists"
+    },
+    "current_behavior": "Missing entirely.",
+    "required_behavior": "Must provide this report",
+    "blast_radius_modules": ["reports_engine"],
+    "fix_complexity": "L",
+    "risk_if_unfixed": "No insights"
+  },
+  {
+    "id": "GAP-059",
+    "checklist_ref": "I2",
+    "title": "Missing Report: Z-report history",
+    "category": "reporting",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§18",
+      "quote": "Z-report"
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "No reporting module exists"
+    },
+    "current_behavior": "Missing entirely.",
+    "required_behavior": "Must provide this report",
+    "blast_radius_modules": ["reports_engine"],
+    "fix_complexity": "L",
+    "risk_if_unfixed": "No insights"
+  },
+  {
+    "id": "GAP-060",
+    "checklist_ref": "I2",
+    "title": "Missing Report: Item 86 history",
+    "category": "reporting",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§18",
+      "quote": "item 86 history"
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "No reporting module exists"
+    },
+    "current_behavior": "Missing entirely.",
+    "required_behavior": "Must provide this report",
+    "blast_radius_modules": ["reports_engine"],
+    "fix_complexity": "L",
+    "risk_if_unfixed": "No insights"
+  },
+  {
+    "id": "GAP-061",
+    "checklist_ref": "I2",
+    "title": "Missing Report: Aggregator reconciliation",
+    "category": "reporting",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§18",
+      "quote": "aggregator reconciliation"
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "No reporting module exists"
+    },
+    "current_behavior": "Missing entirely.",
+    "required_behavior": "Must provide this report",
+    "blast_radius_modules": ["reports_engine"],
+    "fix_complexity": "L",
+    "risk_if_unfixed": "No insights"
+  },
+  {
+    "id": "GAP-062",
+    "checklist_ref": "I2",
+    "title": "Missing Report: Cross-tender refund",
+    "category": "reporting",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§18",
+      "quote": "cross-tender refund"
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "No reporting module exists"
+    },
+    "current_behavior": "Missing entirely.",
+    "required_behavior": "Must provide this report",
+    "blast_radius_modules": ["reports_engine"],
+    "fix_complexity": "L",
+    "risk_if_unfixed": "No insights"
+  },
+  {
+    "id": "GAP-063",
+    "checklist_ref": "I2",
+    "title": "Missing Report: Version conflict log",
+    "category": "reporting",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§18",
+      "quote": "version conflict log"
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "No reporting module exists"
+    },
+    "current_behavior": "Missing entirely.",
+    "required_behavior": "Must provide this report",
+    "blast_radius_modules": ["reports_engine"],
+    "fix_complexity": "L",
+    "risk_if_unfixed": "No insights"
+  },
+  {
+    "id": "GAP-064",
+    "checklist_ref": "E3",
+    "title": "Missing mandatory audit event: Audit settings modified",
+    "category": "audit",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§18.2",
+      "quote": "Audit settings modified"
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "No audit settings logic"
+    },
+    "current_behavior": "Missing entirely.",
+    "required_behavior": "Must be emitted on audit settings change",
+    "blast_radius_modules": ["api"],
+    "fix_complexity": "S",
+    "risk_if_unfixed": "Non-compliant with §18.2"
+  },
+  {
+    "id": "GAP-065",
+    "checklist_ref": "E3",
+    "title": "Missing mandatory audit event: Manager override token issued",
+    "category": "audit",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§18.2",
+      "quote": "Manager override token issued"
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "Not logged in override endpoint"
+    },
+    "current_behavior": "Missing entirely.",
+    "required_behavior": "Must be emitted on issuance",
+    "blast_radius_modules": ["api"],
+    "fix_complexity": "S",
+    "risk_if_unfixed": "Non-compliant with §18.2"
+  },
+  {
+    "id": "GAP-066",
+    "checklist_ref": "E3",
+    "title": "Missing mandatory audit event: Offline sync conflict resolution",
+    "category": "audit",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§18.2",
+      "quote": "Offline sync conflict resolution"
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "No resolution endpoint"
+    },
+    "current_behavior": "Missing entirely.",
+    "required_behavior": "Must be emitted on conflict resolution",
+    "blast_radius_modules": ["api"],
+    "fix_complexity": "S",
+    "risk_if_unfixed": "Non-compliant with §18.2"
+  },
+  {
+    "id": "GAP-068",
+    "checklist_ref": "G5",
+    "title": "Auditor write API does not block all writes",
+    "category": "rbac",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§17 rule",
+      "quote": "Auditor write API blocks all writes except flag"
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "The 'auditor' role and its corresponding write-blocking logic do not exist in the API layer."
+    },
+    "current_behavior": "No specific auditor constraints exist in the API layer.",
+    "required_behavior": "Auditor role must only write flags and be blocked from all other mutations.",
+    "blast_radius_modules": ["api"],
+    "fix_complexity": "M",
+    "risk_if_unfixed": "Auditor could modify financial data, breaking compliance."
+  },
+  {
+    "id": "GAP-069",
+    "checklist_ref": "G6",
+    "title": "Kitchen Staff endpoints expose financial fields",
+    "category": "rbac",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "Roles §Critical Rule 6",
+      "quote": "Kitchen Staff endpoints expose zero financial fields"
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "apps/api/src/routes/orders/index.ts:136",
+      "evidence_from_inventory": "No distinct kitchen API exists; KDS uses standard GET /orders which exposes total_pkr and unit_price_pkr."
+    },
+    "current_behavior": "The API does not scrub financial fields from order payloads when queried by Kitchen staff.",
+    "required_behavior": "Kitchen KDS endpoints must explicitly omit or zero out all financial data fields.",
+    "blast_radius_modules": ["api"],
+    "fix_complexity": "S",
+    "risk_if_unfixed": "Kitchen staff can see total revenue and pricing, violating the data privacy rule."
+  },
+  {
+    "id": "GAP-070",
+    "checklist_ref": "G7",
+    "title": "Owner cannot use POS as Cashier",
+    "category": "rbac",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "Roles §Critical Rule 4",
+      "quote": "Owner cannot use POS as Cashier"
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "apps/pos-desktop/src/main/ipc/handlers.ts",
+      "evidence_from_inventory": "No role-gating or blocking mechanism exists during POS login to prevent the Owner role."
+    },
+    "current_behavior": "The Owner role can authenticate into the POS application and execute operational tasks like a cashier.",
+    "required_behavior": "The POS login flow must strictly block users holding the 'Owner' role.",
+    "blast_radius_modules": ["pos_desktop", "api"],
+    "fix_complexity": "S",
+    "risk_if_unfixed": "Owner acts as cashier, breaking separation of duties and creating audit blind spots."
+  },
+  {
+    "id": "GAP-071",
+    "checklist_ref": "J1",
+    "title": "Tenant boundary at request layer",
+    "category": "tenancy",
+    "severity": "P0",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "SaaS",
+      "quote": "Tenant boundary at request layer (every query scoped)"
+    },
+    "code_ref": {
+      "state": "partial",
+      "location": "apps/api/src/routes/sync/index.ts:334",
+      "evidence_from_inventory": "The withTenant helper exists and is used in some routes, but a global middleware enforcing it uniformly across all request boundaries is incomplete."
+    },
+    "current_behavior": "Tenant context is extracted via Auth middleware, but enforcement is left to individual route handlers manually invoking withTenant.",
+    "required_behavior": "Tenant boundaries must be enforced globally at the request layer via middleware or strict RLS wrapper policies.",
+    "blast_radius_modules": ["api", "db"],
+    "fix_complexity": "M",
+    "risk_if_unfixed": "A missed withTenant call in a single new route causes cross-tenant data leaks."
+  },
+  {
+    "id": "GAP-074",
+    "checklist_ref": "J4",
+    "title": "License/subscription enforced at feature-gate boundary",
+    "category": "licensing",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "SaaS",
+      "quote": "License/subscription enforced at feature-gate boundary, not just UI"
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "No subscription validation logic exists in API middleware or route handlers."
+    },
+    "current_behavior": "The API allows full access to all features regardless of the client's subscription status or tier.",
+    "required_behavior": "API middleware must validate the current tenant's subscription tier and reject access to gated features with a 403.",
+    "blast_radius_modules": ["api"],
+    "fix_complexity": "M",
+    "risk_if_unfixed": "Clients can continue using premium features even after their subscription lapses or if on lower tiers."
+  },
+  {
+    "id": "GAP-076",
+    "checklist_ref": "C2",
+    "title": "Offline sync conflict doesn't return 409",
+    "category": "concurrency",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§12.9",
+      "quote": "write is rejected with 409 ConflictStaleVersion"
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "Missing 409"
+    },
+    "current_behavior": "Sync push handles conflicts with server-wins but does not trigger 409 API response.",
+    "required_behavior": "Must return 409 on stale version.",
+    "blast_radius_modules": ["api"],
+    "fix_complexity": "M",
+    "risk_if_unfixed": "Stale writes"
+  },
+  {
+    "id": "GAP-077",
+    "checklist_ref": "E3",
+    "title": "Missing mandatory audit event: Cancel requested",
+    "category": "audit",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§18.2",
+      "quote": "Cancel executed (actor, approver"
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "Missing"
+    },
+    "current_behavior": "Missing entirely.",
+    "required_behavior": "Must log cancel",
+    "blast_radius_modules": ["api"],
+    "fix_complexity": "M",
+    "risk_if_unfixed": "Missing audit"
+  },
+  {
+    "id": "GAP-078",
+    "checklist_ref": "I1",
+    "title": "Missing Report: Manager Override Report",
+    "category": "reporting",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§18.1",
+      "quote": "Each report in §18.1 exists"
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "Missing"
+    },
+    "current_behavior": "Missing entirely.",
+    "required_behavior": "Must provide report",
+    "blast_radius_modules": ["reports_engine"],
+    "fix_complexity": "M",
+    "risk_if_unfixed": "Missing reporting"
+  },
+  {
+    "id": "GAP-079",
+    "checklist_ref": "E4",
+    "title": "Self-approval-blocked events not audit-logged",
+    "category": "audit",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§4.6",
+      "quote": "The attempt is itself audit-logged with actor, action, target record, and timestamp."
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "Self-approval prevention is missing, thus the audit logging is missing."
+    },
+    "current_behavior": "Because self-approval prevention is not implemented, the system does not log blocked self-approval attempts.",
+    "required_behavior": "When self-approval is attempted and blocked, the system must create an audit log entry recording the attempt.",
+    "blast_radius_modules": ["api", "auth"],
+    "fix_complexity": "S",
+    "risk_if_unfixed": "Auditors cannot identify staff attempting to bypass dual-control rules."
+  },
+  {
+    "id": "GAP-081",
+    "checklist_ref": "G3",
+    "title": "Manager elevation token model absent",
+    "category": "rbac",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§4.7",
+      "quote": "Manager elevation token (TTL-based) as the formal model behind manager PIN approvals"
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "No elevation token generation or TTL logic in the auth module."
+    },
+    "current_behavior": "The system lacks a formal, TTL-based manager elevation token mechanism for authorizing restricted actions.",
+    "required_behavior": "Manager PIN approvals must generate a short-lived elevation token scoped to specific actions and terminals.",
+    "blast_radius_modules": ["auth", "api", "pos_desktop"],
+    "fix_complexity": "L",
+    "risk_if_unfixed": "Unrestricted manager overrides can be exploited or left open, compromising security."
+  },
+  {
+    "id": "GAP-082",
+    "checklist_ref": "D4",
+    "title": "Conflicting offline orders not preserved for manager resolution",
+    "category": "offline",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§19.3",
+      "quote": "Conflicting offline orders are still persisted — the Branch Manager resolves whether to keep, refund, or correct."
+    },
+    "code_ref": {
+      "state": "partial",
+      "location": "apps/api/src/routes/sync/index.ts:466",
+      "evidence_from_inventory": "Conflicts are logged to conflict_logs but not saved to the orders table for resolution."
+    },
+    "current_behavior": "The sync engine logs conflicting payloads into the conflict_logs table but drops the conflicting order from the main orders table.",
+    "required_behavior": "The system must persist the actual order in a conflict state so the Branch Manager can review and resolve it.",
+    "blast_radius_modules": ["api", "sync_protocol"],
+    "fix_complexity": "M",
+    "risk_if_unfixed": "Legitimate offline transactions might be permanently lost due to sync conflicts."
+  },
+  {
+    "id": "GAP-083",
+    "checklist_ref": "E3",
+    "title": "Missing mandatory audit event: User login",
+    "category": "audit",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§18.2",
+      "quote": "User login"
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "No login audit log found"
+    },
+    "current_behavior": "Missing entirely.",
+    "required_behavior": "Must be emitted on login",
+    "blast_radius_modules": ["auth"],
+    "fix_complexity": "S",
+    "risk_if_unfixed": "Non-compliant with §18.2"
+  },
+  {
+    "id": "GAP-084",
+    "checklist_ref": "E3",
+    "title": "Missing mandatory audit event: User logout",
+    "category": "audit",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§18.2",
+      "quote": "User logout"
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "No logout audit log found"
+    },
+    "current_behavior": "Missing entirely.",
+    "required_behavior": "Must be emitted on logout",
+    "blast_radius_modules": ["auth"],
+    "fix_complexity": "S",
+    "risk_if_unfixed": "Non-compliant with §18.2"
+  },
+  {
+    "id": "GAP-085",
+    "checklist_ref": "E3",
+    "title": "Receipt reprint watermark and audit logging absent",
+    "category": "audit",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide_v2",
+      "section": "§20.5",
+      "quote": "Any reprint of a customer receipt prints with a visible DUPLICATE watermark... Every reprint is audit-logged (actor, original order, terminal, timestamp)."
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "No reprint tracking or watermark logic in printer adapters or audit hooks."
+    },
+    "current_behavior": "Receipts can be reprinted unlimited times with no watermark and no audit trail.",
+    "required_behavior": "Every reprint must render a visible DUPLICATE watermark on the thermal output and create an audit log entry with actor, original order ID, terminal, and timestamp.",
+    "blast_radius_modules": ["printer", "api", "pos_desktop"],
+    "fix_complexity": "S",
+    "risk_if_unfixed": "Untracked reprints enable fake-receipt fraud; auditors cannot detect reprint abuse."
+  },
+  {
+    "id": "GAP-086",
+    "checklist_ref": "F2",
+    "title": "Wastage pattern alert automation absent",
+    "category": "alerts",
+    "severity": "P1",
+    "guide_ref": {
+      "document": "operational_guide",
+      "section": "§8.4",
+      "quote": "If the same inventory item is wasted more than N times in a 7-day period by the same staff member (N is configurable, default: 3), the system generates a Pattern Alert to the Owner and Branch Manager."
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "No scheduled job or event handler analyzing wastage frequency patterns."
+    },
+    "current_behavior": "Wastage entries are stored but no automated pattern detection runs against them.",
+    "required_behavior": "A background worker must periodically analyze wastage entries and generate alerts when per-staff-member per-item frequency exceeds the configurable threshold within a rolling 7-day window. Additional alert for total daily branch wastage cost exceeding threshold.",
+    "blast_radius_modules": ["worker", "api", "db"],
+    "fix_complexity": "M",
+    "risk_if_unfixed": "Systematic theft disguised as wastage goes undetected; the Auditor role cannot fulfill its fraud-detection mandate per §17.3."
+  },
+  {
+    "id": "GAP-087",
+    "checklist_ref": "C4",
+    "title": "Held order auto-cancel timeout not implemented",
+    "category": "order_lifecycle",
+    "severity": "P2",
+    "guide_ref": {
+      "document": "operational_guide",
+      "section": "§12.10",
+      "quote": "Held orders auto-cancel after a configurable timeout (default: 30 minutes). Cashier is notified 5 minutes before timeout."
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "No timer or scheduled job for held order expiry."
+    },
+    "current_behavior": "Orders placed on hold remain indefinitely until manually resumed or discarded.",
+    "required_behavior": "A background timer must auto-cancel held orders after the configurable timeout (default 30 min), with a 5-minute warning notification to the Cashier. Cancellation must be audit-logged.",
+    "blast_radius_modules": ["api", "pos_desktop", "worker"],
+    "fix_complexity": "S",
+    "risk_if_unfixed": "Held orders accumulate indefinitely, cluttering the order list and potentially holding table assignments."
+  },
+  {
+    "id": "GAP-088",
+    "checklist_ref": "C5",
+    "title": "Reservation no-show automation absent",
+    "category": "reservations",
+    "severity": "P2",
+    "guide_ref": {
+      "document": "operational_guide",
+      "section": "§11.3",
+      "quote": "If the customer does not arrive within the configurable no-show window (default: 15 minutes after reservation time), the system flags the reservation as potential no-show and sends a notification to the Branch Manager."
+    },
+    "code_ref": {
+      "state": "absent",
+      "location": "ABSENT",
+      "evidence_from_inventory": "No scheduled job or timer for reservation no-show detection."
+    },
+    "current_behavior": "Reservations remain in CONFIRMED status indefinitely if the customer never arrives.",
+    "required_behavior": "A background process must check active reservations past their no-show window and automatically flag them as NO_SHOW with a notification to the Branch Manager for table release decision.",
+    "blast_radius_modules": ["api", "worker"],
+    "fix_complexity": "S",
+    "risk_if_unfixed": "Tables remain locked as RESERVED indefinitely, reducing seating capacity during peak hours."
+  }
+]

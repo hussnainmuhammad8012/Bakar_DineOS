@@ -1,0 +1,19 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "ESNext",
+    "target": "ES2022",
+    "jsx": "react-jsx",
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "paths": {
+      "@pos/ipc-contracts": ["../../packages/ipc-contracts/src/index.ts"],
+      "@pos/sync-protocol": ["../../packages/sync-protocol/src/index.ts"],
+      "@pos/types": ["../../packages/types/src/index.ts"],
+      "@pos/ui-pos": ["../../packages/ui-pos/src/index.tsx"],
+      "@pos/printer": ["../../packages/printer/src/index.ts"]
+    }
+  },
+  "include": ["src/**/*"],
+  "exclude": ["node_modules", "dist"]
+}

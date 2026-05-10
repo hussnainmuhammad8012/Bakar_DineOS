@@ -1,0 +1,298 @@
+/*
+ * @pos/ui-pos — Design System Tokens
+ * Pakistan-context POS color, typography, spacing, motion.
+ *
+ * Audit reference: docs/REBUILD_PLAN.md POS-001.
+ * Previous app.css used ad-hoc hex with no semantic meaning (red for
+ * "void" AND "occupied table" was a known confusion source). All tokens
+ * here are SEMANTIC — pick by intent, not by visual.
+ *
+ * Usage:
+ *   import '@pos/ui-pos/tokens.css';
+ *   .my-button { background: var(--c-action-primary); }
+ */
+
+:root {
+  /* ─── Brand & action colors ─────────────────────────────────────────────── */
+  /* Royal Pakistan Green — primary affirmative actions: SAVE / PAY / CONFIRM. */
+  --c-action-primary:        #1F7A4D;
+  --c-action-primary-hover:  #2A8F5D;
+  --c-action-primary-pressed:#175A39;
+  --c-action-primary-fg:     #FFFFFF;
+
+  /* Currency Gold — money: totals, denominations, cash drawer. Never CTA. */
+  --c-action-money:          #C49A2A;
+  --c-action-money-hover:    #D9AC36;
+  --c-action-money-pressed:  #9F7E1F;
+  --c-action-money-fg:       #1A1A1A;
+
+  /* Neutral/secondary actions — HOLD, REMARKS, cancel. */
+  --c-action-neutral:        #2E3347;
+  --c-action-neutral-hover:  #3A4059;
+  --c-action-neutral-fg:     #F0F2F8;
+
+  /* Destructive — ONLY for genuine destructive actions (void, delete). */
+  --c-action-destructive:    #B91C1C;
+  --c-action-destructive-hover: #DC2626;
+  --c-action-destructive-fg: #FFFFFF;
+
+  /* ─── Status colors (state, not actions) ─────────────────────────────────────── */
+  --c-status-open:           #22C55E;
+  --c-status-open-bg:        rgba(34, 197, 94, 0.12);
+  --c-status-busy:           #F59E0B;
+  --c-status-busy-bg:        rgba(245, 158, 11, 0.14);
+  --c-status-error:          #DC2626;
+  --c-status-error-bg:       rgba(220, 38, 38, 0.12);
+  --c-status-print:          #0EA5E9;
+  --c-status-print-bg:       rgba(14, 165, 233, 0.14);
+
+  /* ─── Table-state colors (DISTINCT from action+status semantics) ───────────── */
+  /* Cashier never reads "red table" as "error" — different shades. */
+  --c-table-free:            #16A34A;
+  --c-table-occupied:        #991B1B;
+  --c-table-reserved:        #B45309;
+  --c-table-bill-printed:    #1D4ED8;
+  --c-table-out-of-service:  #525C75;
+
+  /* ─── Surface colors (dark mode default) ──────────────────────────────────── */
+  --c-bg:                    #0F1117;
+  --c-bg-elevated:           #151823;
+  --c-surface:               #1A1D27;
+  --c-surface-2:             #22263A;
+  --c-surface-3:             #2A2F45;
+  --c-border:                #2E3347;
+  --c-border-strong:         #3D4360;
+  --c-divider:               rgba(255, 255, 255, 0.06);
+
+  /* ─── Text ─────────────────────────────────────────────────────────────── */
+  --c-text-primary:          #F0F2F8;
+  --c-text-secondary:        #C5CAD8;
+  --c-text-muted:            #8891AA;
+  --c-text-disabled:         #5A6175;
+  --c-text-on-money:         #1A1A1A;
+  --c-text-link:             #93C5FD;
+
+  /* ─── Typography ─────────────────────────────────────────────────────────── */
+  --font-sans:  'Inter', 'Inter Variable', 'Segoe UI', system-ui, sans-serif;
+  --font-mono:  'JetBrains Mono', 'Roboto Mono', ui-monospace, monospace;
+  --font-urdu:  'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', serif;
+
+  --fs-xs:    11px;
+  --fs-sm:    13px;
+  --fs-base:  15px;
+  --fs-md:    17px;
+  --fs-lg:    20px;
+  --fs-xl:    24px;
+  --fs-2xl:   30px;
+  --fs-3xl:   40px;
+
+  --fw-regular:  400;
+  --fw-medium:   500;
+  --fw-semibold: 600;
+  --fw-bold:     700;
+  --fw-black:    900;
+
+  --lh-tight:  1.2;
+  --lh-normal: 1.5;
+  --lh-loose:  1.7;
+
+  --feature-numbers: "tnum" on, "lnum" on;
+
+  /* ─── Spacing ──────────────────────────────────────────────────────────────── */
+  --space-1:  4px;
+  --space-2:  8px;
+  --space-3:  12px;
+  --space-4:  16px;
+  --space-5:  24px;
+  --space-6:  32px;
+  --space-7:  48px;
+  --space-8:  64px;
+
+  /* ─── Touch sizing (POS-specific) ──────────────────────────────────────────── */
+  --touch-min:        44px;
+  --touch-target:     60px;
+  --touch-primary:    72px;
+  --touch-keypad:     80px;
+
+  /* ─── Radii ────────────────────────────────────────────────────────────────── */
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-pill: 999px;
+
+  /* ─── Elevation ────────────────────────────────────────────────────────────── */
+  --shadow-sm:    0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-md:    0 4px 12px rgba(0, 0, 0, 0.45);
+  --shadow-lg:    0 8px 32px rgba(0, 0, 0, 0.55);
+  --shadow-modal: 0 16px 64px rgba(0, 0, 0, 0.7);
+
+  /* ─── Motion ───────────────────────────────────────────────────────────────── */
+  --motion-fast:  100ms;
+  --motion-base:  180ms;
+  --motion-slow:  300ms;
+  --easing-standard:    cubic-bezier(0.2, 0, 0.2, 1);
+  --easing-emphasized:  cubic-bezier(0.2, 0, 0, 1);
+
+  /* ─── Z-index layers ──────────────────────────────────────────────────────────── */
+  --z-base:        1;
+  --z-sticky:      10;
+  --z-overlay:     100;
+  --z-modal:       500;
+  --z-toast:       1000;
+  --z-banner:      1100;
+
+  /* ─── Safe-area insets (tablet kiosks) ──────────────────────────────────────── */
+  --safe-top:    env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left:   env(safe-area-inset-left, 0px);
+  --safe-right:  env(safe-area-inset-right, 0px);
+}
+
+/* ─── Light mode override ─────────────────────────────────────────────────────────── */
+[data-theme="light"] {
+  --c-bg:              #F7F8FB;
+  --c-bg-elevated:     #FFFFFF;
+  --c-surface:         #FFFFFF;
+  --c-surface-2:       #F1F3F8;
+  --c-surface-3:       #E6E9F1;
+  --c-border:          #DDE2EC;
+  --c-border-strong:   #C2C9D6;
+  --c-divider:         rgba(0, 0, 0, 0.06);
+  --c-text-primary:    #0F1117;
+  --c-text-secondary:  #2E3347;
+  --c-text-muted:      #5A6175;
+  --c-text-disabled:   #A1A8BD;
+}
+
+/* ─── RTL (Urdu) ──────────────────────────────────────────────────────────────────── */
+/* Layouts flip; numbers stay LTR (Pakistani receipts use Western-Arabic digits). */
+[dir="rtl"] {
+  direction: rtl;
+  text-align: right;
+}
+[dir="rtl"] .num,
+[dir="rtl"] .price,
+[dir="rtl"] .total {
+  direction: ltr;
+  unicode-bidi: embed;
+}
+
+/* ─── Reduced motion ────────────────────────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-fast: 0ms;
+    --motion-base: 0ms;
+    --motion-slow: 0ms;
+  }
+}
+
+/* ─── Number formatting helpers ───────────────────────────────────────────────────── */
+.num,
+.price,
+.total {
+  font-feature-settings: var(--feature-numbers);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* ─── Convenience semantic classes ────────────────────────────────────────────────── */
+.bg-surface     { background: var(--c-surface); }
+.bg-surface-2   { background: var(--c-surface-2); }
+.text-primary   { color: var(--c-text-primary); }
+.text-secondary { color: var(--c-text-secondary); }
+.text-muted     { color: var(--c-text-muted); }
+
+.btn-primary {
+  background: var(--c-action-primary);
+  color: var(--c-action-primary-fg);
+  min-height: var(--touch-primary);
+  border-radius: var(--radius-md);
+  font-weight: var(--fw-bold);
+  letter-spacing: 0.5px;
+  transition: background var(--motion-fast) var(--easing-standard);
+  border: none;
+  cursor: pointer;
+}
+.btn-primary:hover:not(:disabled)   { background: var(--c-action-primary-hover); }
+.btn-primary:active:not(:disabled)  { background: var(--c-action-primary-pressed); }
+.btn-primary:disabled               { opacity: 0.4; cursor: not-allowed; }
+
+.btn-money {
+  background: var(--c-action-money);
+  color: var(--c-action-money-fg);
+  min-height: var(--touch-target);
+  border-radius: var(--radius-md);
+  font-weight: var(--fw-bold);
+  border: none;
+  cursor: pointer;
+}
+.btn-money:hover:not(:disabled)  { background: var(--c-action-money-hover); }
+.btn-money:active:not(:disabled) { background: var(--c-action-money-pressed); }
+
+.btn-neutral {
+  background: var(--c-action-neutral);
+  color: var(--c-action-neutral-fg);
+  min-height: var(--touch-target);
+  border-radius: var(--radius-md);
+  font-weight: var(--fw-semibold);
+  border: 1px solid var(--c-border);
+  cursor: pointer;
+}
+.btn-neutral:hover:not(:disabled) { background: var(--c-action-neutral-hover); }
+
+.btn-destructive {
+  background: var(--c-action-destructive);
+  color: var(--c-action-destructive-fg);
+  min-height: var(--touch-target);
+  border-radius: var(--radius-md);
+  font-weight: var(--fw-bold);
+  border: none;
+  cursor: pointer;
+}
+.btn-destructive:hover:not(:disabled) { background: var(--c-action-destructive-hover); }
+
+.badge-status-open  { background: var(--c-status-open-bg);  color: var(--c-status-open);  padding: 2px 8px; border-radius: var(--radius-pill); font-size: var(--fs-xs); font-weight: var(--fw-semibold); }
+.badge-status-busy  { background: var(--c-status-busy-bg);  color: var(--c-status-busy);  padding: 2px 8px; border-radius: var(--radius-pill); font-size: var(--fs-xs); font-weight: var(--fw-semibold); }
+.badge-status-error { background: var(--c-status-error-bg); color: var(--c-status-error); padding: 2px 8px; border-radius: var(--radius-pill); font-size: var(--fs-xs); font-weight: var(--fw-semibold); }
+.badge-status-print { background: var(--c-status-print-bg); color: var(--c-status-print); padding: 2px 8px; border-radius: var(--radius-pill); font-size: var(--fs-xs); font-weight: var(--fw-semibold); }
+
+.table-tile               { min-height: var(--touch-keypad); border-radius: var(--radius-md); padding: var(--space-3); display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; transition: transform var(--motion-fast); }
+.table-tile:active        { transform: scale(0.97); }
+.table-tile.is-free       { background: var(--c-table-free);          color: #fff; }
+.table-tile.is-occupied   { background: var(--c-table-occupied);      color: #fff; }
+.table-tile.is-reserved   { background: var(--c-table-reserved);      color: #fff; }
+.table-tile.is-bill-printed { background: var(--c-table-bill-printed); color: #fff; }
+.table-tile.is-out-of-service { background: var(--c-table-out-of-service); color: rgba(255,255,255,0.7); }
+
+/* Persistent offline banner (POS-006). */
+.offline-banner {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-banner);
+  background: var(--c-status-busy);
+  color: #1a1a1a;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  font-weight: var(--fw-semibold);
+  font-size: var(--fs-sm);
+  padding-top: var(--safe-top);
+}
+
+/* Price displays — always large, tabular, money color. */
+.price-grand {
+  font-size: var(--fs-3xl);
+  font-weight: var(--fw-black);
+  color: var(--c-action-money);
+  font-feature-settings: var(--feature-numbers);
+  font-variant-numeric: tabular-nums;
+}
+.price-line {
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
+  font-feature-settings: var(--feature-numbers);
+  font-variant-numeric: tabular-nums;
+}

@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dine-OS POS</title>
+  <!-- Preload Inter font for offline operation -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin />
+</head>
+<body>
+  <script>
+    window.addEventListener('error', (event) => {
+      document.body.innerHTML += `<div style="color:red; padding:20px; z-index:9999; position:absolute; top:0; background:white; width:100%;">
+        <h3>Runtime Error</h3>
+        <pre>${event.error?.stack || event.message}</pre>
+      </div>`;
+    });
+    window.addEventListener('unhandledrejection', (event) => {
+      document.body.innerHTML += `<div style="color:red; padding:20px; z-index:9999; position:absolute; top:0; background:white; width:100%;">
+        <h3>Unhandled Promise Rejection</h3>
+        <pre>${event.reason?.stack || event.reason}</pre>
+      </div>`;
+    });
+  </script>
+  <div id="root"></div>
+  <script type="module" src="/src/renderer/main.tsx"></script>
+</body>
+</html>

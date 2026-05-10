@@ -1,0 +1,26 @@
+{
+  "name": "@pos/feature-flags",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./server": "./src/server.ts",
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src --ext .ts",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@pos/db": "workspace:*",
+    "drizzle-orm": "^0.31.4",
+    "@pos/types": "workspace:*",
+    "@pos/logger": "workspace:*"
+  },
+  "devDependencies": {
+    "@pos/config": "workspace:*",
+    "typescript": "^5.4.5",
+    "vitest": "^1.6.0"
+  }
+}

@@ -1,0 +1,31 @@
+{
+  your-domain.com {
+    # Dashboard (Next.js)
+    handle /api/* {
+      reverse_proxy api:3001
+    }
+
+    handle {
+      reverse_proxy dashboard:3000
+    }
+
+    # HSTS headers
+    header {
+      Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+      X-Content-Type-Options nosniff
+      X-Frame-Options DENY
+      Referrer-Policy strict-origin-when-cross-origin
+    }
+  }
+
+  # Superadmin on a separate subdomain
+  admin.your-domain.com {
+    reverse_proxy superadmin-api:3002
+
+    header {
+      Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+      X-Content-Type-Options nosniff
+      X-Frame-Options DENY
+    }
+  }
+}

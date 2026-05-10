@@ -1,0 +1,146 @@
+/**
+ * @pos/design-system - tokens.css
+ * 
+ * Part 15.1 — Design Tokens
+ * Variables dynamically overridable by tenant theme configs.
+ */
+
+:root {
+  /* Default Theme: Light Mode */
+  --color-neutral-0:   #FFFFFF;
+  --color-neutral-50:  #F8FAFC;
+  --color-neutral-100: #F1F5F9;
+  --color-neutral-200: #E2E8F0;
+  --color-neutral-300: #CBD5E1;
+  --color-neutral-400: #94A3B8;
+  --color-neutral-500: #64748B;
+  --color-neutral-600: #475569;
+  --color-neutral-700: #334155;
+  --color-neutral-800: #1E293B;
+  --color-neutral-900: #0F172A;
+
+  /* Semantic Variables (Light) */
+  --bg-canvas:        var(--color-neutral-50);
+  --bg-surface:       var(--color-neutral-0);
+  --bg-elevated:      var(--color-neutral-0);
+  --bg-muted:         var(--color-neutral-100);
+  --border-default:   var(--color-neutral-200);
+  --border-strong:    var(--color-neutral-300);
+  --text-primary:     var(--color-neutral-900);
+  --text-secondary:   var(--color-neutral-600);
+  --text-muted:       var(--color-neutral-500);
+  --text-inverse:     var(--color-neutral-0);
+
+  /* Intent Tokens */
+  --intent-success:   #16A34A; /* confirmed, paid, on-track */
+  --intent-info:      #0284C7; /* delivery, neutral status */
+  --intent-warning:   #D97706; /* SLA warning, low stock */
+  --intent-danger:    #DC2626; /* error, void, refund, expired */
+  --intent-pending:   #F59E0B; /* awaiting, sync pending */
+  --intent-deal:      #0D9488; /* active deal, promo */
+  
+  /* Table Status Intents */
+  --intent-occupied:  #DC2626; /* table occupied (red) */
+  --intent-free:      #16A34A; /* table free (green) */
+  --intent-reserved:  #D97706; /* table reserved (amber) */
+  --intent-billed:    #0284C7; /* table billed, awaiting payment */
+  --intent-oos:       var(--color-neutral-400); /* out of service / 86 */
+
+  /* Typography */
+  --font-family-base:  'Inter', system-ui, sans-serif;
+  --font-family-urdu:  'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', serif;
+  --font-family-mono:  'JetBrains Mono', monospace;
+
+  --font-size-xs:   12px;
+  --font-size-sm:   14px;
+  --font-size-base: 16px; /* minimum allowed text size in POS */
+  --font-size-lg:   18px;
+  --font-size-xl:   20px; /* prices in POS */
+  --font-size-2xl:  24px; /* totals */
+  --font-size-3xl:  30px;
+  --font-size-4xl:  36px; /* receipt total preview */
+
+  --font-weight-regular:  400;
+  --font-weight-medium:   500;
+  --font-weight-semibold: 600;
+  --font-weight-bold:     700;
+
+  --line-height-tight: 1.2;
+  --line-height-base:  1.5;
+  --line-height-loose: 1.75;
+
+  /* Spacing Scale */
+  --space-0:  0px;
+  --space-1:  4px;
+  --space-2:  8px;
+  --space-3:  12px;
+  --space-4:  16px;
+  --space-5:  20px;
+  --space-6:  24px;
+  --space-8:  32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-15: 60px; /* Touch target minimum */
+  --space-16: 64px;
+
+  /* Radius */
+  --radius-xs:  2px;
+  --radius-sm:  4px;
+  --radius-md:  8px;  /* default for buttons, inputs */
+  --radius-lg:  12px; /* cards, modals */
+  --radius-xl:  16px; /* product tiles */
+  --radius-2xl: 24px;
+  --radius-full: 9999px;
+
+  /* Shadows */
+  --shadow-xs: 0 1px 2px rgba(15,23,42,0.04);
+  --shadow-sm: 0 1px 3px rgba(15,23,42,0.06), 0 1px 2px rgba(15,23,42,0.04);
+  --shadow-md: 0 4px 6px rgba(15,23,42,0.07), 0 2px 4px rgba(15,23,42,0.05);
+  --shadow-lg: 0 10px 15px rgba(15,23,42,0.10);
+  --shadow-xl: 0 20px 25px rgba(15,23,42,0.12);
+
+  /* Motion */
+  --motion-duration-instant: 75ms;
+  --motion-duration-fast:    150ms;
+  --motion-duration-base:    200ms;
+  --motion-duration-slow:    300ms;
+  --ease-out:    cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Dark Mode Overrides */
+html[data-theme='dark'] {
+  --bg-canvas:        #0B1220;
+  --bg-surface:       #111827;
+  --bg-elevated:      #1F2937;
+  --bg-muted:         #1A2435;
+  --border-default:   #1F2A3D;
+  --border-strong:    #2D3A52;
+  --text-primary:     #F8FAFC;
+  --text-secondary:   #94A3B8;
+  --text-muted:       #64748B;
+  --text-inverse:     #0F172A;
+
+  /* Dark mode shadows */
+  --shadow-xs: 0 1px 2px rgba(0,0,0,0.4);
+  --shadow-sm: 0 1px 3px rgba(0,0,0,0.4), 0 1px 2px rgba(0,0,0,0.2);
+  --shadow-md: 0 4px 6px rgba(0,0,0,0.4), 0 2px 4px rgba(0,0,0,0.2);
+  --shadow-lg: 0 10px 15px rgba(0,0,0,0.4);
+  --shadow-xl: 0 20px 25px rgba(0,0,0,0.4);
+
+  /* Adjusted intents for dark mode via contrast logic is handled dynamically, 
+     but baseline fallback here */
+  --intent-success:   #22C55E;
+  --intent-info:      #38BDF8;
+  --intent-warning:   #F59E0B;
+  --intent-danger:    #EF4444;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-duration-instant: 0ms;
+    --motion-duration-fast:    0ms;
+    --motion-duration-base:    0ms;
+    --motion-duration-slow:    0ms;
+  }
+}

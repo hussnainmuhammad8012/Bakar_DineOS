@@ -1,0 +1,27 @@
+# Caddyfile — local dev reverse proxy (plan Part 19.1)
+# In production this file is replaced with the real domain config.
+
+:80 {
+  # Tenant API
+  handle /api/v1/* {
+    reverse_proxy api:4000
+  }
+  handle /api/auth/* {
+    reverse_proxy api:4000
+  }
+
+  # Super Admin API
+  handle /api/superadmin/* {
+    reverse_proxy superadmin-api:4001
+  }
+
+  # Web Dashboard (catch-all)
+  handle {
+    reverse_proxy web-dashboard:3000
+  }
+}
+
+# Super Admin Web on port 3001 locally
+:3001 {
+  reverse_proxy superadmin-web:3000
+}

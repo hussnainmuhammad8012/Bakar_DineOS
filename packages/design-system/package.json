@@ -1,0 +1,9 @@
+{
+  "name": "@pos/design-system",
+  "version": "0.0.1",
+  "private": true,
+  "exports": {
+    "./tokens": "./src/tokens.css",
+    "./rtl": "./src/rtl.css"
+  }
+}

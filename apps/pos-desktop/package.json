@@ -1,0 +1,75 @@
+{
+  "name": "pos-desktop",
+  "private": true,
+  "version": "0.1.0",
+  "main": "dist/main/index.js",
+  "scripts": {
+    "dev": "powershell -Command \"$env:NODE_OPTIONS='--max-old-space-size=4096'; vite\"",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src --ext .ts,.tsx",
+    "format": "prettier --write src",
+    "test": "vitest run",
+    "package": "electron-builder"
+  },
+  "dependencies": {
+    "@pos/ipc-contracts": "workspace:*",
+    "@pos/sync-protocol": "workspace:*",
+    "@pos/types": "workspace:*",
+    "@pos/ui-pos": "workspace:*",
+    "@pos/validators": "workspace:*",
+    "@tanstack/react-query": "^5.100.6",
+    "bcryptjs": "^2.4.3",
+    "better-sqlite3": "^9.6.0",
+    "electron-updater": "^6.8.3",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "socket.io": "^4.7.5",
+    "socket.io-client": "^4.7.5",
+    "zod": "^3.23.8",
+    "zustand": "^4.5.4"
+  },
+  "devDependencies": {
+    "@pos/config": "workspace:*",
+    "@types/bcryptjs": "^2.4.6",
+    "@types/better-sqlite3": "^7.6.11",
+    "@types/node": "^20.14.10",
+    "@types/react": "^18.3.3",
+    "@types/react-dom": "^18.3.0",
+    "@vitejs/plugin-react": "^4.3.1",
+    "concurrently": "^8.2.2",
+    "cross-env": "^10.1.0",
+    "electron": "^30.1.2",
+    "electron-builder": "^24.13.3",
+    "typescript": "^5.4.5",
+    "vite": "^5.3.4",
+    "vite-plugin-electron": "^0.29.1",
+    "vitest": "^1.6.0",
+    "wait-on": "^7.2.0"
+  },
+  "build": {
+    "appId": "pk.posplatform.posdesktop",
+    "productName": "Dine-OS POS",
+    "copyright": "Copyright © 2026 Royals Group",
+    "directories": {
+      "output": "release",
+      "buildResources": "public"
+    },
+    "files": [
+      "dist/**/*"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "arch": [
+        "x64"
+      ]
+    },
+    "publish": {
+      "provider": "generic",
+      "url": "https://updates.posplatform.pk/pos-desktop/stable/"
+    }
+  }
+}

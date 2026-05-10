@@ -1,0 +1,25 @@
+{
+  "name": "@pos/sync-protocol",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./src/*": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src --ext .ts",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@pos/types": "workspace:*",
+    "ulid": "^2.3.0"
+  },
+  "devDependencies": {
+    "@pos/config": "workspace:*",
+    "@types/node": "^20.14.10",
+    "typescript": "^5.4.5",
+    "vitest": "^1.6.0"
+  }
+}

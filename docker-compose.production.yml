@@ -1,0 +1,149 @@
+# P-003 — Backup & Disaster Recovery configuration
+#
+# Daily PostgreSQL backup with 7-day retention.
+# Runs as a cron job via Docker.
+
+version: '3.8'
+
+services:
+  # Main database
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    environment:
+      POSTGRES_DB: dine_os
+      POSTGRES_USER: ${DB_USER:-dine_os}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dine_os"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    ports:
+      - "5432:5432"
+
+  # Redis
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: redis-server --requirepass ${REDIS_PASSWORD:-changeme}
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    ports:
+      - "6379:6379"
+
+  # API server
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${DB_USER:-dine_os}:${DB_PASSWORD}@postgres:5432/dine_os
+      REDIS_URL: redis://:${REDIS_PASSWORD:-changeme}@redis:6379
+      NODE_ENV: production
+      JWT_SECRET_POS: ${JWT_SECRET_POS}
+      JWT_SECRET_DASHBOARD: ${JWT_SECRET_DASHBOARD}
+      JWT_SECRET_SUPERADMIN: ${JWT_SECRET_SUPERADMIN}
+      COOKIE_SIGNING_SECRET: ${COOKIE_SIGNING_SECRET}
+      SENTRY_DSN: ${SENTRY_DSN:-}
+    ports:
+      - "3001:3001"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:3001/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Worker (BullMQ consumers)
+  worker:
+    build:
+      context: .
+      dockerfile: apps/worker/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${DB_USER:-dine_os}:${DB_PASSWORD}@postgres:5432/dine_os
+      REDIS_URL: redis://:${REDIS_PASSWORD:-changeme}@redis:6379
+      NODE_ENV: production
+      FBR_API_KEY: ${FBR_API_KEY:-}
+      FBR_POS_ID: ${FBR_POS_ID:-}
+
+  # Web dashboard
+  dashboard:
+    build:
+      context: .
+      dockerfile: apps/web-dashboard/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "3000:3000"
+    environment:
+      NEXT_PUBLIC_API_URL: ${API_URL:-http://api:3001}
+      NODE_ENV: production
+
+  # Caddy reverse proxy (TLS termination)
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - api
+      - dashboard
+
+  # P-003: Daily backup cron job
+  backup:
+    image: postgres:16-alpine
+    depends_on:
+      - postgres
+    volumes:
+      - backup_data:/backups
+    environment:
+      PGPASSWORD: ${DB_PASSWORD}
+    entrypoint: >
+      /bin/sh -c "
+        while true; do
+          FILENAME=/backups/dine_os_$$(date +%Y%m%d_%H%M).sql.gz
+          echo \"[BACKUP] Starting backup: $$FILENAME\"
+          pg_dump -h postgres -U ${DB_USER:-dine_os} dine_os | gzip > $$FILENAME
+          echo \"[BACKUP] Completed: $$FILENAME ($$(du -h $$FILENAME | cut -f1))\"
+
+          # Retention: keep last 7 days
+          find /backups -name 'dine_os_*.sql.gz' -mtime +7 -delete
+          echo \"[BACKUP] Cleaned up backups older than 7 days\"
+
+          # Sleep 24 hours
+          sleep 86400
+        done
+      "
+    restart: unless-stopped
+
+volumes:
+  pg_data:
+  redis_data:
+  caddy_data:
+  caddy_config:
+  backup_data:

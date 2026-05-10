@@ -1,0 +1,27 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1777498720978,
+      "tag": "0000_even_power_pack",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1777498720979,
+      "tag": "0001_bootstrap_triggers_rls_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1777672153752,
+      "tag": "0002_sweet_groot",
+      "breakpoints": true
+    }
+  ]
+}

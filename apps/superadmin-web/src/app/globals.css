@@ -1,0 +1,71 @@
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Inter:wght@300;400;500;600&display=swap');
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --brand-emerald: #10b981;
+    --brand-emerald-dark: #059669;
+    --brand-emerald-glow: rgba(16, 185, 129, 0.5);
+  }
+  
+  body { 
+    @apply bg-[#0b1120] text-slate-100 antialiased selection:bg-emerald-500/30;
+    font-family: 'Inter', sans-serif;
+  }
+  
+  h1, h2, h3, h4, h5, h6 {
+    font-family: 'Outfit', sans-serif;
+  }
+}
+
+@layer components {
+  .glass-panel {
+    @apply bg-slate-900/40 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl;
+  }
+  
+  .glass-input {
+    @apply w-full bg-slate-800/50 border border-slate-700/50 rounded-xl px-4 py-3 text-sm text-slate-100
+           placeholder-slate-500 transition-all duration-300
+           focus:border-emerald-500 focus:outline-none focus:ring-4 focus:ring-emerald-500/20
+           hover:border-slate-600/80;
+  }
+  
+  .btn-premium {
+    @apply relative overflow-hidden inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500 
+           px-6 py-3 text-sm font-semibold text-white transition-all duration-300
+           hover:bg-emerald-400 hover:shadow-[0_0_20px_var(--brand-emerald-glow)]
+           active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none;
+  }
+  
+  .btn-premium::after {
+    content: '';
+    @apply absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent -translate-x-[150%] transition-transform duration-700;
+  }
+  
+  .btn-premium:hover::after {
+    @apply translate-x-[150%];
+  }
+}
+
+/* Animations */
+@keyframes float {
+  0% { transform: translateY(0px); }
+  50% { transform: translateY(-10px); }
+  100% { transform: translateY(0px); }
+}
+.animate-float {
+  animation: float 6s ease-in-out infinite;
+}
+
+/* Hide scrollbar for Chrome, Safari and Opera */
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+
+/* Hide scrollbar for IE, Edge and Firefox */
+.scrollbar-hide {
+  -ms-overflow-style: none;  /* IE and Edge */
+  scrollbar-width: none;  /* Firefox */
+}

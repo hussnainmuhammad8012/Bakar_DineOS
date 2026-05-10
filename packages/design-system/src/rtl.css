@@ -1,0 +1,47 @@
+/**
+ * @pos/design-system - rtl.css
+ * 
+ * Part 15.3 — Urdu / RTL Support
+ * Utilities and mirrors for right-to-left UI.
+ */
+
+/* 
+ * 1. Layout Direction 
+ * Most components should use CSS Logical Properties 
+ * (margin-inline-start, padding-inline-end, etc.) 
+ * instead of left/right. 
+ */
+
+/*
+ * 2. Visual Mirroring
+ * Small set of components that MUST mirror visually (like arrows)
+ * when in RTL mode.
+ */
+html[dir='rtl'] .mirror-rtl {
+  transform: scaleX(-1);
+}
+
+/* 
+ * 3. Typography Adjustments for Urdu
+ * Nastaliq requires looser line heights and larger baselines.
+ */
+html[dir='rtl'] body {
+  font-family: var(--font-family-urdu);
+  line-height: var(--line-height-loose);
+  letter-spacing: normal; /* Nastaliq does not support letter-spacing */
+}
+
+/* 
+ * 4. Mixed Content Fixes
+ * Ensure numbers inside RTL contexts still render LTR
+ * as is the norm in Pakistan.
+ */
+html[dir='rtl'] .force-ltr-numbers {
+  direction: ltr;
+  display: inline-block;
+}
+
+/* Force standard Latin font for numerals even in Urdu locale */
+html[dir='rtl'] .number-font {
+  font-family: var(--font-family-base);
+}

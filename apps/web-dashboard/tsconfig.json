@@ -1,0 +1,50 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "jsx": "preserve",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "plugins": [
+      {
+        "name": "next"
+      }
+    ],
+    "paths": {
+      "@/*": [
+        "./src/*"
+      ],
+      "@pos/types": [
+        "../../packages/types/src/index.ts"
+      ],
+      "@pos/validators": [
+        "../../packages/validators/src/index.ts"
+      ],
+      "@pos/ui-dashboard": [
+        "../../packages/ui-dashboard/src/index.ts"
+      ],
+      "@pos/i18n": [
+        "../../packages/i18n/src/index.ts"
+      ],
+      "@pos/websocket-events": [
+        "../../packages/websocket-events/src/index.ts"
+      ]
+    },
+    "lib": [
+      "dom",
+      "dom.iterable",
+      "esnext"
+    ],
+    "allowJs": true,
+    "incremental": true
+  },
+  "include": [
+    "next-env.d.ts",
+    "src/**/*",
+    ".next/types/**/*.ts"
+  ],
+  "exclude": [
+    "node_modules"
+  ]
+}
