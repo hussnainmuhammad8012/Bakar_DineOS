@@ -12,12 +12,17 @@
  */
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { getDb, sql } from "@pos/db/client";
+import { getDb, sql, withTenant } from "@pos/db/client";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
-import { signAccessToken } from "@pos/auth";
+import {
+  signAccessToken,
+  authLoginAuditEntry,
+  authLogoutAuditEntry,
+} from "@pos/auth";
 import { randomUUID } from "crypto";
-import { blockToken } from "../../middleware/auth.ts";
+import { blockToken, outletScopeStr } from "../../middleware/auth.ts";
+import { auditWrite } from "../../middleware/audit-write.ts";
 
 const loginSchema = z.object({
   body: z.object({
@@ -82,6 +87,33 @@ export default async function authRoutes(fastify: FastifyInstance) {
         if (ttl > 0) {
           await blockToken(jti, ttl);
         }
+      }
+    }
+
+    const u = request.authUser;
+    if (u) {
+      try {
+        await withTenant(
+          u.tenantId,
+          u.id,
+          u.roleKeys[0] ?? "cashier",
+          outletScopeStr(u.outletScope),
+          async (db) => {
+            await auditWrite(
+              db,
+              authLogoutAuditEntry({
+                tenantId: u.tenantId,
+                userId: u.id,
+                ip: request.ip,
+                userAgent: request.headers["user-agent"] as string | undefined,
+                requestId:
+                  typeof request.id === "string" ? request.id : undefined,
+              }),
+            );
+          },
+        );
+      } catch (err) {
+        request.log.error({ err }, "auth logout audit failed");
       }
     }
 
@@ -173,6 +205,28 @@ export default async function authRoutes(fastify: FastifyInstance) {
           payload: tokenPayload,
           expiresIn: "30d",
         });
+
+        const roleKeys = (user.role_keys as string[]) || [];
+        const primaryRole = roleKeys[0] ?? "cashier";
+        await withTenant(
+          user.tenant_id as string,
+          user.id as string,
+          primaryRole,
+          "all",
+          async (db) => {
+            await auditWrite(
+              db,
+              authLoginAuditEntry({
+                tenantId: user.tenant_id as string,
+                userId: user.id as string,
+                ip: request.ip,
+                userAgent: request.headers["user-agent"] as string | undefined,
+                requestId:
+                  typeof request.id === "string" ? request.id : undefined,
+              }),
+            );
+          },
+        );
 
         reply.setCookie("refresh_token", refreshToken, {
           httpOnly: true,

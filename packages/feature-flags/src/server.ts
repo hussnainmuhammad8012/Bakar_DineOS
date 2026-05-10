@@ -12,24 +12,17 @@
  *   2. subscription_plans.feature_defaults  (plan defaults)
  *   3. PLATFORM_DEFAULTS                    (all-off unless plan grants)
  */
-import { eq } from 'drizzle-orm';
-import { getDb } from '@pos/db/client';
-import { clientFeatureOverrides, clients, subscriptionPlans } from '@pos/db/schema';
+import { eq } from "drizzle-orm";
+import { getDb } from "@pos/db/client";
+import { clientFeatureOverrides, clients, subscriptionPlans } from "@pos/db/schema";
+import { resolveFlags, type ClientOverrideRow } from "./index.ts";
 
-/**
- * Returns the set of enabled feature-flag keys for a tenant,
- * resolving plan defaults + superadmin overrides.
- *
- * Uses `feature_key` (the correct column name in `client_feature_overrides`).
- *
- * @param tenantId - UUID of the client (tenant)
- * @returns Array of enabled feature-flag key strings
- */
-export async function getEnabledFlags(tenantId: string): Promise<string[]> {
+async function loadPlanAndOverrides(tenantId: string): Promise<{
+  planFlags: Record<string, boolean>;
+  clientOverrides: ClientOverrideRow[];
+}> {
   const db = getDb();
 
-  // 1. Fetch per-client overrides (highest priority)
-  //    Uses the correct column: feature_key (not flag_name)
   const overrides = await db
     .select({
       featureKey: clientFeatureOverrides.featureKey,
@@ -38,7 +31,6 @@ export async function getEnabledFlags(tenantId: string): Promise<string[]> {
     .from(clientFeatureOverrides)
     .where(eq(clientFeatureOverrides.clientId, tenantId));
 
-  // 2. Fetch plan-level feature defaults from subscription plan
   const planRows = await db
     .select({
       featureDefaults: subscriptionPlans.featureDefaults,
@@ -53,12 +45,73 @@ export async function getEnabledFlags(tenantId: string): Promise<string[]> {
 
   const planFlags = (planRows[0]?.featureDefaults ?? {}) as Record<string, boolean>;
 
-  // 3. Merge: overrides win over plan defaults
-  const merged: Record<string, boolean> = { ...planFlags };
-  for (const row of overrides) {
-    merged[row.featureKey] = row.isEnabled;
-  }
+  const clientOverrides: ClientOverrideRow[] = overrides.map((row) => ({
+    feature_key: row.featureKey,
+    is_enabled: row.isEnabled,
+  }));
 
+  return { planFlags, clientOverrides };
+}
+
+/**
+ * Non-null when the tenant must not access gated features (suspended, missing, etc.).
+ */
+export async function getTenantLicenseBlockReason(
+  tenantId: string,
+): Promise<string | null> {
+  const db = getDb();
+  const row = await db
+    .select({
+      status: clients.status,
+      subscriptionStatus: clients.subscriptionStatus,
+    })
+    .from(clients)
+    .where(eq(clients.id, tenantId))
+    .limit(1);
+
+  const c = row[0];
+  if (!c) return "tenant_not_found";
+  if (c.status === "suspended" || c.status === "cancelled") {
+    return `client_${c.status}`;
+  }
+  if (
+    c.subscriptionStatus === "suspended" ||
+    c.subscriptionStatus === "cancelled" ||
+    c.subscriptionStatus === "past_due"
+  ) {
+    return `subscription_${c.subscriptionStatus}`;
+  }
+  return null;
+}
+
+/**
+ * Single-feature check for API license-gate middleware: merges plan, overrides,
+ * and {@link import('./index.ts').PLATFORM_DEFAULTS}, after license state checks.
+ */
+export async function evaluateFeatureGate(
+  tenantId: string,
+  featureKey: string,
+): Promise<boolean> {
+  const block = await getTenantLicenseBlockReason(tenantId);
+  if (block) return false;
+
+  const { planFlags, clientOverrides } = await loadPlanAndOverrides(tenantId);
+  const resolved = resolveFlags(planFlags, clientOverrides);
+  return resolved.isEnabled(featureKey);
+}
+
+/**
+ * Returns the set of enabled feature-flag keys for a tenant,
+ * resolving plan defaults + superadmin overrides.
+ *
+ * Uses `feature_key` (the correct column name in `client_feature_overrides`).
+ *
+ * @param tenantId - UUID of the client (tenant)
+ * @returns Array of enabled feature-flag key strings
+ */
+export async function getEnabledFlags(tenantId: string): Promise<string[]> {
+  const { planFlags, clientOverrides } = await loadPlanAndOverrides(tenantId);
+  const merged = resolveFlags(planFlags, clientOverrides).toMap();
   return Object.entries(merged)
     .filter(([, v]) => v === true)
     .map(([k]) => k);

@@ -60,8 +60,15 @@ const MUTATION_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 /**
  * Register the auto-audit onSend hook globally.
  * Call this once inside buildServer() after registering routes.
+ *
+ * When `FF_TRANSACTIONAL_AUDIT=true`, the onSend hook is not registered —
+ * mutations must call `auditWrite()` inside `withTenant()` instead.
  */
 export function registerAuditHook(fastify: FastifyInstance): void {
+  if (process.env["FF_TRANSACTIONAL_AUDIT"] === "true") {
+    return;
+  }
+
   fastify.addHook(
     "onSend",
     async (
@@ -103,9 +110,9 @@ export function registerAuditHook(fastify: FastifyInstance): void {
           resource_type: auditConfig.resourceType,
           resource_id: resourceId,
           ip_address: request.ip,
-          user_agent: request.headers["user-agent"] ?? undefined,
-          request_id: (request.id as string) ?? undefined,
-        });
+          user_agent: request.headers["user-agent"],
+          request_id: request.id as string,
+        } as any);
       } catch (err) {
         // Audit failures must never crash the request — log and continue.
         logger.error(

@@ -147,10 +147,14 @@ export function signAccessToken(options: SignOptions): string {
     throw new TypeError('signAccessToken: payload.sub must be a non-empty string');
   }
 
-  return jwt.sign(claims, signingKey, {
+  const signOptions: jwt.SignOptions = {
     algorithm: algorithm as jwt.Algorithm,
-    expiresIn: expiresIn as jwt.SignOptions['expiresIn'],
-  });
+  };
+  if (expiresIn !== undefined) {
+    signOptions.expiresIn = expiresIn as any;
+  }
+
+  return jwt.sign(claims, signingKey, signOptions);
 }
 
 /**

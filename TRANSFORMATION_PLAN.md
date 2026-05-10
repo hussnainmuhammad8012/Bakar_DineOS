@@ -82,16 +82,17 @@
 
 ### Phase 2: RBAC Hardening & Manager Elevation Token Model
 
-- **Goal (one sentence):** Implement self-approval prevention, the formal TTL-based manager elevation token model, auditor write-blocking, kitchen financial scrubbing, and Owner POS exclusion to enforce all RBAC critical rules.
+- **Goal (one sentence):** Implement self-approval prevention, the formal TTL-based manager elevation token model, auditor write-blocking with automated priority flag routing, kitchen financial scrubbing, and Owner POS exclusion to enforce all RBAC critical rules.
 - **GAP IDs closed:** GAP-045, GAP-036, GAP-081, GAP-068, GAP-069, GAP-070, GAP-079, GAP-065
 - **Depends on phases:** Phase 1
-- **Entities changed:** PinOverrideLog, User, RolePermissionSet, Permission, AuditLog
-- **Modules touched:** api, auth, pos_desktop
+- **Entities changed:** PinOverrideLog, User, RolePermissionSet, Permission, AuditLog, NEW: AuditorPriorityFlag
+- **Modules touched:** api, auth, pos_desktop, worker
 - **Deliverables:**
   - Files/modules to ADD:
     - `packages/auth/src/elevation-token.ts` â€” TTL-based elevation token generator: creates a short-lived JWT with `purpose=elevation`, `permission_key`, `terminal_id`, `expires_in=120s`, single-use via JTI tracking.
     - `apps/api/src/middleware/self-approval-guard.ts` â€” Fastify preHandler for approval endpoints; compares `request.user.id` against `body.approved_by`; rejects with 403 and emits `self_approval_blocked` audit event.
     - `apps/api/src/middleware/auditor-write-block.ts` â€” Fastify preHandler that blocks all non-GET requests for users with auditor role, except POST /audit-flags.
+    - `apps/api/src/services/auditor-flag-router.ts` --- subscribes to specific audit event types (self_approval_blocked, negative_stock_event, cross_tender_refund, transfer_discrepancy_disputed, aggregator_ingestion_exception, item_86_frequency_exceeded) and auto-creates priority flags for the Auditor role. Must be wired into Phases 3, 4, 6, and 8 as they produce these events. Source: v2 S17.
     - `apps/api/src/routes/orders/kds.ts` â€” dedicated KDS-facing order query endpoint that strips all financial fields from response payloads.
   - Files/modules to MODIFY:
     - `apps/api/src/routes/orders/index.ts` â€” add self-approval-guard to DELETE (void) handler; add elevation token validation that checks JTI single-use and TTL expiry.
@@ -124,8 +125,8 @@
 
 ### Phase 3: Inventory WAC Corrections, GRN Reversal & Stock Count
 
-- **Goal (one sentence):** Fix all WAC snapshot bugs, implement GRN reversal, add the negative-stock event flag, and build the blind stock count workflow to make inventory valuation financially accurate.
-- **GAP IDs closed:** GAP-001, GAP-002, GAP-007, GAP-004, GAP-006
+- **Goal (one sentence):** Fix all WAC snapshot bugs, implement GRN reversal, add the negative-stock event flag, build the blind stock count workflow, and implement automated wastage pattern alert detection to make inventory valuation financially accurate and fraud-resistant.
+- **GAP IDs closed:** GAP-001, GAP-002, GAP-007, GAP-004, GAP-006, GAP-086
 - **Depends on phases:** Phase 1
 - **Entities changed:** InventoryItem, InventoryMovement, WasteLog, StockAdjustment, NEW: StockCount, StockCountLine, StockCountVariance
 - **Modules touched:** api, db, recipe_engine, worker
@@ -138,6 +139,7 @@
     - `apps/api/src/routes/inventory/index.ts` â€” (line ~245) replace `cost_at_movement: 0` with `cost_at_movement: item.wavg_cost_per_base_unit`; (line ~172) replace `cost_at_movement: qty * unitCost` with newly calculated WAC using formula `newWAC = ((existingQty * existingWAC) + (receivedQty * unitCost)) / (existingQty + receivedQty)`.
     - `packages/recipe-engine/src/deduction-pipeline.ts` â€” (line ~194) emit `negative_stock_event` to worker queue when current_stock goes below zero.
     - `apps/worker/src/inventory/deduction-worker.ts` â€” add handler for `negative_stock_event` creating audit log and branch manager notification.
+    - `apps/worker/src/inventory/wastage-pattern-detector.ts` --- scheduled job (runs every 6 hours) that queries waste_logs for per-staff-member per-item frequency exceeding configurable threshold (default: 3 entries per 7-day rolling window) and total daily branch wastage cost exceeding configurable threshold. Generates Pattern Alerts to Owner and Branch Manager. Source: v1 S8.4.
     - `apps/api/src/routes/inventory/index.ts` â€” register stock-count and grn-reversal route modules.
   - Files/modules to DELETE: none
 - **Database migrations:**
@@ -173,8 +175,8 @@
 - **Modules touched:** api, db, pos_desktop, websocket_events, printer, validators
 - **Deliverables:**
   - Files/modules to ADD:
-    - `apps/api/src/routes/orders/cancel.ts` â€” POST /orders/:id/cancel with per-item kitchen-status logic: pending items get stock reversed; preparing/ready/served items do NOT get stock reversed but logged as wastage. Requires manager override token. Emits `order:cancel_executed` audit event.
-    - `apps/api/src/routes/orders/refund.ts` â€” POST /orders/:id/refund: validates paid status; enforces refund-to-original-tender; for cross-tender, requires two distinct manager elevation tokens. Stock NEVER reversed. Emits `order:refund_executed` and `order:cross_tender_refund` audit events.
+    - `apps/api/src/routes/orders/cancel.ts` â€” POST /orders/:id/cancel with per-item kitchen-status logic: pending items get stock reversed; preparing/ready/served items do NOT get stock reversed but logged as wastage. Requires manager override token. Emits `order:cancel_executed` audit event. **If order has loyalty_points_credited > 0, deduct credited points from customer balance within the same transaction (v1 S11.2 Note).**
+    - `apps/api/src/routes/orders/refund.ts` â€” POST /orders/:id/refund: validates paid status; enforces refund-to-original-tender; for cross-tender, requires two distinct manager elevation tokens. Stock NEVER reversed. Emits `order:refund_executed` and `order:cross_tender_refund` audit events. **Partial refunds must recalculate tax proportionally using the same discount-then-tax formula from v2 S1.2.1 (v2 S12.13). If order has loyalty_points_credited > 0, deduct proportional points from customer balance within the same transaction (v1 S11.2 Note).**
     - `apps/api/src/routes/orders/edit-lock.ts` â€” POST /orders/:id/lock (acquire 60s TTL), DELETE /orders/:id/lock (release), GET /orders/:id/lock (check). Redis-backed. Broadcasts via WebSocket.
     - `packages/websocket-events/src/order-lock.ts` â€” typed event definitions for order lock lifecycle.
     - `packages/validators/src/api/refund.ts` â€” Zod schemas for refund request including override_tokens array.
@@ -208,8 +210,8 @@
 - **Risk justification:** Most complex financial logic (refund-to-original-tender, dual-manager) and order mutation hot path changes; errors directly impact revenue accounting.
 ### Phase 5: Cash Management & End-of-Day
 
-- **Goal (one sentence):** Build the complete cash management suite â€” pay-in, pay-out, float drop, no-sale rate limiting, blind cash close, EOD/Z-Report workflow, and day-reopen â€” with corresponding audit events for every cash-touching operation.
-- **GAP IDs closed:** GAP-037, GAP-038, GAP-039, GAP-040, GAP-041, GAP-042, GAP-043, GAP-044, GAP-024, GAP-025, GAP-026, GAP-027, GAP-030, GAP-031
+- **Goal (one sentence):** Build the complete cash management suite --- pay-in, pay-out, float drop, no-sale rate limiting, blind cash close, EOD/Z-Report workflow, day-reopen, and receipt reprint audit trail --- with corresponding audit events for every cash-touching operation.
+- **GAP IDs closed:** GAP-037, GAP-038, GAP-039, GAP-040, GAP-041, GAP-042, GAP-043, GAP-044, GAP-024, GAP-025, GAP-026, GAP-027, GAP-030, GAP-031, GAP-085
 - **Depends on phases:** Phase 4
 - **Entities changed:** CashDrawerSession, BusinessDay, AuditLog, NEW: CashMovement, ZReport
 - **Modules touched:** api, db, pos_desktop, worker
@@ -222,9 +224,11 @@
     - `apps/api/src/routes/cash/no-sale.ts` â€” POST /cash/no-sale: opens cash drawer without transaction, rate-limited to configurable max per shift per user (default: 3), emits audit event on each occurrence.
     - `apps/api/src/routes/cash/close.ts` â€” POST /cash/close: blind cash close â€” cashier enters counted amount without seeing system expected; server computes variance; emits audit event with variance.
     - `apps/api/src/routes/eod/index.ts` â€” POST /eod/generate: generates Z-Report after verifying prerequisites (all shifts closed, all registers closed, no open orders, no pending voids); POST /eod/sign-off: manager signs off the Z-Report; POST /eod/reopen: Owner-only day reopen with mandatory reason, audit-logged.
+    - `apps/api/src/routes/orders/receipt-reprint.ts` --- POST /orders/:id/reprint: creates an audit log entry (actor, original order ID, terminal, timestamp) and returns the receipt payload with a is_duplicate: true flag. Source: v2 S20.5.
   - Files/modules to MODIFY:
     - `packages/db/src/schema/business-day.ts` â€” add `reopened_by` (uuid nullable), `reopened_at` (timestamptz nullable), `reopen_reason` (text nullable) columns.
     - `apps/api/src/routes/shifts/index.ts` â€” extend shift close to require blind cash count and compute variance before allowing closure.
+    - `packages/printer/src/adapters/GenericESCPOSAdapter.ts` --- render visible DUPLICATE watermark on reprinted receipts when is_duplicate flag is set. Source: v2 S20.5.
     - `apps/api/src/server.ts` â€” register cash and eod route modules.
   - Files/modules to DELETE: none
 - **Database migrations:**
@@ -385,7 +389,7 @@
     - `packages/reports-engine/src/inventory/valuation.ts` â€” inventory valuation at WAC: item, qty, WAC, total value.
     - `packages/reports-engine/src/inventory/stock-movement.ts` â€” stock movement log: GRN, adjustment, deduction, transfer, wastage with WAC snapshots.
     - `packages/reports-engine/src/inventory/in-transit.ts` â€” in-transit stock report: items currently in IN_TRANSIT with transfer details.
-    - `packages/reports-engine/src/finance/drawer-movement.ts` â€” drawer movement report: pay-in, pay-out, float-drop, no-sale by session.
+    - `packages/reports-engine/src/finance/drawer-movement.ts` â€” drawer movement report: pay-in, pay-out, float-drop, no-sale by session. Must include a drop-reconciliation sub-view: all float drops vs. safe deposits for the day, with variance if any (v2 S12B.6).
     - `packages/reports-engine/src/finance/z-report-history.ts` â€” Z-report history with sign-off status and variance summaries.
     - `packages/reports-engine/src/operations/item-86-history.ts` â€” item 86 event history with duration, trigger/reversal actors.
     - `packages/reports-engine/src/aggregator/reconciliation-report.ts` â€” aggregator reconciliation: orders, commission, settlement by platform.
@@ -572,6 +576,8 @@ Phase 1 introduces the license gate in log-only mode first. During this window:
 |--------|-------|--------------------|
 | GAP-019 | Loyalty events not queued during offline | Loyalty system itself is not yet implemented; offline queuing is meaningless without the base feature. Defer until loyalty module is built. |
 | GAP-049 | Item 86 aggregator-update checklist absent | Item 86 core functionality is built in Phase 8; the aggregator-specific checklist UI is a polish item that can follow after aggregator integration is validated in production. |
+| GAP-087 | Held order auto-cancel timeout not implemented | Not security or financial critical. Orders on hold do not affect revenue accounting. Can be added as a background timer job after Phase 4 stabilizes the order lifecycle. Source: v1 S12.10. |
+| GAP-088 | Reservation no-show automation absent | Reservation subsystem is operational convenience, not financial/security critical. No-show flagging is a timer-based feature that can be added independently after core compliance is achieved. Source: v1 S11.3. |
 
 ### P3 Tech Debt Backlog
 

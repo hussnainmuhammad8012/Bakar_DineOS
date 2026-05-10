@@ -20,6 +20,12 @@ import { useAuthStore } from '../stores/authStore.ts';
 import { ulid } from '@pos/sync-protocol';
 import { useToast } from '../hooks/useToast.ts';
 import OfflineBanner from '../components/OfflineBanner.tsx';
+import HeaderBar from '../components/HeaderBar.tsx';
+import FooterBar from '../components/FooterBar.tsx';
+import TableStatusBar from '../components/TableStatusBar.tsx';
+import TableInquiryModal from '../components/TableInquiryModal.tsx';
+import OrderInquiryModal from '../components/OrderInquiryModal.tsx';
+import OrderDetailsModal from '../components/OrderDetailsModal.tsx';
 import VariantPickerModal, { type MenuItem as VariantMenuItem, type Variant } from '../components/VariantPickerModal.tsx';
 import type { SelectedModifier } from '../components/ModifierPickerModal.tsx';
 
@@ -43,6 +49,10 @@ export default function CashierCounterScreen() {
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [showDiscountModal, setShowDiscountModal] = useState(false);
   const [showRemarksModal, setShowRemarksModal] = useState(false);
+  const [showTableInquiry, setShowTableInquiry] = useState(false);
+  const [showOrderInquiry, setShowOrderInquiry] = useState(false);
+  const [showOrderDetails, setShowOrderDetails] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
   const [variantItem, setVariantItem] = useState<VariantMenuItem | null>(null);
   const [startTime] = useState(Date.now());
 
@@ -201,8 +211,14 @@ export default function CashierCounterScreen() {
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100vh', background: 'var(--c-bg, #0F1117)', fontFamily: 'var(--font-sans)' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100vh', background: 'var(--c-bg)', fontFamily: 'var(--font-sans)' }}>
       <OfflineBanner />
+      <HeaderBar
+        onTableView={() => setShowTableInquiry(true)}
+        onOrderInquiry={() => setShowOrderInquiry(true)}
+        onSearch={(q) => setSearchQuery(q)}
+      />
+      <TableStatusBar />
 
       {/* Sync status banner (DOM-updated by App.tsx for performance) */}
       <div id="sync-status-banner" className="sync-banner" />
@@ -392,6 +408,28 @@ export default function CashierCounterScreen() {
           onClose={() => setShowRemarksModal(false)}
         />
       )}
+
+      {/* ── Modals (MISSING_FEATURES_REGISTER §3.2) ───────────────────── */}
+      {showTableInquiry && (
+        <TableInquiryModal
+          onSelectTable={(tableId) => { toast(`Table ${tableId} selected`, 'success'); }}
+          onClose={() => setShowTableInquiry(false)}
+        />
+      )}
+      {showOrderInquiry && (
+        <OrderInquiryModal
+          onSelectOrder={() => setShowOrderDetails(true)}
+          onClose={() => setShowOrderInquiry(false)}
+        />
+      )}
+      {showOrderDetails && (
+        <OrderDetailsModal
+          onPrint={() => toast('Print sent to kitchen', 'success')}
+          onClose={() => setShowOrderDetails(false)}
+        />
+      )}
+
+      <FooterBar shiftLabel="Morning Shift" totalBills={176} />
     </div>
   );
 }

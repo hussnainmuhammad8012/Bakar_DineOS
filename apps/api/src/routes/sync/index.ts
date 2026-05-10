@@ -31,6 +31,8 @@ import type {
 import { randomUUID } from "crypto";
 import { verifyBatchChecksum } from "@pos/sync-protocol/src/checksum";
 import { outletScopeStr } from "../../middleware/auth.ts";
+import { inventoryQueue } from "../../queues.ts";
+import { registerConflictResolutionRoutes } from "./conflict-resolution.ts";
 // NOTE: Pull queries use sql template tags directly (not Drizzle query builder
 // objects), so no schema imports are needed here. The tenant boundary is
 // enforced by RLS via SET LOCAL app.current_tenant_id inside withTenant().
@@ -130,6 +132,10 @@ const ALLOWED_PAYLOAD_COLUMNS: Record<string, Set<string>> = {
     "hlc_timestamp",
     "client_now",
     "sync_status",
+    "version",
+    "cancel_reason",
+    "cancelled_by",
+    "cancelled_at",
   ]),
   order_items: new Set([
     "id",
@@ -322,6 +328,9 @@ export default async function syncRoutes(fastify: FastifyInstance) {
     let sessionRejected = 0;
     const sessionId = randomUUID();
 
+    // Phase 7: collect successfully upserted order records for HLC-ordered deduction
+    const orderDeductionQueue: { orderId: string; hlc: string; tenantId: string; outletId: string }[] = [];
+
     // 3. Open sync session record (no tenant-id in payload — comes from auth)
     const db = getDb();
     await db.execute(sql`
@@ -424,6 +433,89 @@ export default async function syncRoutes(fastify: FastifyInstance) {
               }
 
               const vals = Object.values(sanitized);
+              const ffMode = (
+                process.env["FF_OPTIMISTIC_CONCURRENCY"] ??
+                process.env["ff_optimistic_concurrency"] ??
+                "compatibility"
+              ).toLowerCase();
+              const strictConcurrency =
+                ffMode === "strict" || ffMode === "on" || ffMode === "true";
+
+              if (record.table === "orders" && record.op === "update") {
+                const expectedVersionRaw = sanitized["version"];
+                const expectedVersion =
+                  typeof expectedVersionRaw === "number"
+                    ? expectedVersionRaw
+                    : Number(expectedVersionRaw);
+
+                if (
+                  strictConcurrency &&
+                  (!Number.isFinite(expectedVersion) || expectedVersion <= 0)
+                ) {
+                  result.status = "rejected";
+                  result.error = "EXPECTED_VERSION_REQUIRED";
+                  sessionRejected++;
+                  results.push(result);
+                  continue;
+                }
+
+                if (Number.isFinite(expectedVersion) && expectedVersion > 0) {
+                  const updatableEntries = Object.entries(sanitized).filter(
+                    ([k]) =>
+                      ![
+                        "id",
+                        "tenant_id",
+                        "outlet_id",
+                        "created_by",
+                        "created_at",
+                        "version",
+                      ].includes(k),
+                  );
+                  const setSql = updatableEntries
+                    .map(([k], idx) => `"${k}" = $${idx + 1}`)
+                    .join(", ");
+                  const setVals = updatableEntries.map(([, v]) => v);
+                  const conflictCheck = await (txDb as any).execute({
+                    sql: `UPDATE "orders"
+                          SET ${setSql}${setSql ? ", " : ""}"version" = "version" + 1
+                          WHERE id = $${setVals.length + 1}
+                            AND tenant_id = $${setVals.length + 2}
+                            AND version = $${setVals.length + 3}`,
+                    args: [...setVals, record.id, tenantId, expectedVersion],
+                  });
+                  const updated = Number(conflictCheck?.rowCount ?? 0) > 0;
+                  if (!updated) {
+                    result.status = "conflict";
+                    result.error = "ORDER_VERSION_CONFLICT";
+                    sessionConflicted++;
+
+                    // Phase 7: persist conflicting order with status=conflict for manager resolution
+                    await txDb.execute(sql`
+                      UPDATE orders
+                      SET status = 'conflict', updated_at = now()
+                      WHERE id = ${record.id} AND tenant_id = ${tenantId}
+                    `);
+
+                    await txDb.execute(sql`
+                      INSERT INTO conflict_logs (
+                        id, tenant_id, sync_session_id, table_name, record_id,
+                        device_hlc, server_hlc, resolution, device_payload, server_payload, occurred_at
+                      ) VALUES (
+                        ${randomUUID()}, ${tenantId}, ${sessionId}, ${record.table}, ${record.id},
+                        ${record.hlc}, ${result.server_hlc ?? serverHlcNow}, 'version_conflict',
+                        ${JSON.stringify(record.payload)}, ${JSON.stringify(serverRecord?.payload ?? {})},
+                        now()
+                      )
+                    `);
+                    results.push(result);
+                    continue;
+                  }
+                  sessionAccepted++;
+                  results.push(result);
+                  continue;
+                }
+              }
+
               const colList = cols.map((c) => `"${c}"`).join(", ");
               const valPlaceholders = cols
                 .map((_, i) => `$${i + 1}`)
@@ -445,6 +537,19 @@ export default async function syncRoutes(fastify: FastifyInstance) {
               });
 
               sessionAccepted++;
+
+              // Phase 7: track accepted orders for HLC-ordered inventory deduction
+              if (record.table === "orders" && record.op === "insert") {
+                const payload = record.payload as any;
+                if (payload?.outlet_id) {
+                  orderDeductionQueue.push({
+                    orderId: record.id,
+                    hlc: record.hlc,
+                    tenantId,
+                    outletId: payload.outlet_id as string,
+                  });
+                }
+              }
             } catch (err) {
               result.status = "rejected";
               result.error = (err as Error).message;
@@ -482,6 +587,21 @@ export default async function syncRoutes(fastify: FastifyInstance) {
         }
       },
     );
+
+    // Phase 7: enqueue inventory deductions in ascending HLC order to maintain WAC determinism
+    orderDeductionQueue.sort((a, b) => a.hlc.localeCompare(b.hlc));
+    for (const dq of orderDeductionQueue) {
+      await inventoryQueue.add("deduct", {
+        tenant_id: dq.tenantId,
+        outlet_id: dq.outletId,
+        order_id: dq.orderId,
+        hlc_timestamp: dq.hlc,
+      }, {
+        attempts: 5,
+        backoff: { type: "exponential", delay: 2000 },
+        removeOnComplete: true,
+      });
+    }
 
     // 5. Close sync session
     const finalHlc = serverHlc.tick();
@@ -749,6 +869,9 @@ export default async function syncRoutes(fastify: FastifyInstance) {
     `);
     return reply.send({ ok: true, server_now: new Date().toISOString() });
   });
+
+  // Phase 7: Conflict resolution endpoint
+  await registerConflictResolutionRoutes(fastify);
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────

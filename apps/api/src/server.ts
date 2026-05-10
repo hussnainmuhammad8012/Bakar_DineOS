@@ -20,6 +20,10 @@ import { registerSecurityHeaders } from "./middleware/security-headers.ts";
 import { registerCors } from "./middleware/cors.ts";
 import { registerInputValidation } from "./middleware/input-validation.ts";
 import { registerAuditHook } from "./middleware/audit-hook.ts";
+import { registerTenantGuard } from "./middleware/tenant-guard.ts";
+import { registerLicenseGate } from "./middleware/license-gate.ts";
+import { registerAuditorWriteBlock } from "./middleware/auditor-write-block.ts";
+import { registerSelfApprovalGuard } from "./middleware/self-approval-guard.ts";
 
 import authRoutes from "./routes/auth/index.ts";
 import deviceRoutes from "./routes/auth/devices.ts";
@@ -43,6 +47,11 @@ import tenantsRoutes from "./routes/tenants/index.ts";
 import loyaltyRoutes from "./routes/loyalty/index.ts";
 import reviewsRoutes from "./routes/reviews/index.ts";
 import superadminRoutes from "./routes/superadmin/index.ts";
+import auditFlagsRoutes from "./routes/audit-flags/index.ts";
+import cashRoutes from "./routes/cash/index.ts";
+import eodRoutes from "./routes/eod/index.ts";
+import elevationTokenRoutes from "./routes/elevation-tokens/index.ts";
+import aggregatorRoutes from "./routes/aggregator/index.ts";
 import { websocketPlugin } from "./websocket/index.ts";
 
 import { getPool } from "@pos/db/client";
@@ -140,6 +149,10 @@ export const buildServer = async () => {
   // ─── Global conventions & auth middleware ─────────────────────────────────
   registerConventions(server);
   registerAuthMiddleware(server);
+  registerTenantGuard(server);
+  registerLicenseGate(server);
+  registerAuditorWriteBlock(server);
+  registerSelfApprovalGuard(server);
 
   // ─── /ready — liveness probe (no dependency checks) ──────────────────────
   // Returns 200 as soon as the process is alive. Used by load balancer health
@@ -194,6 +207,7 @@ export const buildServer = async () => {
 
   // ─── Business domains (Part 6) ────────────────────────────────────────────
   await server.register(ordersRoutes, { prefix: "/api/v1/orders" });
+  await server.register(auditFlagsRoutes, { prefix: "/api/v1/audit-flags" });
   await server.register(menuRoutes, { prefix: "/api/v1/menu" });
   await server.register(usersRoutes, { prefix: "/api/v1/users" });
   await server.register(outletsRoutes, { prefix: "/api/v1/outlets" });
@@ -210,6 +224,10 @@ export const buildServer = async () => {
   });
   await server.register(dashboardRoutes, { prefix: "/api/v1/dashboard" });
   await server.register(shiftsRoutes, { prefix: "/api/v1/shifts" });
+  await server.register(cashRoutes, { prefix: "/api/v1/cash" });
+  await server.register(eodRoutes, { prefix: "/api/v1/eod" });
+  await server.register(elevationTokenRoutes, { prefix: "/api/v1/elevation-tokens" });
+  await server.register(aggregatorRoutes, { prefix: "/api/v1/aggregator" });
   await server.register(tenantsRoutes, { prefix: "/api/v1/tenants" });
   await server.register(loyaltyRoutes, { prefix: "/api/v1/loyalty" });
   await server.register(reviewsRoutes, { prefix: "/api/v1/reviews" });

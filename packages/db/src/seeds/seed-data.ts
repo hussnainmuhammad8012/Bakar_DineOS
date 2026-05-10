@@ -95,6 +95,9 @@ export const PERMISSIONS = [
   { key: 'compliance:view',         displayName: 'View Compliance Dashboard',  module: 'compliance', isSensitive: false },
   { key: 'compliance:manage',       displayName: 'Manage FBR/PRA Settings',    module: 'compliance', isSensitive: true },
   { key: 'compliance:audit_export', displayName: 'Export Audit Logs',          module: 'compliance', isSensitive: true },
+
+  // ── Audit / investigations ─────────────────────────────────────────────
+  { key: 'audit:flag:write',      displayName: 'Write Auditor Flags',         module: 'audit', isSensitive: true },
 ] as const;
 
 export const FEATURE_FLAGS = [

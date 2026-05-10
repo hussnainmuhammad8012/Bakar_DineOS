@@ -20,7 +20,13 @@ import {
   PinOverrideSchema,
   UserQuerySchema,
 } from "@pos/validators/api/users";
-import { signOverrideToken, verifyPin, writeAuditLog } from "@pos/auth";
+import {
+  signOverrideToken,
+  signElevationToken,
+  verifyPin,
+  writeAuditLog,
+  isElevationTokenV2Enabled,
+} from "@pos/auth";
 import type { DrizzleDb } from "@pos/auth";
 import { randomUUID } from "crypto";
 import bcrypt from "bcrypt";
@@ -716,6 +722,12 @@ export default async function usersRoutes(fastify: FastifyInstance) {
         // no window where a token exists but no audit trail does.
         const jti = randomUUID();
         const expiresAt = new Date(Date.now() + 5 * 60 * 1000).toISOString();
+        const elevationOn = isElevationTokenV2Enabled();
+        const elevationJti = elevationOn ? randomUUID() : null;
+        const terminalId =
+          (request.headers["x-device-id"] as string | undefined) ??
+          request.authUser.deviceId ??
+          "unknown";
 
         await db.execute(sql`
         INSERT INTO pin_override_logs (
@@ -723,7 +735,8 @@ export default async function usersRoutes(fastify: FastifyInstance) {
           requested_by_user_id,     approved_by_user_id,
           permission_key,           resource_type,
           resource_id,              reason,
-          override_token_jti,       expires_at,
+          override_token_jti,       elevation_token_jti,
+          expires_at,
           granted_at,               used_at
         ) VALUES (
           ${randomUUID()},
@@ -736,6 +749,7 @@ export default async function usersRoutes(fastify: FastifyInstance) {
           ${body.target_resource?.id ?? null},
           ${body.reason},
           ${jti},
+          ${elevationJti},
           ${expiresAt},
           now(),
           NULL
@@ -770,11 +784,22 @@ export default async function usersRoutes(fastify: FastifyInstance) {
           expiresAt,
         });
 
+        const elevationToken =
+          elevationOn && elevationJti
+            ? signElevationToken({
+                requesterId,
+                approverId: body.manager_user_id,
+                permissionKey: body.permission_key,
+                terminalId,
+                jti: elevationJti,
+              })
+            : undefined;
+
         return {
           override_token: overrideToken,
-          // Expose the jti so clients can send it back for single-use
-          // enforcement (consuming endpoints call mark-used via the jti).
+          elevation_token: elevationToken,
           jti,
+          elevation_jti: elevationJti ?? undefined,
           expires_at: expiresAt,
         };
       },
@@ -805,8 +830,11 @@ export default async function usersRoutes(fastify: FastifyInstance) {
           const rows = await db.execute(sql`
         SELECT id, used_at, expires_at
           FROM pin_override_logs
-         WHERE override_token_jti = ${jti}
-           AND tenant_id = ${tenantId}
+         WHERE tenant_id = ${tenantId}
+           AND (
+             override_token_jti = ${jti}
+             OR elevation_token_jti = ${jti}
+           )
          LIMIT 1
       `);
 

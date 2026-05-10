@@ -212,5 +212,31 @@ export async function rawTenantQuery<T extends Record<string, unknown>>(
   });
 }
 
+// ─── Runtime assertion for raw-query routes (Phase 1 gap-2) ────────────────────
+
+/**
+ * Asserts that the PostgreSQL `app.current_tenant_id` RLS variable is set.
+ * Call this inside any route that uses raw SQL (bypassing Drizzle/withTenant)
+ * to ensure tenant isolation is active before executing queries.
+ *
+ * @param client - pg Client or PoolClient from getPool().connect()
+ * @throws Error if the tenant context is missing
+ */
+export async function assertTenantContext(
+  client: { query: (sql: string) => Promise<{ rows: { val: string }[] }> },
+): Promise<string> {
+  const { rows } = await client.query(
+    "SELECT current_setting('app.current_tenant_id', true) AS val",
+  );
+  const val = rows[0]?.val ?? "";
+  if (!val || val === "") {
+    throw new Error(
+      "assertTenantContext: app.current_tenant_id is not set. " +
+        "All tenant-scoped queries must run inside withTenant() or after SET LOCAL.",
+    );
+  }
+  return val;
+}
+
 // Re-export sql tag for use in schema files
 export { sql };

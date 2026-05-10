@@ -57,18 +57,23 @@ export const inventoryBatches = pgTable('inventory_batches', {
   purchaseOrderId: uuid('purchase_order_id'),
 });
 
+export const locationTypeEnum = pgEnum('location_type', ['branch', 'in_transit']);
+
 export const inventoryMovements = pgTable('inventory_movements', {
   id: uuid('id').primaryKey().default(sql`gen_random_uuid()`),
   tenantId: uuid('tenant_id').notNull(),
   outletId: uuid('outlet_id').notNull(),
   inventoryItemId: uuid('inventory_item_id').notNull(),
-  movement_type: text('movement_type').notNull(), 
-  direction: text('direction'), 
+  movement_type: text('movement_type').notNull(),
+  direction: text('direction'),
   qty: numeric('qty', { precision: 14, scale: 4 }).notNull(),
   cost_at_movement: numeric('cost_at_movement', { precision: 14, scale: 4 }),
+  wacSnapshot: numeric('wac_snapshot', { precision: 14, scale: 4 }),
   reason: text('reason'),
   performedBy: uuid('performed_by'),
   occurredAt: timestamp('occurred_at', { withTimezone: true }).notNull().default(sql`now()`),
+  locationType: locationTypeEnum('location_type').notNull().default('branch'),
+  transferId: uuid('transfer_id'),
 });
 
 export const recipes = pgTable('recipes', {

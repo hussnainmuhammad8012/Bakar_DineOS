@@ -302,11 +302,18 @@ export async function testTaxConnection(
     });
 
     const latency = Date.now() - start;
-    return {
-      success: response.ok,
-      latency_ms: latency,
-      error: response.ok ? undefined : `HTTP ${response.status}`,
-    };
+    if (response.ok) {
+      return {
+        success: true,
+        latency_ms: latency,
+      };
+    } else {
+      return {
+        success: false,
+        latency_ms: latency,
+        error: `HTTP ${response.status}`,
+      };
+    }
   } catch (err: any) {
     return {
       success: false,

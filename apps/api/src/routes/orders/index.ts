@@ -28,8 +28,9 @@
  *   B-012 — POST / validates outlet, business_day, and menu_version ownership
  *            before the INSERT.
  */
-import type { FastifyInstance, FastifyRequest } from "fastify";
+import type { FastifyError, FastifyInstance, FastifyRequest } from "fastify";
 import { withTenant, sql } from "@pos/db/client";
+import { auditWrite } from "../../middleware/audit-write.ts";
 import {
   calculateOrder,
   resolveAdapters,
@@ -53,6 +54,18 @@ import { randomUUID } from "crypto";
 import { withIdempotency } from "../../middleware/idempotency.ts";
 import { logger } from "@pos/logger";
 import jwt from "jsonwebtoken";
+import {
+  verifyElevationToken,
+  isElevationTokenV2Enabled,
+  isSelfApprovalGuardEnabled,
+} from "@pos/auth";
+import { routeAuditorPriorityFlags } from "../../services/auditor-flag-router.ts";
+import { emitSelfApprovalBlockedAudit } from "../../middleware/self-approval-guard.ts";
+import { registerKdsOrderRoutes } from "./kds.ts";
+import { registerCancelOrderRoutes } from "./cancel.ts";
+import { registerRefundOrderRoutes } from "./refund.ts";
+import { registerOrderEditLockRoutes } from "./edit-lock.ts";
+import { registerReceiptReprintRoutes } from "./receipt-reprint.ts";
 
 // ─── Fraud divergence threshold (B-008) ──────────────────────────────────────
 // Log a warning when client-sent price differs from server-computed price
@@ -93,6 +106,12 @@ function notFoundOrForbidden(code = "NOT_FOUND"): never {
 }
 
 export default async function ordersRoutes(fastify: FastifyInstance) {
+  registerKdsOrderRoutes(fastify);
+  await registerCancelOrderRoutes(fastify, {});
+  await registerRefundOrderRoutes(fastify, {});
+  await registerOrderEditLockRoutes(fastify, {});
+  await registerReceiptReprintRoutes(fastify, {});
+
   // ── GET /api/v1/orders ──────────────────────────────────────────────────────
   fastify.get("/", async (request: FastifyRequest) => {
     const { tenantId, id: userId, roleKeys, outletScope } = request.authUser;
@@ -256,7 +275,7 @@ export default async function ordersRoutes(fastify: FastifyInstance) {
 
           await db.execute(sql`
           INSERT INTO orders (
-            id, tenant_id, outlet_id, business_day_id, register_id,
+            id, local_order_id, tenant_id, outlet_id, business_day_id, register_id,
             bill_number, plt_number, order_type, status,
             table_id, section_id, cashier_user_id, waiter_user_id, customer_id,
             menu_version_id, platform_pricing,
@@ -264,7 +283,7 @@ export default async function ordersRoutes(fastify: FastifyInstance) {
             gst_pct, gst_pkr, service_charge_pct, service_charge_pkr, total_pkr,
             remarks, device_id, hlc_timestamp, client_now
           ) VALUES (
-            ${body.id}, ${tenantId}, ${body.outlet_id}, ${body.business_day_id}, ${body.register_id},
+            ${body.id}, ${body.local_order_id ?? null}, ${tenantId}, ${body.outlet_id}, ${body.business_day_id}, ${body.register_id},
             0, '',
             ${body.order_type}, 'open',
             ${body.table_id ?? null}, ${null},
@@ -402,7 +421,7 @@ export default async function ordersRoutes(fastify: FastifyInstance) {
   });
 
   // ── PATCH /api/v1/orders/:id (B-007) ───────────────────────────────────────
-  fastify.patch("/:id", async (request: FastifyRequest) => {
+  fastify.patch("/:id", async (request: FastifyRequest, reply) => {
     const { tenantId, id: userId, roleKeys, outletScope } = request.authUser;
     const { id } = (request as any).params;
     const body = UpdateOrderSchema.parse(request.body);
@@ -414,16 +433,57 @@ export default async function ordersRoutes(fastify: FastifyInstance) {
       outletScope,
       async (db) => {
         // B-007: AND tenant_id = ${tenantId} prevents cross-tenant updates.
-        const result = await db.execute(sql`
-        UPDATE orders SET
-          status = COALESCE(${body.status ?? null}, status),
-          remarks = COALESCE(${body.remarks ?? null}, remarks),
-          waiter_user_id = COALESCE(${body.waiter_user_id ?? null}, waiter_user_id),
-          table_id = COALESCE(${body.table_id ?? null}, table_id),
-          updated_at = now()
-        WHERE id = ${id} AND tenant_id = ${tenantId}
-      `);
-        if ((result as any).rowCount !== 1) notFoundOrForbidden();
+        const ffMode = (
+          process.env["FF_OPTIMISTIC_CONCURRENCY"] ??
+          process.env["ff_optimistic_concurrency"] ??
+          "compatibility"
+        ).toLowerCase();
+        const strict = ffMode === "strict" || ffMode === "on" || ffMode === "true";
+        if (strict && body.expected_version === undefined) {
+          return reply.code(409).send({
+            error: {
+              code: "EXPECTED_VERSION_REQUIRED",
+              message: "expected_version is required when optimistic concurrency is strict.",
+            },
+          });
+        }
+
+        const result = await db.execute(
+          body.expected_version !== undefined
+            ? sql`
+              UPDATE orders SET
+                status = COALESCE(${body.status ?? null}, status),
+                remarks = COALESCE(${body.remarks ?? null}, remarks),
+                waiter_user_id = COALESCE(${body.waiter_user_id ?? null}, waiter_user_id),
+                table_id = COALESCE(${body.table_id ?? null}, table_id),
+                version = version + 1,
+                updated_at = now()
+              WHERE id = ${id}
+                AND tenant_id = ${tenantId}
+                AND version = ${body.expected_version}
+            `
+            : sql`
+              UPDATE orders SET
+                status = COALESCE(${body.status ?? null}, status),
+                remarks = COALESCE(${body.remarks ?? null}, remarks),
+                waiter_user_id = COALESCE(${body.waiter_user_id ?? null}, waiter_user_id),
+                table_id = COALESCE(${body.table_id ?? null}, table_id),
+                version = version + 1,
+                updated_at = now()
+              WHERE id = ${id} AND tenant_id = ${tenantId}
+            `,
+        );
+        if ((result as any).rowCount !== 1) {
+          if (body.expected_version !== undefined) {
+            return reply.code(409).send({
+              error: {
+                code: "ORDER_VERSION_CONFLICT",
+                message: "Order has been modified by another session.",
+              },
+            });
+          }
+          notFoundOrForbidden();
+        }
         const row = await db.execute(
           sql`SELECT * FROM orders WHERE id = ${id} AND tenant_id = ${tenantId}`,
         );
@@ -447,20 +507,46 @@ export default async function ordersRoutes(fastify: FastifyInstance) {
   fastify.delete("/:id", async (request: FastifyRequest, reply) => {
     const { tenantId, id: userId, roleKeys, outletScope } = request.authUser;
     const { id } = (request as any).params;
-    const { reason, override_token } = (request as any).body ?? {};
+    const bodyRaw = (request as any).body ?? {};
+    const { reason, override_token, elevation_token } = bodyRaw;
 
-    // ── Step 1: Validate override_token ──────────────────────────────────────
-    if (!override_token || typeof override_token !== "string") {
+    const elevationFfOn = isElevationTokenV2Enabled();
+    const hasEl =
+      typeof elevation_token === "string" && elevation_token.length > 0;
+    const hasOv =
+      typeof override_token === "string" && override_token.length > 0;
+
+    if (!elevationFfOn && hasEl) {
       return reply.code(403).send({
         error: {
-          code: "OVERRIDE_TOKEN_REQUIRED",
+          code: "ELEVATION_TOKEN_DISABLED",
           message:
-            "An override_token with order:void permission is required to void an order.",
+            "Elevation tokens are not enabled for this deployment (FF_ELEVATION_TOKEN_V2).",
         },
       });
     }
 
-    // Verify signature using the same secret resolution as signOverrideToken.
+    if (elevationFfOn && hasEl && hasOv) {
+      return reply.code(400).send({
+        error: {
+          code: "VOID_TOKEN_AMBIGUOUS",
+          message: "Send either elevation_token or override_token, not both.",
+        },
+      });
+    }
+
+    const useElevation = elevationFfOn && hasEl;
+
+    if (!useElevation && !hasOv) {
+      return reply.code(403).send({
+        error: {
+          code: "OVERRIDE_TOKEN_REQUIRED",
+          message:
+            "An override_token or elevation_token with order:void permission is required to void an order.",
+        },
+      });
+    }
+
     const overrideSecret =
       process.env["JWT_SECRET_OVERRIDE"] ??
       process.env["JWT_SECRET_DASHBOARD"] ??
@@ -473,44 +559,86 @@ export default async function ordersRoutes(fastify: FastifyInstance) {
       });
     }
 
-    let tokenPayload: Record<string, unknown>;
-    try {
-      tokenPayload = jwt.verify(override_token, overrideSecret, {
-        algorithms: ["HS256"],
-        issuer: "dine-os",
-      }) as Record<string, unknown>;
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : String(err);
-      return reply.code(403).send({
-        error: {
-          code: "OVERRIDE_TOKEN_INVALID",
-          message: `Override token invalid: ${msg}`,
-        },
-      });
+    let tokenJti: string;
+
+    if (useElevation) {
+      try {
+        const ev = verifyElevationToken(elevation_token as string);
+        tokenJti = ev.jti;
+        if (!ev.permission_key.includes("order:void")) {
+          return reply.code(403).send({
+            error: {
+              code: "ELEVATION_TOKEN_MISSING_PERMISSION",
+              message: "Elevation token must grant order:void.",
+            },
+          });
+        }
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : String(err);
+        return reply.code(403).send({
+          error: {
+            code: "ELEVATION_TOKEN_INVALID",
+            message: `Elevation token invalid: ${msg}`,
+          },
+        });
+      }
+    } else {
+      let tokenPayload: Record<string, unknown>;
+      try {
+        tokenPayload = jwt.verify(override_token as string, overrideSecret, {
+          algorithms: ["HS256"],
+          issuer: "dine-os",
+        }) as Record<string, unknown>;
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : String(err);
+        return reply.code(403).send({
+          error: {
+            code: "OVERRIDE_TOKEN_INVALID",
+            message: `Override token invalid: ${msg}`,
+          },
+        });
+      }
+
+      if (tokenPayload["purpose"] !== "pin_override") {
+        return reply.code(403).send({
+          error: {
+            code: "OVERRIDE_TOKEN_WRONG_PURPOSE",
+            message: "Token purpose must be 'pin_override'.",
+          },
+        });
+      }
+
+      const permKey = tokenPayload["permission_key"] as string | undefined;
+      if (!permKey || !permKey.includes("order:void")) {
+        return reply.code(403).send({
+          error: {
+            code: "OVERRIDE_TOKEN_MISSING_PERMISSION",
+            message:
+              "Override token must include 'order:void' in permission_key.",
+          },
+        });
+      }
+
+      const j = tokenPayload["jti"] as string | undefined;
+      if (!j) {
+        return reply.code(403).send({
+          error: {
+            code: "OVERRIDE_TOKEN_INVALID",
+            message: "Override token missing jti.",
+          },
+        });
+      }
+      tokenJti = j;
     }
 
-    // Assert purpose and permission_key
-    if (tokenPayload["purpose"] !== "pin_override") {
-      return reply.code(403).send({
-        error: {
-          code: "OVERRIDE_TOKEN_WRONG_PURPOSE",
-          message: "Token purpose must be 'pin_override'.",
-        },
-      });
-    }
+    const pinOverrideId = tokenJti;
 
-    const permKey = tokenPayload["permission_key"] as string | undefined;
-    if (!permKey || !permKey.includes("order:void")) {
-      return reply.code(403).send({
-        error: {
-          code: "OVERRIDE_TOKEN_MISSING_PERMISSION",
-          message:
-            "Override token must include 'order:void' in permission_key.",
-        },
-      });
+    function voidTokenErr(code: string, message: string, status: number): never {
+      const err = new Error(message) as FastifyError;
+      err.statusCode = status;
+      err.code = code;
+      throw err;
     }
-
-    const pinOverrideId = tokenPayload["jti"] as string | undefined;
 
     // ── Step 2: Execute everything in ONE transaction ─────────────────────────
     return withTenant(
@@ -519,6 +647,106 @@ export default async function ordersRoutes(fastify: FastifyInstance) {
       roleKeys[0] ?? "cashier",
       outletScope,
       async (db) => {
+        const logRows = await db.execute(sql`
+          SELECT *
+            FROM pin_override_logs
+           WHERE tenant_id = ${tenantId}
+             AND (
+               override_token_jti = ${tokenJti}
+               OR elevation_token_jti = ${tokenJti}
+             )
+           LIMIT 1
+        `);
+        const pinRow = logRows.rows[0] as
+          | {
+              id: string;
+              outlet_id: string;
+              requested_by_user_id: string;
+              approved_by_user_id: string;
+              used_at: string | null;
+              expires_at: string;
+              override_token_jti: string;
+              elevation_token_jti: string | null;
+            }
+          | undefined;
+
+        if (!pinRow) {
+          voidTokenErr(
+            "OVERRIDE_TOKEN_NOT_FOUND",
+            "No matching pin override record for this token.",
+            403,
+          );
+        }
+
+        if (pinRow.used_at !== null) {
+          voidTokenErr(
+            "OVERRIDE_TOKEN_USED",
+            "Override or elevation token has already been used.",
+            410,
+          );
+        }
+
+        if (new Date(pinRow.expires_at) < new Date()) {
+          voidTokenErr(
+            "OVERRIDE_TOKEN_EXPIRED",
+            "Override or elevation token has expired.",
+            410,
+          );
+        }
+
+        if (isSelfApprovalGuardEnabled()) {
+          if (
+            pinRow.requested_by_user_id === pinRow.approved_by_user_id
+          ) {
+            await emitSelfApprovalBlockedAudit(request, {
+              tenantId,
+              userId,
+              outletId: pinRow.outlet_id,
+              resourceType: "order",
+              resourceId: id,
+              metadata: {
+                pin_override_log_id: pinRow.id,
+                requested_by: pinRow.requested_by_user_id,
+                approved_by: pinRow.approved_by_user_id,
+              },
+            });
+            await routeAuditorPriorityFlags({
+              tenantId,
+              action: "self_approval_blocked",
+              module: "rbac",
+              resourceId: id,
+              metadata: { pin_override_log_id: pinRow.id },
+            });
+            voidTokenErr(
+              "SELF_APPROVAL_FORBIDDEN",
+              "Requester and approver for this override must differ.",
+              403,
+            );
+          }
+        }
+
+        if (useElevation) {
+          if (
+            !pinRow.elevation_token_jti ||
+            pinRow.elevation_token_jti !== tokenJti
+          ) {
+            voidTokenErr(
+              "ELEVATION_TOKEN_MISMATCH",
+              "This pin override row does not match the elevation token.",
+              403,
+            );
+          }
+        } else if (pinRow.override_token_jti !== tokenJti) {
+          voidTokenErr(
+            "OVERRIDE_TOKEN_MISMATCH",
+            "Pin override row does not match override token jti.",
+            403,
+          );
+        }
+
+        const requestedByVoid = pinRow.requested_by_user_id;
+        const approvedByVoid = pinRow.approved_by_user_id;
+
         // ── 2a. Fetch the current order state (needed for audit before_state) ──
         const orderFetch = await db.execute(sql`
           SELECT * FROM orders
@@ -527,6 +755,23 @@ export default async function ordersRoutes(fastify: FastifyInstance) {
         `);
         if (orderFetch.rows.length === 0) notFoundOrForbidden();
         const beforeOrder = orderFetch.rows[0] as Record<string, unknown>;
+
+        const nonPendingItems = await db.execute(sql`
+          SELECT id
+          FROM order_items
+          WHERE order_id = ${id}
+            AND tenant_id = ${tenantId}
+            AND kitchen_status <> 'pending'
+          LIMIT 1
+        `);
+        if (nonPendingItems.rows.length > 0) {
+          return reply.code(409).send({
+            error: {
+              code: "VOID_NOT_ALLOWED_POST_KITCHEN",
+              message: "Order contains post-kitchen items and cannot be voided.",
+            },
+          });
+        }
 
         // ── 2a. Void the order ────────────────────────────────────────────────
         const voidResult = await db.execute(sql`
@@ -559,8 +804,8 @@ export default async function ordersRoutes(fastify: FastifyInstance) {
             'order',
             ${(beforeOrder["total_pkr"] as string | null) ?? "0"},
             ${reason ?? "void"},
-            ${userId},
-            ${userId},
+            ${requestedByVoid},
+            ${approvedByVoid},
             ${pinOverrideId ?? null},
             'approved',
             now(),
@@ -623,7 +868,21 @@ export default async function ordersRoutes(fastify: FastifyInstance) {
           `);
         }
 
-        // ── 2d. Cancel FBR invoice if submitted ────────────────────────────────
+        // ── 2d. Insert void_logs row (MISSING_FEATURES_REGISTER §8) ────────────
+        const voidItems = await db.execute(sql`
+          SELECT id, name, qty, unit_price_pkr, line_total_pkr
+          FROM order_items
+          WHERE order_id = ${id} AND tenant_id = ${tenantId}
+        `);
+        await db.execute(sql`
+          INSERT INTO void_logs (id, tenant_id, outlet_id, order_id, actor_id, items_json, reason, occurred_at)
+          VALUES (
+            ${randomUUID()}, ${tenantId}, ${outletId ?? null}, ${id}, ${userId},
+            ${JSON.stringify(voidItems.rows)}, ${reason ?? "void"}, now()
+          )
+        `);
+
+        // ── 2e. Cancel FBR invoice if submitted ────────────────────────────────
         const fiscalRow = await db.execute(sql`
           SELECT id FROM fiscal_invoices
           WHERE order_id = ${id}
@@ -644,19 +903,31 @@ export default async function ordersRoutes(fastify: FastifyInstance) {
           });
         }
 
-        // ── 2e. Audit log ─────────────────────────────────────────────────────
+        // ── 2f. Audit log (transactional — rolls back with order void) ────────
+        await auditWrite(db, {
+          tenant_id: tenantId,
+          actor_type: "user",
+          actor_id: userId,
+          outlet_id: outletId ?? undefined,
+          module: "orders",
+          action: "order:void",
+          resource_type: "order",
+          resource_id: id,
+          before_state: beforeOrder as Record<string, unknown>,
+          after_state: {
+            status: "voided",
+            deleted_by: userId,
+            deleted_reason: reason ?? null,
+          },
+          pin_override_id: pinOverrideId ?? undefined,
+        });
+
         await db.execute(sql`
-          INSERT INTO audit_logs (
-            tenant_id, occurred_at, actor_type, actor_id, outlet_id,
-            module, action, resource_type, resource_id,
-            before_state, after_state, pin_override_id
-          ) VALUES (
-            ${tenantId}, now(), 'user', ${userId}, ${outletId ?? null},
-            'orders', 'order:void', 'order', ${id},
-            ${JSON.stringify(beforeOrder)}::jsonb,
-            ${JSON.stringify({ status: "voided", deleted_by: userId, deleted_reason: reason ?? null })}::jsonb,
-            ${pinOverrideId ?? null}
-          )
+          UPDATE pin_override_logs
+             SET used_at = now()
+           WHERE id = ${pinRow.id}
+             AND tenant_id = ${tenantId}
+             AND used_at IS NULL
         `);
 
         // ── Step 3: Emit WebSocket event ──────────────────────────────────────

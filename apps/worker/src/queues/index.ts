@@ -10,7 +10,7 @@
  *   - Dead-letter queue after max attempts
  *   - Scheduled/cron jobs where applicable
  */
-import { Queue, Worker, QueueScheduler } from 'bullmq';
+import { Queue, Worker } from 'bullmq';
 import type { ConnectionOptions, WorkerOptions, JobsOptions } from 'bullmq';
 
 // ─── Queue Definitions ───────────────────────────────────────────────────────
@@ -118,6 +118,15 @@ export const QUEUE_CONFIGS: QueueConfig[] = [
     description: 'Server-side report PDF/CSV generation via Puppeteer (D-006).',
   },
   {
+    name: 'wastage-pattern-detector',
+    concurrency: 1,
+    maxRetries: 2,
+    backoffType: 'fixed',
+    backoffDelay: 10000,
+    cron: '0 */6 * * *', // every 6 hours
+    description: 'Detect repeated wastage patterns and branch cost spikes.',
+  },
+  {
     name: 'pos-update-check',
     concurrency: 1,
     maxRetries: 2,
@@ -186,7 +195,6 @@ export function registerWorker(
   const workerOptions: WorkerOptions = {
     connection,
     concurrency: config.concurrency,
-    limiter: undefined,
   };
 
   const worker = new Worker(queueName, processor, workerOptions);

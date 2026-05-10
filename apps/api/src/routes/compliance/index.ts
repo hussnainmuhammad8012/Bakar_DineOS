@@ -361,22 +361,20 @@ const complianceRoutes: FastifyPluginAsync = async (fastify) => {
     for (const scenario of scenarios) {
       const startTime = Date.now();
       try {
-        const result = await FbrAdapter.submitInvoice(creds, scenario.invoice);
+        const result = await FbrAdapter.submit(scenario.invoice, creds);
         const latency = Date.now() - startTime;
 
         results.push({
           type: scenario.type,
           description: scenario.description,
-          success: result.ok,
+          success: true,
           latency_ms: latency,
-          response: result.ok
-            ? {
-                invoice_number: result.invoice_number,
-                qr_code: result.qr_code,
-                qr_signature: result.qr_signature,
-              }
-            : null,
-          error: result.ok ? null : result.error,
+          response: {
+            invoice_number: result.authority_invoice_number,
+            qr_code: result.qr_payload,
+            qr_signature: result.qr_signature,
+          },
+          error: null,
         });
       } catch (error: any) {
         const latency = Date.now() - startTime;

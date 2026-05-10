@@ -42,6 +42,8 @@ import BusinessDayScreen from "./screens/BusinessDayScreen.tsx";
 import HoldOrdersScreen from "./screens/HoldOrdersScreen.tsx";
 import ShiftCloseScreen from "./screens/ShiftCloseScreen.tsx";
 import BillInquiryScreen from "./screens/BillInquiryScreen.tsx";
+import CashManagementScreen from "./screens/CashManagementScreen.tsx";
+import EodReportScreen from "./screens/EodReportScreen.tsx";
 
 // ── Global UI ─────────────────────────────────────────────────────────────────
 import ToastStack from "./components/ToastStack.tsx";
@@ -234,6 +236,8 @@ export default function App() {
       {activeOverlay === "hold_orders" && <HoldOrdersScreen />}
       {activeOverlay === "shift_close" && <ShiftCloseScreen />}
       {activeOverlay === "bill_inquiry" && <BillInquiryScreen />}
+      {activeOverlay === "cash_management" && <CashManagementScreen />}
+      {activeOverlay === "eod_report" && <EodReportScreen />}
 
       {/* Loading splash while activeOverlay is null */}
       {activeOverlay === null && <AppLoadingScreen />}

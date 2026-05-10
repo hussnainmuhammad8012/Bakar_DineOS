@@ -19,10 +19,13 @@ import {
 } from "@pos/validators/api/menu";
 import { randomUUID } from "crypto";
 import menuAuditRoutes from './audit';
+import item86Routes from './item-86';
 
 export default async function menuRoutes(fastify: FastifyInstance) {
   // Register audit sub-routes
   await fastify.register(menuAuditRoutes);
+  // Register item-86 sub-routes
+  await fastify.register(item86Routes);
 
   // ── Departments ─────────────────────────────────────────────────────────────
   fastify.get("/departments", async (request: FastifyRequest) => {

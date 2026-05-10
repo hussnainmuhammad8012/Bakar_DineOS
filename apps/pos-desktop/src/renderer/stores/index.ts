@@ -96,6 +96,8 @@ export type Overlay =
   | "manager_snap"
   | "outside_shift"
   | "cashier_counter"
+  | "cash_management"
+  | "eod_report"
   | null;
 
 interface UIState {
@@ -115,10 +117,22 @@ interface UIState {
   toggleTheme: () => void;
 }
 
+function getInitialTheme(): "dark" | "light" {
+  try {
+    const stored = localStorage.getItem("pos_theme");
+    if (stored === "light" || stored === "dark") return stored;
+  } catch {}
+  return "light";
+}
+
+function applyThemeToDOM(theme: "dark" | "light") {
+  document.documentElement.setAttribute("data-theme", theme);
+}
+
 export const useUIStore = create<UIState>()((set) => ({
   activeOverlay: null,
   language: "en",
-  theme: "dark",
+  theme: getInitialTheme(),
   reducedMotion: false,
   fontSize: "normal",
   soundEnabled: true,
@@ -129,5 +143,13 @@ export const useUIStore = create<UIState>()((set) => ({
   popModal: () => set((s) => ({ modalStack: s.modalStack.slice(0, -1) })),
   setLanguage: (language) => set({ language }),
   toggleTheme: () =>
-    set((s) => ({ theme: s.theme === "dark" ? "light" : "dark" })),
+    set((s) => {
+      const next = s.theme === "dark" ? "light" : "dark";
+      try { localStorage.setItem("pos_theme", next); } catch {}
+      applyThemeToDOM(next);
+      return { theme: next };
+    }),
 }));
+
+// Apply initial theme on module load
+applyThemeToDOM(getInitialTheme());

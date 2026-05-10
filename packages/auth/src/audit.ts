@@ -29,28 +29,28 @@ import type { Pool } from "pg";
  * For the pg.Pool path we use pool.query() instead.
  */
 export type DrizzleDb = {
-  execute(query: {
-    toSQL(): { sql: string; params: unknown[] };
-  }): Promise<{ rows: unknown[] }>;
+  execute(query: any): Promise<any>;
 };
 
 export interface AuditEntry {
   tenant_id: string;
   actor_type: "user" | "device" | "system" | "superadmin" | "third_party";
-  actor_id?: string;
-  outlet_id?: string;
+  actor_id?: string | undefined;
+  outlet_id?: string | undefined;
   module: string;
   action: string;
-  resource_type?: string;
-  resource_id?: string;
-  before_state?: Record<string, unknown>;
-  after_state?: Record<string, unknown>;
-  ip_address?: string;
-  user_agent?: string;
-  device_id?: string;
-  request_id?: string;
-  pin_override_id?: string;
-  metadata?: Record<string, unknown>;
+  resource_type?: string | undefined;
+  resource_id?: string | undefined;
+  before_state?: Record<string, unknown> | undefined;
+  after_state?: Record<string, unknown> | undefined;
+  ip_address?: string | undefined;
+  user_agent?: string | undefined;
+  device_id?: string | undefined;
+  request_id?: string | undefined;
+  pin_override_id?: string | undefined;
+  /** Previous row hash for tamper-evident chain (nullable until worker backfills). */
+  hash_prev?: string | null | undefined;
+  metadata?: Record<string, unknown> | undefined;
 }
 
 /**
@@ -94,6 +94,8 @@ export const SENSITIVE_ACTIONS = new Set([
   "auth:logout",
   "auth:locked",
   "auth:shift_override",
+  "self_approval_blocked",
+  "manager_override_token_issued",
 ]);
 
 /**
@@ -127,8 +129,8 @@ export async function writeAuditLog(
       INSERT INTO audit_logs (
         tenant_id, actor_type, actor_id, outlet_id, module, action,
         resource_type, resource_id, before_state, after_state,
-        ip_address, user_agent, device_id, request_id, pin_override_id, metadata
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+        ip_address, user_agent, device_id, request_id, pin_override_id, hash_prev, metadata
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
     `,
       [
         entry.tenant_id,
@@ -146,6 +148,7 @@ export async function writeAuditLog(
         entry.device_id ?? null,
         entry.request_id ?? null,
         entry.pin_override_id ?? null,
+        entry.hash_prev ?? null,
         JSON.stringify(entry.metadata ?? {}),
       ],
     );
@@ -169,8 +172,8 @@ export async function writeAuditLog(
             INSERT INTO audit_logs (
               tenant_id, actor_type, actor_id, outlet_id, module, action,
               resource_type, resource_id, before_state, after_state,
-              ip_address, user_agent, device_id, request_id, pin_override_id, metadata
-            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+              ip_address, user_agent, device_id, request_id, pin_override_id, hash_prev, metadata
+            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
           `,
           params: [
             entry.tenant_id,
@@ -188,6 +191,7 @@ export async function writeAuditLog(
             entry.device_id ?? null,
             entry.request_id ?? null,
             entry.pin_override_id ?? null,
+            entry.hash_prev ?? null,
             JSON.stringify(entry.metadata ?? {}),
           ],
         };

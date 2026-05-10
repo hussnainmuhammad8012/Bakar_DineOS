@@ -39,6 +39,8 @@ export const conflictLogs = pgTable('conflict_logs', {
   devicePayload: jsonb('device_payload'),
   serverPayload: jsonb('server_payload'),
   resolvedPayload: jsonb('resolved_payload'),
+  resolvedBy: uuid('resolved_by'),
+  resolvedAt: timestamp('resolved_at', { withTimezone: true }),
   occurredAt: timestamp('occurred_at', { withTimezone: true }).notNull().default(sql`now()`),
 });
 

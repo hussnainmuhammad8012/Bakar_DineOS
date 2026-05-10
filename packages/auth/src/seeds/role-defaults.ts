@@ -56,5 +56,18 @@ export const ROLE_PERMISSION_DEFAULTS: Record<string, string[]> = {
   ],
   superadmin: [
     'superadmin:*'
-  ]
+  ],
+  auditor: [
+    'order:view',
+    'menu:view',
+    'inventory:view',
+    'reports:view:sales',
+    'reports:view:financial',
+    'reports:view:inventory',
+    'reports:view:staff',
+    'compliance:view',
+    'compliance:audit_export',
+    'kitchen:view_tickets',
+    'audit:flag:write',
+  ],
 };

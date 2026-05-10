@@ -10,6 +10,14 @@ export class GenericESCPOSAdapter extends BaseAdapter {
     const p = this.printer;
     
     p.alignCenter();
+    if (data.isDuplicate) {
+      p.inverse(true);
+      p.bold(true);
+      p.setTextSize(1, 1);
+      p.println(' *** DUPLICATE *** ');
+      p.inverse(false);
+      p.newLine();
+    }
     p.bold(true);
     p.setTextSize(1, 1);
     p.println(data.restaurantName ?? 'Dine-OS');
@@ -53,6 +61,9 @@ export class GenericESCPOSAdapter extends BaseAdapter {
     p.println(`Subtotal: ${data.subtotal.toFixed(2)}`);
     if (data.discount > 0) p.println(`Discount: -${data.discount.toFixed(2)}`);
     p.println(`GST: ${data.gst.toFixed(2)}`);
+    if ((data.serviceCharge ?? 0) > 0) {
+      p.println(`Service Charge: ${data.serviceCharge.toFixed(2)}`);
+    }
     p.bold(true);
     p.setTextSize(1, 1);
     p.println(`Total: ${data.total.toFixed(2)}`);

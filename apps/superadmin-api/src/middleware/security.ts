@@ -47,7 +47,7 @@ export function generateTOTP(secret: string, window: number = 0): string {
   const counterBuffer = Buffer.alloc(8);
   counterBuffer.writeBigUInt64BE(BigInt(counter));
 
-  const hmac = createHmac('sha1', Buffer.from(secret, 'base32'));
+  const hmac = createHmac('sha1', Buffer.from(secret, 'base32' as any));
   hmac.update(counterBuffer);
   const hash = hmac.digest();
 

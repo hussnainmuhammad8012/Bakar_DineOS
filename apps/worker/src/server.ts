@@ -8,6 +8,7 @@ import pg from 'pg';
 import { initializeQueues, registerWorker, shutdownWorkers, getQueue } from './queues/index.ts';
 import { runPartitionExtender } from './audit/partition-extender.ts';
 import { auditHashChainJob } from './audit/hash-chain.ts';
+import { runWastagePatternDetector } from './inventory/wastage-pattern-detector.ts';
 
 const REDIS_URL = process.env['REDIS_URL'] ?? 'redis://localhost:6379';
 const DATABASE_URL = process.env['DATABASE_URL'];
@@ -298,6 +299,12 @@ async function main() {
     console.log(`[REPORT] Generating ${report_key} for tenant ${tenant_id}`);
     // TODO: Wire Puppeteer PDF generation
     return { status: 'generated', format: format ?? 'csv' };
+  }, redisConnection);
+
+  // Phase 3: wastage pattern detector (every 6 hours)
+  registerWorker('wastage-pattern-detector', async (_job) => {
+    const result = await runWastagePatternDetector(pool);
+    return result;
   }, redisConnection);
 
   // POS update check handler

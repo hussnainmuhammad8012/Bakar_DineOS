@@ -63,6 +63,7 @@ export const cashDrawerSessions = pgTable('cash_drawer_sessions', {
   expectedCashPkr: numeric('expected_cash_pkr', { precision: 14, scale: 2 }),
   variancePkr: numeric('variance_pkr', { precision: 14, scale: 2 }),
   varianceReason: text('variance_reason'),
+  noSaleCount: integer('no_sale_count').notNull().default(0),
   hlcTimestamp: text('hlc_timestamp').notNull(),
 });
 

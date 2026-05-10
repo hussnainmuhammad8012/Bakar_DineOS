@@ -54,7 +54,7 @@ export default function ShiftCloseScreen() {
       try {
         const result = await window.pos.invoke('pos:shift:get_expected_cash', {
           business_day_id: 'day-1', // TODO: get from business day store
-        });
+        }) as any;
         setExpectedTotal(result.expected_total || 0);
         setOpeningFloat(result.opening_float || 0);
       } catch (err: any) {
@@ -90,7 +90,7 @@ export default function ShiftCloseScreen() {
         business_day_id: 'day-1', // TODO: get from business day store
         denominations: Object.fromEntries(
           DENOMINATIONS.map((d) => [`d${d}`, counts[d] || 0])
-        ),
+        ) as any,
         counted_total: countedTotal,
         expected_total: expectedTotal,
         variance,

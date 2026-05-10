@@ -6,12 +6,17 @@
   "exports": {
     ".": "./src/index.ts",
     "./api/orders": "./src/api/orders.ts",
+    "./api/cancel": "./src/api/cancel.ts",
+    "./api/refund": "./src/api/refund.ts",
+    "./api/cash": "./src/api/cash.ts",
+    "./api/transfers": "./src/api/transfers.ts",
+    "./api/brands": "./src/api/brands.ts",
     "./api/menu": "./src/api/menu.ts",
     "./api/users": "./src/api/users.ts",
-    "./api/brands": "./src/api/brands.ts",
     "./api/outlets": "./src/api/outlets.ts",
     "./api/registers": "./src/api/registers.ts",
     "./api/tax": "./src/api/tax.ts",
+    "./api/elevation": "./src/api/elevation.ts",
     "./superadmin/clients": "./src/superadmin/clients.ts"
   },
   "scripts": {

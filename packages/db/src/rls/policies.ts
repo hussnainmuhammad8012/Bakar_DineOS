@@ -1,4 +1,17 @@
 /**
+ * Tenant-scoped tables that use immutable audit RLS (SELECT + INSERT only),
+ * not the standard five CRUD policies. See migration `0005_phase1_audit_tenant_security.sql`.
+ */
+export const TENANT_IMMUTABLE_AUDIT_TABLES = ["audit_logs"] as const;
+
+/** Whether `generateRlsPolicies()` / standard five-policy coverage applies. */
+export function expectsStandardTenantRls(tableName: string): boolean {
+  return !(TENANT_IMMUTABLE_AUDIT_TABLES as readonly string[]).includes(
+    tableName,
+  );
+}
+
+/**
  * RLS policy generator — plan Part 3.1
  *
  * Produces the 5 standard policies for any tenant-scoped table:

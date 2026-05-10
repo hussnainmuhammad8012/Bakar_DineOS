@@ -17,6 +17,7 @@
 
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import pg from "pg";
+import { TENANT_IMMUTABLE_AUDIT_TABLES } from "../src/rls/policies.ts";
 
 const { Pool, Client } = pg;
 
@@ -75,7 +76,12 @@ describe.skipIf(!hasDb)("B-002 — RLS policy coverage", () => {
         AND column_name   = 'tenant_id'
       ORDER BY table_name
     `);
-    tenantTables = tablesRes.rows.map((r) => r.table_name);
+    tenantTables = tablesRes.rows
+      .map((r) => r.table_name)
+      .filter(
+        (t) =>
+          !(TENANT_IMMUTABLE_AUDIT_TABLES as readonly string[]).includes(t),
+      );
 
     // 2. Load all RLS policies from pg_policies for the public schema.
     const policiesRes = await pool.query<PolicyRow>(`
@@ -120,6 +126,17 @@ describe.skipIf(!hasDb)("B-002 — RLS policy coverage", () => {
   });
 
   // ── 3. Audit tables — no UPDATE or DELETE policies + REVOKE check ──────────
+  it("audit_logs has immutable tenant RLS policies (audit_select, audit_insert)", () => {
+    const names = policies
+      .filter((p) => p.tablename === "audit_logs")
+      .map((p) => p.policyname);
+    for (const required of ["audit_select", "audit_insert"] as const) {
+      expect(names).toContain(required);
+    }
+    expect(names).not.toContain("tenant_isolation_update");
+    expect(names).not.toContain("tenant_isolation_delete");
+  });
+
   it("audit tables have no UPDATE or DELETE policies (immutable)", () => {
     const violations: string[] = [];
 

@@ -28,7 +28,7 @@ interface Manager {
 
 interface PinOverrideModalProps {
   permission: string;
-  actionLabel?: string;
+  actionLabel?: string | undefined;
   onSuccess: (overrideToken: string) => void;
   onClose: () => void;
 }
@@ -54,7 +54,7 @@ export default function PinOverrideModal({
     async function fetchManagers() {
       setIsLoadingManagers(true);
       try {
-        const data = await window.pos.invoke('pos:users:get_managers_on_shift', {});
+        const data = await window.pos.invoke('pos:users:get_managers_on_shift' as any, undefined);
         setManagers((data as Manager[]) ?? []);
         if ((data as Manager[]).length === 1) {
           setSelectedManagerId((data as Manager[])[0]!.id);

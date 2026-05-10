@@ -6,4 +6,7 @@ export * from "./password.ts";
 export * from "./license.ts";
 export * from "./device-fingerprint.ts";
 export * from "./audit.ts";
+export * from "./audit-events/auth-events.ts";
 export * from "./jwt.ts";
+export * from "./elevation-token.ts";
+export * from "./phase2-env.ts";

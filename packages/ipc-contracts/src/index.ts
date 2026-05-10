@@ -164,8 +164,12 @@ export interface OpenBusinessDayPayload {
 export interface CloseBusinessDayPayload {
   business_day_id: string;
   denominations: DenominationCount;
-  variance_reason?: string;
-  manager_pin: string;
+  counted_total: number;
+  expected_total: number;
+  variance: number;
+  variance_reason?: string | null;
+  manager_pin?: string | null;
+  closed_by?: string | null;
 }
 
 export interface DenominationCount {
@@ -216,11 +220,27 @@ export interface PinOverridePayload {
   target_resource?: { type: string; id: string };
   reason: string;
   manager_pin: string;
+  manager_user_id?: string;
 }
 
 export interface PinOverrideResult {
   override_token: string;
   expires_at: string;
+}
+
+// ─── Z-Report Data (Phase 5) ────────────────────────────────────────────────
+export interface ZReportData {
+  id: string;
+  status: "generated" | "signed_off";
+  total_sales: number;
+  total_refunds: number;
+  total_voids: number;
+  total_cancels: number;
+  cash_expected: number;
+  cash_actual: number;
+  variance: number;
+  generated_at: string;
+  signed_off_at?: string;
 }
 
 // ─── IPC Contracts surface ────────────────────────────────────────────────────
@@ -231,6 +251,8 @@ export type InvokeChannels = {
   "pos:auth:lock": [void, void];
   "pos:auth:unlock": [{ pin: string }, { success: boolean }];
   "pos:auth:logout": [void, void];
+  "pos:users:get_managers_on_shift": [void, { id: string; name: string; full_name: string; display_name: string; avatar_url: string | null }[]];
+  "pos:users:pin_override": [PinOverridePayload, PinOverrideResult];
 
   "pos:order:create": [CreateOrderPayload, OrderResult];
   "pos:order:update": [
@@ -285,6 +307,10 @@ export type InvokeChannels = {
     { business_day_id: string },
   ];
   "pos:business_day:close": [CloseBusinessDayPayload, { settled: boolean }];
+  "pos:shift:get_expected_cash": [
+    { business_day_id: string },
+    { expected_total: number; opening_float: number }
+  ];
 
   "pos:cash_drawer:open": [{ session_id: string }, void];
   "pos:cash_drawer:event": [
@@ -297,6 +323,46 @@ export type InvokeChannels = {
     { orders: OrderResult[] },
   ];
   "pos:bills:reprint": [{ order_id: string }, void];
+
+  // ── Cash Management (Phase 5) ───────────────────────────────────────────────
+  "pos:cash:pay_in": [
+    { register_id: string; session_id: string; amount_pkr: number; reason: string },
+    { success: boolean; data?: unknown; error?: { code: string; message: string } },
+  ];
+  "pos:cash:pay_out": [
+    { register_id: string; session_id: string; amount_pkr: number; reason: string; override_token?: string },
+    { success: boolean; data?: unknown; error?: { code: string; message: string } },
+  ];
+  "pos:cash:float_drop": [
+    { register_id: string; session_id: string; amount_pkr: number; reason: string; witnessed_by: string },
+    { success: boolean; data?: unknown; error?: { code: string; message: string } },
+  ];
+  "pos:cash:no_sale": [
+    { register_id: string; session_id: string; reason?: string },
+    { success: boolean; data?: unknown; error?: { code: string; message: string } },
+  ];
+  "pos:cash:close": [
+    { register_id: string; session_id: string; counted_cash_pkr: number; variance_reason?: string },
+    { success: boolean; counted_cash_pkr?: number; expected_cash_pkr?: number; variance_pkr?: number; error?: { code: string; message: string } },
+  ];
+
+  // ── EOD / Z-Report (Phase 5) ─────────────────────────────────────────────────
+  "pos:eod:list_reports": [
+    void,
+    { data?: ZReportData[]; error?: { code: string; message: string } },
+  ];
+  "pos:eod:generate": [
+    { business_day_id?: string; outlet_id: string },
+    { success: boolean; data?: unknown; error?: { code: string; message: string } },
+  ];
+  "pos:eod:sign_off": [
+    { z_report_id: string },
+    { success: boolean; error?: { code: string; message: string } },
+  ];
+  "pos:eod:reopen": [
+    { business_day_id: string; reason: string },
+    { success: boolean; error?: { code: string; message: string } },
+  ];
 
   "pos:pin_override": [PinOverridePayload, PinOverrideResult];
 

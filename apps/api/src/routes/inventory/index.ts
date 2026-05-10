@@ -4,9 +4,17 @@
  * Inventory & Recipe CRUD API (Part 11)
  */
 import type { FastifyPluginAsync } from "fastify";
+import { randomUUID } from "crypto";
 import { getPool } from "@pos/db/client";
+import stockCountRoutes from "./stock-count.ts";
+import grnReversalRoutes from "./grn-reversal.ts";
+import { registerTransferRoutes } from "./transfers.ts";
 
 const inventoryRoutes: FastifyPluginAsync = async (fastify) => {
+  await fastify.register(stockCountRoutes);
+  await fastify.register(grnReversalRoutes);
+  await fastify.register(registerTransferRoutes);
+
   // ─── Inventory Items ──────────────────────────────────────────────────────
 
   fastify.get("/items", async (req, reply) => {
@@ -153,6 +161,8 @@ const inventoryRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post("/items/:id/receive", async (req, reply) => {
     const tenantId: string =
       (req as any).user?.tenant_id ?? (req as any).authUser?.tenantId;
+    const userId: string =
+      (req as any).user?.id ?? (req as any).authUser?.id;
     const { id } = (req as any).params;
     const body: any = req.body;
     const qty = Number(body.qty ?? 0);
@@ -163,13 +173,42 @@ const inventoryRoutes: FastifyPluginAsync = async (fastify) => {
     try {
       await client.query("BEGIN");
 
+      const itemRes = await client.query(
+        `
+        SELECT current_stock, wavg_cost_per_base_unit
+        FROM inventory_items
+        WHERE id = $1 AND tenant_id = $2
+        LIMIT 1
+      `,
+        [id, tenantId],
+      );
+      const item = itemRes.rows[0] as
+        | { current_stock: string; wavg_cost_per_base_unit: string }
+        | undefined;
+      if (!item) {
+        await client.query("ROLLBACK");
+        return reply.code(404).send({
+          error: { code: "NOT_FOUND", message: "Inventory item not found." },
+        });
+      }
+
+      const currentStock = Number(item.current_stock ?? 0);
+      const currentWac = Number(item.wavg_cost_per_base_unit ?? 0);
+      const denom = currentStock + qty;
+      const newWac =
+        denom === 0
+          ? currentWac
+          : (currentStock * currentWac + qty * unitCost) / denom;
+
+      const wacAtGrn = currentWac;
+      const movementId = randomUUID();
       await client.query(
         `
         INSERT INTO inventory_movements
-          (tenant_id, outlet_id, inventory_item_id, occurred_at, kind, direction, qty, cost_at_movement, reason)
-        VALUES ($1, NULL, $2, now(), 'purchase', 'in', $3, $4, $5)
+          (id, tenant_id, outlet_id, inventory_item_id, occurred_at, kind, direction, qty, cost_at_movement, wac_snapshot, reason)
+        VALUES ($1, $2, $3, $4, now(), 'purchase', 'in', $5, $6, $7, $8)
       `,
-        [tenantId, id, qty, qty * unitCost, body.notes ?? "Manual receive"],
+        [movementId, tenantId, body.outlet_id || null, id, qty, newWac, wacAtGrn, body.notes ?? "Manual receive"],
       );
 
       await client.query(
@@ -185,6 +224,16 @@ const inventoryRoutes: FastifyPluginAsync = async (fastify) => {
         WHERE id = $3 AND tenant_id = $4
       `,
         [qty, unitCost, id, tenantId],
+      );
+
+      // GRN record for WAC traceability (MISSING_FEATURES_REGISTER §7.12)
+      await client.query(
+        `
+        INSERT INTO grn_records (id, tenant_id, outlet_id, purchase_order_id, inventory_item_id,
+          received_qty, wac_at_grn, unit_cost_pkr, received_by, received_at, notes)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now(), $10)
+      `,
+        [randomUUID(), tenantId, body.outlet_id || null, body.purchase_order_id || null, id, qty, wacAtGrn, unitCost, userId, body.notes ?? "Manual receive"],
       );
 
       await client.query(
@@ -238,11 +287,28 @@ const inventoryRoutes: FastifyPluginAsync = async (fastify) => {
     const delta = Number(body.qty ?? 0);
     const pool = getPool();
 
+    const itemRows = await pool.query(
+      `
+      SELECT wavg_cost_per_base_unit
+      FROM inventory_items
+      WHERE id = $1 AND tenant_id = $2
+      LIMIT 1
+    `,
+      [id, tenantId],
+    );
+    const item = itemRows.rows[0] as { wavg_cost_per_base_unit: string } | undefined;
+    if (!item) {
+      return reply.code(404).send({
+        error: { code: "NOT_FOUND", message: "Inventory item not found." },
+      });
+    }
+    const movementCost = Number(item.wavg_cost_per_base_unit ?? 0);
+
     await pool.query(
       `
       INSERT INTO inventory_movements
         (tenant_id, outlet_id, inventory_item_id, occurred_at, kind, direction, qty, cost_at_movement, reason)
-      VALUES ($1, NULL, $2, now(), $3, $4, $5, 0, $6)
+      VALUES ($1, NULL, $2, now(), $3, $4, $5, $6, $7)
     `,
       [
         tenantId,
@@ -250,6 +316,7 @@ const inventoryRoutes: FastifyPluginAsync = async (fastify) => {
         body.kind ?? "adjustment",
         delta >= 0 ? "in" : "out",
         Math.abs(delta),
+        movementCost,
         body.reason ?? "Manual adjustment",
       ],
     );

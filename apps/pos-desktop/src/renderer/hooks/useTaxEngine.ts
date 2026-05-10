@@ -41,11 +41,11 @@ export function useTaxEngine() {
     try {
       // Fetch outlet tax profile via IPC
       const taxProfile = await window.pos
-        .invoke('pos:tax:get_profile', {
+        .invoke('pos:tax:get_profile' as any, {
           outlet_id: order.outlet_id,
           order_type: order.order_type,
         })
-        .catch(() => ({ gst_pct: 0, service_charge_pct: 0 }));
+        .catch(() => ({ gst_pct: 0, service_charge_pct: 0 })) as any;
 
       const input = {
         items: order.items.map((item) => ({
@@ -70,7 +70,7 @@ export function useTaxEngine() {
       const result = calculateOrder(input, ctx);
 
       // Write computed totals back to store
-      useActiveOrderStore.getState().setComputedTotals({
+      (useActiveOrderStore.getState() as any).setComputedTotals({
         subtotal: result.subtotal,
         discount_amount: result.discount_amount,
         gst_amount: result.gst_amount,
@@ -86,16 +86,9 @@ export function useTaxEngine() {
 
   // Auto-recalculate on relevant order changes
   useEffect(() => {
-    const unsubscribe = useActiveOrderStore.subscribe(
-      (state) => ({
-        items: state.order.items,
-        order_type: state.order.order_type,
-        discount_pct: state.order.discount_pct,
-        platform_pricing: state.order.platform_pricing,
-      }),
-      () => { recalculate(); },
-      { equalityFn: (a, b) => JSON.stringify(a) === JSON.stringify(b) }
-    );
+    const unsubscribe = useActiveOrderStore.subscribe(() => {
+      recalculate();
+    });
     return unsubscribe;
   }, [recalculate]);
 

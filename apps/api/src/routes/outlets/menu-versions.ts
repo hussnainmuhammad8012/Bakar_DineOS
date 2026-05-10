@@ -228,7 +228,7 @@ export default async function outletMenuVersionsRoutes(fastify: FastifyInstance)
         diff,
         orphanedOverrides: orphanedOverrides.map((o) => ({
           overrideId: o.overrideId,
-          itemId: o.itemId,
+          itemId: o.menuItemId,
           itemName: o.itemName,
           variantId: o.variantId,
           variantName: o.variantName,

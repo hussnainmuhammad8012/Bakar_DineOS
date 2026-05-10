@@ -64,6 +64,20 @@ import { complianceAuditLog } from './compliance/audit-log.ts';
 import { complianceGap } from './compliance/gap.ts';
 import { cancelledMadeUnmade } from './cancelled/made-unmade.ts';
 import { cancelledItems } from './cancelled/items.ts';
+import { salesProductMix } from './sales/product-mix.ts';
+import { operationsVcr } from './operations/void-cancel-refund.ts';
+import { financePaymentTender } from './finance/payment-tender.ts';
+import { inventoryValuation } from './inventory/valuation.ts';
+import { inventoryStockMovement } from './inventory/stock-movement.ts';
+import { inventoryInTransit } from './inventory/in-transit.ts';
+import { financeDrawerMovement } from './finance/drawer-movement.ts';
+import { financeZReportHistory } from './finance/z-report-history.ts';
+import { operationsItem86History } from './operations/item-86-history.ts';
+import { aggregatorReconciliationReport } from './aggregator/reconciliation-report.ts';
+import { operationsCrossTenderRefund } from './operations/cross-tender-refund.ts';
+import { syncVersionConflictLog } from './sync/version-conflict-log.ts';
+import { operationsManagerOverride } from './operations/manager-override.ts';
+import { operationsDiscount } from './operations/discount.ts';
 
 export const ReportRegistry: Record<string, Report<any, any>> = {
   [salesSummary.key]: salesSummary,
@@ -132,6 +146,20 @@ export const ReportRegistry: Record<string, Report<any, any>> = {
   [complianceGap.key]: complianceGap,
   [cancelledMadeUnmade.key]: cancelledMadeUnmade,
   [cancelledItems.key]: cancelledItems,
+  [salesProductMix.key]: salesProductMix,
+  [operationsVcr.key]: operationsVcr,
+  [financePaymentTender.key]: financePaymentTender,
+  [inventoryValuation.key]: inventoryValuation,
+  [inventoryStockMovement.key]: inventoryStockMovement,
+  [inventoryInTransit.key]: inventoryInTransit,
+  [financeDrawerMovement.key]: financeDrawerMovement,
+  [financeZReportHistory.key]: financeZReportHistory,
+  [operationsItem86History.key]: operationsItem86History,
+  [aggregatorReconciliationReport.key]: aggregatorReconciliationReport,
+  [operationsCrossTenderRefund.key]: operationsCrossTenderRefund,
+  [syncVersionConflictLog.key]: syncVersionConflictLog,
+  [operationsManagerOverride.key]: operationsManagerOverride,
+  [operationsDiscount.key]: operationsDiscount,
 };
 
 export function getReport(key: string): Report<any, any> | undefined { return ReportRegistry[key]; }

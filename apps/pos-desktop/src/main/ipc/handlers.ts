@@ -10,7 +10,7 @@ import bcrypt from 'bcryptjs';
 import { randomUUID } from 'crypto';
 import { getDb } from '../db/database.ts';
 import { getSyncStatus, pauseSync, resumeSync, startSyncEngine } from '../sync/sync-engine.ts';
-import { ulid } from '@pos/sync-protocol';
+import { ulid, generateOfflineOrderId } from '@pos/sync-protocol';
 import { createPrinter } from '@pos/printer';
 import type {
   PosLoginPayload,
@@ -22,12 +22,17 @@ import type {
   MenuForOutletPayload,
   PinOverridePayload,
   DiagnosticsResult,
+  MenuCategory,
 } from '@pos/ipc-contracts';
 import { checkIntegrity, getDb as rawDb } from '../db/database.ts';
 
 // ─── Zod schemas for IPC payload validation (Part 7.4) ──────────────────────
 const LoginSchema = z.object({ user_id: z.string(), pin: z.string().min(4).max(6) });
-const CreateOrderSchema = z.object({ id: z.string().length(26), outlet_id: z.string(), business_day_id: z.string(), register_id: z.string(), order_type: z.string(), items: z.array(z.any()).min(1) });
+const OrderIdSchema = z.string().refine(
+  (val) => /^[0123456789ABCDEFGHJKMNPQRSTVWXYZ]{26}$/.test(val) || /^OFF-[A-Z0-9]{1,8}-[A-Z0-9]{1,8}-[a-f0-9-]{36}$/i.test(val),
+  { message: "Order ID must be a valid ULID (26 chars) or OFF-prefixed offline ID" },
+);
+const CreateOrderSchema = z.object({ id: OrderIdSchema, outlet_id: z.string(), business_day_id: z.string(), register_id: z.string(), order_type: z.string(), items: z.array(z.any()).min(1) });
 const TenderSchema = z.object({ order_id: z.string(), method: z.string(), amount: z.number().positive() });
 const PinOverrideSchema = z.object({ permission_key: z.string(), reason: z.string().min(1), manager_pin: z.string() });
 const ActivateSchema = z.object({ licenseKey: z.string(), deviceLabel: z.string(), fingerprint: z.string() });
@@ -70,6 +75,10 @@ export function registerIpcHandlers(): void {
 
     const roles = db.prepare(`SELECT role_key FROM user_role_assignments_local WHERE user_id = ?`).all(user_id) as any[];
     const roleKeys = roles.map(r => r.role_key as string);
+
+    if (roleKeys.some(k => k.toLowerCase() === 'owner')) {
+      throw Object.assign(new Error('Owner role cannot sign in to POS'), { code: 'POS_LOGIN_OWNER_FORBIDDEN' });
+    }
 
     const permissions = db.prepare(`
       SELECT rps.permission_keys FROM role_permission_sets_local rps
@@ -169,7 +178,8 @@ export function registerIpcHandlers(): void {
   ipcMain.handle('pos:order:create', async (_event, payload: CreateOrderPayload) => {
     const db = getDb();
     const parsed = CreateOrderSchema.parse(payload);
-    const id = parsed.id;
+    // Phase 7: offline orders use OFF- prefix format
+    const id = generateOfflineOrderId(parsed.outlet_id, parsed.register_id);
     const now = Date.now();
     const hlc = `${now}:0:localdev`;
 
@@ -194,7 +204,7 @@ export function registerIpcHandlers(): void {
       db.prepare(`
         INSERT INTO sync_outbox (id, table_name, op, record_id, hlc, payload_json, created_at, attempts)
         VALUES (?, 'orders', 'insert', ?, ?, ?, ?, 0)
-      `).run(ulid(), id, hlc, JSON.stringify(parsed), now);
+      `).run(ulid(), id, hlc, JSON.stringify({ ...parsed, id }), now);
     })();
 
     return { id, bill_number: 0, status: 'open', total_pkr: 0, server_hlc: hlc };
@@ -252,6 +262,7 @@ export function registerIpcHandlers(): void {
         subtotal: order.subtotal,
         discount: order.discount_amount,
         gst: order.tax_amount,
+        serviceCharge: order.service_charge_pkr ?? 0,
         total: order.total_pkr,
         items: items.map(i => ({
           qty: i.quantity,
@@ -314,8 +325,10 @@ export function registerIpcHandlers(): void {
     const modifiersRaw = db.prepare(`SELECT * FROM modifiers_local`).all() as any[];
     const avail = db.prepare(`SELECT * FROM item_availability_toggles_local WHERE outlet_id = ?`).all(outlet_id) as any[];
 
-    const categories = categoriesRaw.map(c => ({
-      ...c,
+    const categories: MenuCategory[] = categoriesRaw.map(c => ({
+      id: c.id,
+      name: c.name,
+      sort_order: c.sort_order,
       is_active: !!c.is_active
     }));
 
@@ -426,7 +439,12 @@ export function registerIpcHandlers(): void {
       const valid = await bcrypt.compare(manager_pin, manager.pin_hash ?? '');
       if (valid) {
         const jti = randomUUID();
-        return { override_token: jti, expires_at: new Date(Date.now() + 5 * 60_000).toISOString() };
+        const now = Date.now();
+        db.prepare(`
+          INSERT INTO audit_logs_local (id, user_id, action, resource, resource_id, hlc, sync_status, created_at)
+          VALUES (?, ?, 'manager_override_token_issued', 'pin_override', ?, '0:0:00000000', 'pending', ?)
+        `).run(ulid(), manager.id, jti, now);
+        return { override_token: jti, expires_at: new Date(now + 5 * 60_000).toISOString() };
       }
     }
     throw Object.assign(new Error('Invalid manager PIN'), { code: 'INVALID_MANAGER_PIN' });
@@ -455,6 +473,88 @@ export function registerIpcHandlers(): void {
     };
   });
 
+  // ── Cash Management (Phase 5) ────────────────────────────────────────────
+  const CashMovementSchema = z.object({
+    register_id: z.string(),
+    session_id: z.string(),
+    amount_pkr: z.number().nonnegative(),
+    reason: z.string().min(1),
+    witnessed_by: z.string().optional(),
+    override_token: z.string().optional(),
+    counted_cash_pkr: z.number().nonnegative().optional(),
+    variance_reason: z.string().optional(),
+  });
+
+  async function apiCall(token: string, endpoint: string, body: unknown) {
+    const API_URL = process.env.VITE_API_URL || 'http://127.0.0.1:4000';
+    const res = await fetch(`${API_URL}/api/v1${endpoint}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json().catch(() => ({ error: { message: 'Invalid JSON response' } }));
+    if (!res.ok) return { success: false, error: data.error || { message: `HTTP ${res.status}` } };
+    return { success: true, data };
+  }
+
+  ipcMain.handle('pos:cash:pay_in', async (_e, payload) => {
+    const p = CashMovementSchema.pick({ register_id: true, session_id: true, amount_pkr: true, reason: true }).parse(payload);
+    const token = (getDb().prepare(`SELECT access_token FROM device_meta WHERE singleton = 1`).get() as any)?.access_token ?? '';
+    return apiCall(token, '/cash/pay-in', p);
+  });
+
+  ipcMain.handle('pos:cash:pay_out', async (_e, payload) => {
+    const p = CashMovementSchema.pick({ register_id: true, session_id: true, amount_pkr: true, reason: true }).extend({ override_token: z.string().optional() }).parse(payload);
+    const token = (getDb().prepare(`SELECT access_token FROM device_meta WHERE singleton = 1`).get() as any)?.access_token ?? '';
+    return apiCall(token, '/cash/pay-out', p);
+  });
+
+  ipcMain.handle('pos:cash:float_drop', async (_e, payload) => {
+    const p = CashMovementSchema.pick({ register_id: true, session_id: true, amount_pkr: true, reason: true, witnessed_by: true }).parse(payload);
+    const token = (getDb().prepare(`SELECT access_token FROM device_meta WHERE singleton = 1`).get() as any)?.access_token ?? '';
+    return apiCall(token, '/cash/float-drop', p);
+  });
+
+  ipcMain.handle('pos:cash:no_sale', async (_e, payload) => {
+    const p = CashMovementSchema.pick({ register_id: true, session_id: true }).extend({ reason: z.string().optional() }).parse(payload);
+    const token = (getDb().prepare(`SELECT access_token FROM device_meta WHERE singleton = 1`).get() as any)?.access_token ?? '';
+    return apiCall(token, '/cash/no-sale', p);
+  });
+
+  ipcMain.handle('pos:cash:close', async (_e, payload) => {
+    const p = CashMovementSchema.pick({ register_id: true, session_id: true, counted_cash_pkr: true }).extend({ variance_reason: z.string().optional() }).parse(payload);
+    const token = (getDb().prepare(`SELECT access_token FROM device_meta WHERE singleton = 1`).get() as any)?.access_token ?? '';
+    return apiCall(token, '/cash/close', p);
+  });
+
+  // ── EOD / Z-Report (Phase 5) ─────────────────────────────────────────────
+  ipcMain.handle('pos:eod:list_reports', async () => {
+    const token = (getDb().prepare(`SELECT access_token FROM device_meta WHERE singleton = 1`).get() as any)?.access_token ?? '';
+    const API_URL = process.env.VITE_API_URL || 'http://127.0.0.1:4000';
+    const res = await fetch(`${API_URL}/api/v1/eod/reports`, { headers: { 'Authorization': `Bearer ${token}` } });
+    const data = await res.json().catch(() => ({ error: { message: 'Invalid JSON response' } }));
+    if (!res.ok) return { success: false, error: data.error || { message: `HTTP ${res.status}` } };
+    return { success: true, data: data.data ?? [] };
+  });
+
+  ipcMain.handle('pos:eod:generate', async (_e, payload) => {
+    const p = z.object({ business_day_id: z.string().optional(), outlet_id: z.string() }).parse(payload);
+    const token = (getDb().prepare(`SELECT access_token FROM device_meta WHERE singleton = 1`).get() as any)?.access_token ?? '';
+    return apiCall(token, '/eod/generate', p);
+  });
+
+  ipcMain.handle('pos:eod:sign_off', async (_e, payload) => {
+    const p = z.object({ z_report_id: z.string() }).parse(payload);
+    const token = (getDb().prepare(`SELECT access_token FROM device_meta WHERE singleton = 1`).get() as any)?.access_token ?? '';
+    return apiCall(token, '/eod/sign-off', p);
+  });
+
+  ipcMain.handle('pos:eod:reopen', async (_e, payload) => {
+    const p = z.object({ business_day_id: z.string(), reason: z.string() }).parse(payload);
+    const token = (getDb().prepare(`SELECT access_token FROM device_meta WHERE singleton = 1`).get() as any)?.access_token ?? '';
+    return apiCall(token, '/eod/reopen', p);
+  });
+
   // ── Bills ──────────────────────────────────────────────────────────────────
   ipcMain.handle('pos:bills:search', async (_e, { bill_number, phone, date }: { bill_number?: number; phone?: string; date?: string }) => {
     const db = getDb();
@@ -476,6 +576,7 @@ export function registerIpcHandlers(): void {
     const printer = createPrinter('generic_escpos', 'tcp://192.168.1.100:9100'); // stub
     try {
       await printer.printReceipt({
+        isDuplicate: true,
         restaurantName: 'Dine-OS (REPRINT)',
         billNumber: order.bill_number || order.id.slice(-6),
         date: order.created_at,
@@ -483,6 +584,7 @@ export function registerIpcHandlers(): void {
         subtotal: order.subtotal,
         discount: order.discount_amount,
         gst: order.tax_amount,
+        serviceCharge: order.service_charge_pkr ?? 0,
         total: order.total_pkr,
         items: items.map(i => ({
           qty: i.quantity,

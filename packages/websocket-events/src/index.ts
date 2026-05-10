@@ -4,6 +4,7 @@
  * Part 16 — Shared Event Envelope & Zod Schemas
  */
 import { z } from 'zod';
+export * from "./order-lock.ts";
 
 export const wsEventEnvelopeSchema = z.object({
   id: z.string().uuid(),

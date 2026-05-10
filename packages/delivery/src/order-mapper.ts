@@ -22,6 +22,7 @@ export interface MappedOrder {
   external_order_id:  string;
   external_ref_no:    string;
   platform:           ThirdPartyPlatform;
+  order_type:         'aggregator';
   customer_name:      string;
   customer_phone:     string;
   delivery_address:   string;
@@ -104,6 +105,7 @@ export async function mapThirdPartyOrder(
     external_order_id: order.external_order_id,
     external_ref_no:   order.external_ref_no,
     platform,
+    order_type:        'aggregator',
     customer_name:     order.customer_name,
     customer_phone:    order.customer_phone,
     delivery_address:  order.delivery_address,

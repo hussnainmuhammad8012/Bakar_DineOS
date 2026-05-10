@@ -26,6 +26,7 @@ export const orderTypeEnum = pgEnum("order_type", [
   "catering",
   "hold",
   "return",
+  "aggregator",
 ]);
 export const orderStatusEnum = pgEnum("order_status", [
   "open",
@@ -40,6 +41,7 @@ export const orderStatusEnum = pgEnum("order_status", [
   "refunded",
   "hold",
   "cancelled",
+  "conflict",
 ]);
 
 export const orders = pgTable("orders", {
@@ -97,9 +99,24 @@ export const orders = pgTable("orders", {
   serverReceivedAt: timestamp("server_received_at", { withTimezone: true }),
   syncStatus: text("sync_status").notNull().default("pending"),
   syncedAt: timestamp("synced_at", { withTimezone: true }),
+  version: integer("version").notNull().default(1),
+  localOrderId: text("local_order_id"), // offline OFF-* ID for traceability (§19.2)
+  editLockHolder: uuid("edit_lock_holder"),
+  editLockExpires: timestamp("edit_lock_expires", { withTimezone: true }),
+  cancelReason: text("cancel_reason"),
+  cancelledBy: uuid("cancelled_by"),
+  cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
   deletedAt: timestamp("deleted_at", { withTimezone: true }),
   deletedBy: uuid("deleted_by"),
   deletedReason: text("deleted_reason"),
+  // Phase 8: Aggregator Integration
+  aggregatorPlatform: text("aggregator_platform"),
+  aggregatorOrderId: text("aggregator_order_id"),
+  isPrepaid: boolean("is_prepaid").default(true),
+  codAmount: numeric("cod_amount", { precision: 14, scale: 2 }).default("0"),
+  customerName: text("customer_name"),
+  customerPhone: text("customer_phone"),
+  orderChannel: text("order_channel"),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .default(sql`now()`),
@@ -231,6 +248,8 @@ export const auditLogs = pgTable("audit_logs", {
   deviceId: uuid("device_id"),
   requestId: uuid("request_id"),
   pinOverrideId: uuid("pin_override_id"),
+  /** Optional previous hash for future hash-chain integrity (TRANSFORMATION_PLAN Phase 1). */
+  hashPrev: text("hash_prev"),
   metadata: jsonb("metadata")
     .notNull()
     .default(sql`'{}'`),

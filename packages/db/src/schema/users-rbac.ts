@@ -129,6 +129,8 @@ export const pinOverrideLogs = pgTable('pin_override_logs', {
   resourceId: text('resource_id'),
   reason: text('reason'),
   overrideTokenJti: uuid('override_token_jti').notNull().unique(),
+  /** Phase 2 elevation JWT jti (nullable; single-use with used_at). */
+  elevationTokenJti: uuid('elevation_token_jti'),
   grantedAt: timestamp('granted_at', { withTimezone: true }).notNull().default(sql`now()`),
   usedAt: timestamp('used_at', { withTimezone: true }),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),

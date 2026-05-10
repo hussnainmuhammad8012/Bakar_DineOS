@@ -188,6 +188,18 @@ export default function ManagerSnapshotScreen() {
             {isRefreshing ? '⟳' : '↻'} Refresh
           </button>
           <button
+            onClick={() => setOverlay('cash_management')}
+            style={{ padding: '6px 14px', borderRadius: 8, background: 'var(--c-action-primary, #4f6ef7)', color: '#fff', border: 'none', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}
+          >
+            💵 Cash Mgmt
+          </button>
+          <button
+            onClick={() => setOverlay('eod_report')}
+            style={{ padding: '6px 14px', borderRadius: 8, background: 'var(--c-status-reserved, #1A73E8)', color: '#fff', border: 'none', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}
+          >
+            📊 EOD / Z-Report
+          </button>
+          <button
             onClick={() => setOverlay('shift_close')}
             style={{ padding: '6px 14px', borderRadius: 8, background: 'var(--c-action-destructive, #B91C1C)', color: '#fff', border: 'none', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}
           >

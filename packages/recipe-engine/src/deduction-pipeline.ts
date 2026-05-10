@@ -20,7 +20,14 @@ export async function executeDeduction(
   outletId: string,
   orderId: string,
   orderItems: OrderItem[],
-  occurredAt: Date
+  occurredAt: Date,
+  onNegativeStock?: (event: {
+    tenant_id: string;
+    outlet_id: string;
+    order_id: string;
+    inventory_item_id: string;
+    current_stock: number;
+  }) => Promise<void> | void,
 ): Promise<void> {
   
   const deductions = new Map<string, ResolvedDeduction>();
@@ -56,11 +63,23 @@ export async function executeDeduction(
     `, [tenantId, outletId, inventoryItemId, occurredAt, qty, totalCost, orderId]);
 
     // 4. Atomic decrement of current_stock
-    await tx.query(`
+    const stockRes = await tx.query(`
       UPDATE inventory_items
       SET current_stock = current_stock - $1, updated_at = now()
       WHERE id = $2 AND tenant_id = $3
+      RETURNING current_stock
     `, [qty, inventoryItemId, tenantId]);
+
+    const currentStock = Number(stockRes.rows[0]?.current_stock ?? 0);
+    if (currentStock < 0 && onNegativeStock) {
+      await onNegativeStock({
+        tenant_id: tenantId,
+        outlet_id: outletId,
+        order_id: orderId,
+        inventory_item_id: inventoryItemId,
+        current_stock: currentStock,
+      });
+    }
 
     // 5. Check Low Stock (handled in worker / async to avoid blocking TX)
   }

@@ -10,6 +10,9 @@ export interface ShiftUser {
   display_name: string | null;
   avatar_url: string | null;
   role_keys: string[];
+  current_register_id?: string;
+  current_session_id?: string;
+  current_outlet_id?: string;
 }
 
 interface AuthState {
@@ -33,8 +36,12 @@ export const useAuthStore = create<AuthState>()(
       permissions: new Set<string>(),
       isLocked: false,
 
-      login: (user, shiftSessionId, permissions) =>
-        set({ user, shiftSessionId, permissions: new Set(permissions), isLocked: false }),
+      login: (user, shiftSessionId, permissions) => {
+        if (user.role_keys.some((k) => k.toLowerCase() === 'owner')) {
+          throw new Error('POS_LOGIN_OWNER_FORBIDDEN');
+        }
+        set({ user, shiftSessionId, permissions: new Set(permissions), isLocked: false });
+      },
 
       lock: () => set({ isLocked: true }),
       unlock: () => set({ isLocked: false }),
