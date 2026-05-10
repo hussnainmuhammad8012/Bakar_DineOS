@@ -267,6 +267,14 @@ export type InvokeChannels = {
     { order_id: string; reason: string; override_token?: string },
     void,
   ];
+  "pos:order:cancel": [
+    { order_id: string; reason: string; item_ids: string[]; override_token?: string | null },
+    void,
+  ];
+  "pos:order:refund": [
+    { order_id: string; reason: string; item_ids: string[]; refund_tenders: { method: string; amount: number }[]; override_token?: string | null },
+    void,
+  ];
   "pos:order:print_kitchen": [
     { order_id: string },
     { success: boolean; error?: string },
@@ -401,6 +409,14 @@ export type InvokeChannels = {
   "pos:order:get": [{ order_id: string }, OrderResult];
   "pos:order:approve_void": [{ void_request_id: string }, { success: boolean }];
   "pos:order:reject_void": [{ void_request_id: string }, { success: boolean }];
+  "pos:elevation:request": [
+    { manager_user_id: string; manager_pin: string; scope: string; reason: string },
+    { token: string; expires_at: string },
+  ];
+  "pos:order:edit_lock:takeover": [
+    { order_id: string },
+    { success: boolean; now_locked_by?: string },
+  ];
 
   // ── Manager dashboard ─────────────────────────────────────────────────────
   "pos:manager:shift_snapshot": [

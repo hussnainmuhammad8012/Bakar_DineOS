@@ -291,6 +291,42 @@ export function registerIpcHandlers(): void {
     db.prepare(`INSERT INTO voids_local (id, order_id, reason, hlc, sync_status, created_at) VALUES (?, ?, ?, '0:0:00000000', 'pending', ?)`).run(ulid(), order_id, reason, now);
   });
 
+  ipcMain.handle('pos:order:cancel', async (_e, { order_id, reason, item_ids }: { order_id: string; reason: string; item_ids: string[] }) => {
+    const db = getDb();
+    const now = Date.now();
+    db.prepare(`UPDATE orders_local SET status = 'cancelled', updated_at = ? WHERE id = ?`).run(now, order_id);
+    db.prepare(`INSERT INTO cancels_local (id, order_id, reason, item_ids_json, hlc, sync_status, created_at) VALUES (?, ?, ?, ?, '0:0:00000000', 'pending', ?)`)
+      .run(ulid(), order_id, reason, JSON.stringify(item_ids), now);
+  });
+
+  ipcMain.handle('pos:order:refund', async (_e, { order_id, reason, refund_tenders }: { order_id: string; reason: string; refund_tenders: { method: string; amount: number }[] }) => {
+    const db = getDb();
+    const now = Date.now();
+    db.prepare(`UPDATE orders_local SET status = 'refunded', updated_at = ? WHERE id = ?`).run(now, order_id);
+    db.prepare(`INSERT INTO refunds_local (id, order_id, reason, refund_tenders_json, hlc, sync_status, created_at) VALUES (?, ?, ?, ?, '0:0:00000000', 'pending', ?)`)
+      .run(ulid(), order_id, reason, JSON.stringify(refund_tenders), now);
+  });
+
+  ipcMain.handle('pos:elevation:request', async (_e, { manager_user_id, manager_pin, scope, reason }: { manager_user_id: string; manager_pin: string; scope: string; reason: string }) => {
+    const db = getDb();
+    const mgr = db.prepare(`SELECT * FROM users_local WHERE id = ? AND role_keys LIKE '%manager%'`).get(manager_user_id) as any;
+    if (!mgr) throw new Error('Manager not found');
+    const pinValid = await bcrypt.compare(manager_pin, mgr.pin_hash ?? '');
+    if (!pinValid) throw new Error('Incorrect PIN');
+    const token = randomUUID();
+    const expiresAt = Date.now() + 5 * 60 * 1000; // 5 min
+    db.prepare(`INSERT INTO elevation_tokens_local (id, manager_user_id, scope, reason, token, expires_at, consumed) VALUES (?, ?, ?, ?, ?, ?, 0)`)
+      .run(ulid(), manager_user_id, scope, reason, token, expiresAt);
+    return { token, expires_at: new Date(expiresAt).toISOString() };
+  });
+
+  ipcMain.handle('pos:order:edit_lock:takeover', async (_e, { order_id }: { order_id: string }) => {
+    const db = getDb();
+    const now = Date.now();
+    db.prepare(`UPDATE orders_local SET edit_lock_holder = NULL, edit_lock_expires = NULL, updated_at = ? WHERE id = ?`).run(now, order_id);
+    return { success: true };
+  });
+
   // ── Payment ───────────────────────────────────────────────────────────────
   ipcMain.handle('pos:payment:tender', async (_event, payload: TenderPaymentPayload) => {
     const { order_id, method, amount } = TenderSchema.parse(payload);

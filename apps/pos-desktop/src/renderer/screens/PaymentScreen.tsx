@@ -25,6 +25,7 @@ export default function PaymentScreen() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [error, setError] = useState('');
   const [walletQr, setWalletQr] = useState('');
+  const [splitParts, setSplitParts] = useState<{ method: string; amount: number }[]>([{ method: 'cash', amount: order.total }]);
 
   const changeDue = method === 'cash' ? Math.max(0, tendered - order.total) : 0;
 
@@ -43,10 +44,18 @@ export default function PaymentScreen() {
         return;
       }
 
+      if (method === 'split') {
+        const splitSum = splitParts.reduce((s, p) => s + p.amount, 0);
+        if (Math.abs(splitSum - order.total) > 0.01) {
+          throw new Error(`Split total ${fmtPkr(splitSum)} does not equal order total ${fmtPkr(order.total)}`);
+        }
+      }
+
       await window.pos.invoke('pos:payment:tender', {
         order_id: order.id,
         method,
         amount: method === 'cash' ? tendered : order.total,
+        ...(method === 'split' ? { split_parts: splitParts } : {}),
       });
 
       clear();
@@ -56,7 +65,7 @@ export default function PaymentScreen() {
     } finally {
       setIsProcessing(false);
     }
-  }, [order, method, tendered]);
+  }, [order, method, tendered, splitParts]);
 
   return (
     <div className="payment-screen">
@@ -92,7 +101,7 @@ export default function PaymentScreen() {
         {['jazzcash', 'easypaisa', 'sadapay'].includes(method) && walletQr && (
           <WalletPanel qrUrl={walletQr} orderId={order.id!} onSuccess={() => { clear(); setOverlay('main_order'); }} />
         )}
-        {method === 'split' && <SplitPanel total={order.total} />}
+        {method === 'split' && <SplitPanel total={order.total} onChange={setSplitParts} />}
       </div>
 
       {error && <div className="payment-error">{error}</div>}
@@ -102,7 +111,7 @@ export default function PaymentScreen() {
         <button
           className="btn btn-success confirm-pay-btn"
           onClick={handleConfirm}
-          disabled={isProcessing || (method === 'cash' && tendered < order.total)}
+          disabled={isProcessing || (method === 'cash' && tendered < order.total) || (method === 'split' && Math.abs(splitParts.reduce((s, p) => s + p.amount, 0) - order.total) > 0.01)}
         >
           {isProcessing ? 'Processing…' : 'Confirm Payment'}
         </button>
@@ -188,31 +197,99 @@ function WalletPanel({ qrUrl, orderId, onSuccess }: { qrUrl: string; orderId: st
   );
 }
 
-function SplitPanel({ total }: { total: number }) {
+function SplitPanel({ total, onChange }: { total: number; onChange: (parts: { method: string; amount: number }[]) => void }) {
   const [parts, setParts] = useState([{ method: 'cash', amount: total }]);
   const partSum = parts.reduce((s, p) => s + p.amount, 0);
+  const isBalanced = Math.abs(partSum - total) < 0.01;
+
+  function updateParts(next: typeof parts) {
+    setParts(next);
+    onChange(next);
+  }
+
+  function removePart(index: number) {
+    if (parts.length <= 1) return;
+    const next = parts.filter((_, i) => i !== index);
+    updateParts(next);
+  }
+
   return (
     <div className="split-panel">
       {parts.map((part, i) => (
-        <div key={i} className="split-row">
-          <select className="split-method" value={part.method} onChange={e => {
-            const next = [...parts]; next[i] = { ...part, method: e.target.value }; setParts(next);
-          }}>
+        <div key={i} className="split-row" style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8 }}>
+          <select
+            className="split-method"
+            value={part.method}
+            onChange={e => {
+              const next = [...parts]; next[i] = { ...part, method: e.target.value }; updateParts(next);
+            }}
+            style={{ padding: '8px 10px', borderRadius: 8, background: 'var(--c-surface-2)', color: 'var(--c-text-primary)', border: '1px solid var(--c-border)' }}
+          >
             <option value="cash">Cash</option>
             <option value="card">Card</option>
             <option value="jazzcash">JazzCash</option>
+            <option value="easypaisa">Easypaisa</option>
+            <option value="sadapay">SadaPay</option>
           </select>
-          <input type="number" className="split-amount" value={part.amount} onChange={e => {
-            const next = [...parts]; next[i] = { ...part, amount: Number(e.target.value) }; setParts(next);
-          }} />
+          <input
+            type="number"
+            className="split-amount"
+            min={0}
+            step={0.01}
+            value={part.amount}
+            onChange={e => {
+              const next = [...parts]; next[i] = { ...part, amount: Number(e.target.value) }; updateParts(next);
+            }}
+            style={{ flex: 1, padding: '8px 10px', borderRadius: 8, background: 'var(--c-surface-2)', color: 'var(--c-text-primary)', border: '1px solid var(--c-border)', fontVariantNumeric: 'tabular-nums' }}
+          />
+          <button
+            type="button"
+            onClick={() => removePart(i)}
+            disabled={parts.length <= 1}
+            style={{ background: 'none', border: 'none', color: 'var(--c-status-error)', cursor: parts.length <= 1 ? 'not-allowed' : 'pointer', fontSize: 18, opacity: parts.length <= 1 ? 0.3 : 1 }}
+          >
+            ×
+          </button>
         </div>
       ))}
-      <button className="btn btn-ghost add-split" onClick={() => setParts([...parts, { method: 'cash', amount: 0 }])}>
-        + Add Method
-      </button>
-      <div className={`split-balance ${partSum !== total ? 'mismatch' : 'ok'}`}>
-        Total: PKR {partSum.toFixed(2)} / PKR {total.toFixed(2)}
+      <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+        <button
+          type="button"
+          className="btn btn-ghost add-split"
+          onClick={() => updateParts([...parts, { method: 'cash', amount: 0 }])}
+          style={{ padding: '8px 12px', borderRadius: 8, background: 'var(--c-surface-2)', border: '1px solid var(--c-border)', color: 'var(--c-text-secondary)', cursor: 'pointer', fontWeight: 600 }}
+        >
+          + Add Method
+        </button>
+        <button
+          type="button"
+          onClick={() => updateParts([{ method: 'cash', amount: total }])}
+          style={{ padding: '8px 12px', borderRadius: 8, background: 'var(--c-surface-2)', border: '1px solid var(--c-border)', color: 'var(--c-text-secondary)', cursor: 'pointer', fontWeight: 600 }}
+        >
+          Reset
+        </button>
+      </div>
+      <div
+        className={`split-balance ${!isBalanced ? 'mismatch' : 'ok'}`}
+        style={{
+          marginTop: 12,
+          padding: '10px 12px',
+          borderRadius: 8,
+          fontWeight: 700,
+          fontSize: 'var(--fs-sm)',
+          background: isBalanced ? 'rgba(34,197,94,0.1)' : 'rgba(220,38,38,0.1)',
+          color: isBalanced ? 'var(--c-status-open)' : 'var(--c-status-error)',
+          border: `1px solid ${isBalanced ? 'rgba(34,197,94,0.3)' : 'rgba(220,38,38,0.3)'}`,
+        }}
+      >
+        {isBalanced
+          ? `✓ Balanced: ${fmtPkr(partSum)}`
+          : `⚠ Mismatch: ${fmtPkr(partSum)} / ${fmtPkr(total)} (${partSum > total ? '+' : ''}${fmtPkr(partSum - total)})`}
       </div>
     </div>
   );
+}
+
+function fmtPkr(n: number) {
+  return `PKR ${n.toLocaleString('en-PK', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }

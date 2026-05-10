@@ -28,6 +28,11 @@ import OrderInquiryModal from '../components/OrderInquiryModal.tsx';
 import OrderDetailsModal from '../components/OrderDetailsModal.tsx';
 import VariantPickerModal, { type MenuItem as VariantMenuItem, type Variant } from '../components/VariantPickerModal.tsx';
 import type { SelectedModifier } from '../components/ModifierPickerModal.tsx';
+import VoidModal from '../components/VoidModal.tsx';
+import CancelModal from '../components/CancelModal.tsx';
+import RefundModal from '../components/RefundModal.tsx';
+import ManagerElevationModal from '../components/ManagerElevationModal.tsx';
+import EditLockBanner from '../components/EditLockBanner.tsx';
 
 const ORDER_TYPES = ['dine_in', 'takeaway', 'delivery', 'advance', 'catering'] as const;
 const TYPE_LABELS: Record<string, string> = {
@@ -55,6 +60,15 @@ export default function CashierCounterScreen() {
   const [searchQuery, setSearchQuery] = useState("");
   const [variantItem, setVariantItem] = useState<VariantMenuItem | null>(null);
   const [startTime] = useState(Date.now());
+
+  // Operational workflow modals (Phase 4)
+  const [showVoidModal, setShowVoidModal] = useState(false);
+  const [showCancelModal, setShowCancelModal] = useState(false);
+  const [showRefundModal, setShowRefundModal] = useState(false);
+  const [showElevationModal, setShowElevationModal] = useState(false);
+  const [elevationScope, setElevationScope] = useState("");
+  const [elevationLabel, setElevationLabel] = useState("");
+  const [editLock, setEditLock] = useState<{ order_id: string; holder_name: string; holder_id: string; expires_at: string; is_ours: boolean } | null>(null);
 
   // Load menu on mount
   useEffect(() => {
@@ -298,6 +312,26 @@ export default function CashierCounterScreen() {
                 style={{ flex: 1, background: 'var(--c-action-neutral, #2E3347)', color: 'var(--c-text-primary, #F0F2F8)', border: '1px solid var(--c-border, #2E3347)', fontSize: 13 }}
               />
             </div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <ActionBtn
+                label="🗑️ VOID"
+                disabled={!order.id}
+                onClick={() => setShowVoidModal(true)}
+                style={{ flex: 1, background: 'var(--c-status-error-bg, rgba(220,38,38,0.12))', color: 'var(--c-status-error, #DC2626)', border: '1px solid var(--c-status-error, #DC2626)', fontSize: 13 }}
+              />
+              <ActionBtn
+                label="❌ CANCEL"
+                disabled={!order.id}
+                onClick={() => setShowCancelModal(true)}
+                style={{ flex: 1, background: 'var(--c-status-busy-bg, rgba(245,158,11,0.12))', color: 'var(--c-status-busy, #F59E0B)', border: '1px solid var(--c-status-busy, #F59E0B)', fontSize: 13 }}
+              />
+              <ActionBtn
+                label="↩️ REFUND"
+                disabled={!order.id}
+                onClick={() => setShowRefundModal(true)}
+                style={{ flex: 1, background: 'var(--c-action-info-bg, rgba(79,110,247,0.12))', color: 'var(--c-action-info, #4F6EF7)', border: '1px solid var(--c-action-info, #4F6EF7)', fontSize: 13 }}
+              />
+            </div>
             <ActionBtn
               label="💳 PAY"
               disabled={order.items.length === 0}
@@ -426,6 +460,49 @@ export default function CashierCounterScreen() {
         <OrderDetailsModal
           onPrint={() => toast('Print sent to kitchen', 'success')}
           onClose={() => setShowOrderDetails(false)}
+        />
+      )}
+
+      {/* ── Phase 4 Operational Workflow Modals ─────────────────────── */}
+      <EditLockBanner lock={editLock} onRequestTakeover={() => toast('Takeover requested', 'info')} />
+
+      {showVoidModal && order.id && (
+        <VoidModal
+          orderId={order.id}
+          orderTotal={order.total}
+          items={order.items.map((i) => ({ id: i.id, name: i.name, qty: i.qty, line_total: i.lineTotal }))}
+          onVoid={(reason) => { toast(`Order voided: ${reason}`, 'success'); clear(); }}
+          onClose={() => setShowVoidModal(false)}
+        />
+      )}
+
+      {showCancelModal && order.id && (
+        <CancelModal
+          orderId={order.id}
+          orderTotal={order.total}
+          items={order.items.map((i) => ({ id: i.id, name: i.name, qty: i.qty, line_total: i.lineTotal, kitchen_status: 'pending' as const }))}
+          onCancel={(reason, itemIds) => { toast(`Order cancelled: ${reason} (${itemIds.length} items)`, 'success'); clear(); }}
+          onClose={() => setShowCancelModal(false)}
+        />
+      )}
+
+      {showRefundModal && order.id && (
+        <RefundModal
+          orderId={order.id}
+          orderTotal={order.total}
+          items={order.items.map((i) => ({ id: i.id, name: i.name, qty: i.qty, line_total: i.lineTotal }))}
+          originalTenders={[{ method: 'cash', amount: order.total }]}
+          onRefund={(reason, refundTenders) => { toast(`Refund processed: ${reason} · ${fmt(refundTenders.reduce((s, t) => s + t.amount, 0))}`, 'success'); clear(); }}
+          onClose={() => setShowRefundModal(false)}
+        />
+      )}
+
+      {showElevationModal && (
+        <ManagerElevationModal
+          scope={elevationScope}
+          actionLabel={elevationLabel}
+          onSuccess={(token) => toast(`Elevation token acquired: ${token.slice(0, 8)}…`, 'success')}
+          onClose={() => setShowElevationModal(false)}
         />
       )}
 
