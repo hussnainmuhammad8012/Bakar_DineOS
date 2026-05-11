@@ -1,27 +1,51 @@
 /**
  * AuditEventModel — for Auditor and Owner global audit views.
+ * Plain Dart (no code generation required).
  */
-import 'package:freezed_annotation/freezed_annotation.dart';
 
-part 'audit_event_model.freezed.dart';
-part 'audit_event_model.g.dart';
+class AuditEventModel {
+  final String id;
+  final String eventType;
+  final String actorName;
+  final String? actorId;
+  final String? targetId;
+  final String? targetType;
+  final String details;
+  final String? outletId;
+  final String? outletName;
+  final String severity; // info, warning, critical
+  final DateTime createdAt;
+  final Map<String, dynamic>? metadata;
 
-@freezed
-class AuditEventModel with _$AuditEventModel {
-  const factory AuditEventModel({
-    required String id,
-    required String eventType,
-    required String actorName,
-    String? actorId,
-    String? targetId,
-    String? targetType,
-    required String details,
-    String? outletId,
-    String? outletName,
-    required String severity, // info, warning, critical
-    required DateTime createdAt,
-    Map<String, dynamic>? metadata,
-  }) = _AuditEventModel;
+  AuditEventModel({
+    required this.id,
+    required this.eventType,
+    required this.actorName,
+    this.actorId,
+    this.targetId,
+    this.targetType,
+    required this.details,
+    this.outletId,
+    this.outletName,
+    required this.severity,
+    required this.createdAt,
+    this.metadata,
+  });
 
-  factory AuditEventModel.fromJson(Map<String, dynamic> json) => _$AuditEventModelFromJson(json);
+  factory AuditEventModel.fromJson(Map<String, dynamic> json) {
+    return AuditEventModel(
+      id: json['id'] as String? ?? '',
+      eventType: json['event_type'] as String? ?? '',
+      actorName: json['actor_name'] as String? ?? '',
+      actorId: json['actor_id'] as String?,
+      targetId: json['target_id'] as String?,
+      targetType: json['target_type'] as String?,
+      details: json['details'] as String? ?? '',
+      outletId: json['outlet_id'] as String?,
+      outletName: json['outlet_name'] as String?,
+      severity: json['severity'] as String? ?? 'info',
+      createdAt: DateTime.tryParse(json['created_at'] as String) ?? DateTime.now(),
+      metadata: json['metadata'] as Map<String, dynamic>?,
+    );
+  }
 }

@@ -7,6 +7,7 @@ import '../../core/models/order_model.dart';
 import '../../core/services/api_service.dart';
 import '../../core/providers/auth_provider.dart';
 import '../../core/utils/currency.dart';
+import 'waiter_order_detail_screen.dart';
 
 final _activeOrdersProvider = FutureProvider.autoDispose<List<OrderModel>>((ref) async {
   final user = ref.read(authProvider).valueOrNull;
@@ -116,7 +117,10 @@ class _OrderCard extends StatelessWidget {
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
         onTap: () {
-          // TODO: Navigate to order detail
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => WaiterOrderDetailScreen(order: order)),
+          );
         },
         child: Padding(
           padding: const EdgeInsets.all(14),
@@ -145,7 +149,7 @@ class _OrderCard extends StatelessWidget {
                     order.orderNumber,
                     style: theme.textTheme.bodySmall?.copyWith(
                       fontWeight: FontWeight.w600,
-                      color: theme.colorScheme.textSecondary,
+                      color: Colors.grey,
                     ),
                   ),
                 ],
@@ -156,7 +160,7 @@ class _OrderCard extends StatelessWidget {
                   Icon(
                     order.tableId != null ? Icons.table_restaurant_outlined : Icons.delivery_dining_outlined,
                     size: 18,
-                    color: theme.colorScheme.textSecondary,
+                    color: Colors.grey,
                   ),
                   const SizedBox(width: 6),
                   Text(
@@ -176,18 +180,18 @@ class _OrderCard extends StatelessWidget {
               const SizedBox(height: 8),
               Text(
                 '${order.items.length} item${order.items.length == 1 ? '' : 's'}',
-                style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.textSecondary),
+                style: theme.textTheme.bodySmall?.copyWith(color: Colors.grey),
               ),
               if (order.deliveryAddress != null) ...[
                 const SizedBox(height: 4),
                 Row(
                   children: [
-                    Icon(Icons.location_on_outlined, size: 14, color: theme.colorScheme.textSecondary),
+                    Icon(Icons.location_on_outlined, size: 14, color: Colors.grey),
                     const SizedBox(width: 4),
                     Expanded(
                       child: Text(
                         order.deliveryAddress!,
-                        style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.textSecondary),
+                        style: theme.textTheme.bodySmall?.copyWith(color: Colors.grey),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),

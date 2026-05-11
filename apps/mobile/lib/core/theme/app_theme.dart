@@ -7,6 +7,11 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+extension AppColorScheme on ColorScheme {
+  Color get textSecondary => onSurfaceVariant;
+  Color get brandAccent => secondary;
+}
+
 class AppTheme {
   AppTheme._();
 

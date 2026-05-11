@@ -10,6 +10,9 @@ import '../../core/services/api_service.dart';
 import '../../core/providers/auth_provider.dart';
 import '../../core/utils/currency.dart';
 import 'waiter_order_creation_sheet.dart';
+import 'waiter_table_seating_dialog.dart';
+import 'waiter_table_transfer_dialog.dart';
+import 'waiter_table_merge_dialog.dart';
 
 final _tablesProvider = FutureProvider.autoDispose<List<TableModel>>((ref) async {
   final api = ref.read(authProvider).valueOrNull?.let((u) => ApiService(token: u.token));
@@ -179,7 +182,14 @@ class _TableActionSheet extends StatelessWidget {
                 Navigator.pop(context);
                 showModalBottomSheet(context: context, isScrollControlled: true, builder: (_) => WaiterOrderCreationSheet(table: table));
               }),
-              _ActionButton(icon: Icons.call_made, label: 'Transfer to Table', onTap: () => Navigator.pop(context)),
+              _ActionButton(icon: Icons.call_made, label: 'Transfer to Table', onTap: () {
+                Navigator.pop(context);
+                _showTransferDialog(context, table);
+              }),
+              _ActionButton(icon: Icons.merge_type, label: 'Merge Table', onTap: () {
+                Navigator.pop(context);
+                _showMergeDialog(context, table);
+              }),
               _ActionButton(icon: Icons.call_split, label: 'Split Bill', onTap: () => Navigator.pop(context)),
               _ActionButton(icon: Icons.payment, label: 'Request Bill', onTap: () => Navigator.pop(context)),
               _ActionButton(icon: Icons.cleaning_services, label: 'Mark Cleaning', onTap: () => Navigator.pop(context)),
@@ -193,28 +203,36 @@ class _TableActionSheet extends StatelessWidget {
     );
   }
 
-  void _showSeatDialog(BuildContext context, TableModel table) {
-    int covers = 1;
-    showDialog(
+  void _showSeatDialog(BuildContext context, TableModel table) async {
+    final result = await showDialog<Map<String, dynamic>>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Seat Customers'),
-        content: StatefulBuilder(
-          builder: (_, setState) => Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              IconButton(icon: const Icon(Icons.remove_circle_outline), onPressed: covers > 1 ? () => setState(() => covers--) : null),
-              Text('$covers', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
-              IconButton(icon: const Icon(Icons.add_circle_outline), onPressed: covers < table.capacity ? () => setState(() => covers++) : null),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Seat')),
-        ],
-      ),
+      builder: (_) => WaiterTableSeatingDialog(table: table),
     );
+    if (result != null) {
+      // TODO: call API to update table status to occupied with covers
+    }
+  }
+
+  void _showTransferDialog(BuildContext context, TableModel table) async {
+    final tablesAsync = context.findAncestorWidgetOfExactType<ConsumerWidget>();
+    // Simplified: in real app, fetch available tables and show dialog
+    final targetId = await showDialog<String>(
+      context: context,
+      builder: (_) => WaiterTableTransferDialog(fromTable: table, availableTables: []),
+    );
+    if (targetId != null) {
+      // TODO: call API to transfer order
+    }
+  }
+
+  void _showMergeDialog(BuildContext context, TableModel table) async {
+    final targetId = await showDialog<String>(
+      context: context,
+      builder: (_) => WaiterTableMergeDialog(primaryTable: table, occupiedTables: []),
+    );
+    if (targetId != null) {
+      // TODO: call API to merge tables
+    }
   }
 }
 

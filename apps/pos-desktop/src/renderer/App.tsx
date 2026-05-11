@@ -24,7 +24,7 @@
  * ToastStack and OfflineBanner are mounted at root level here so they
  * are visible across all screens.
  */
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { useUIStore, useSyncStore } from "./stores/index.ts";
 import { useAuthStore } from "./stores/authStore.ts";
 import type { Overlay } from "./stores/index.ts";
@@ -106,11 +106,21 @@ function determineRoleOverlay(roleKeys: string[]): Overlay {
   return "cashier_counter";
 }
 
+// ── Theme context (simple, no provider needed) ───────────────────────────────
+export const ThemeContext = React.createContext<{ isDark: boolean; toggleTheme: () => void }>({ isDark: true, toggleTheme: () => {} });
+
 // ── App ───────────────────────────────────────────────────────────────────────
 export default function App() {
   const { activeOverlay, setOverlay } = useUIStore();
   const { setOnline } = useSyncStore();
   const { user } = useAuthStore();
+  const [isDark, setIsDark] = useState(() => {
+    try { return localStorage.getItem('theme') !== 'light'; } catch { return true; }
+  });
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+    try { localStorage.setItem('theme', isDark ? 'dark' : 'light'); } catch {}
+  }, [isDark]);
 
   // 1. Activation check on mount
   useEffect(() => {

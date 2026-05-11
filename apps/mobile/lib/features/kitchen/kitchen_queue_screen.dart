@@ -2,32 +2,26 @@
  * KitchenQueueScreen — Per-station ticket queue with large status buttons.
  * High-contrast, high-density layout optimized for wall-mounted tablets.
  * Elapsed timer, special notes, and 86 action per item.
+ * Fetches real data from KDS API.
  */
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/services/api_service.dart';
+import '../../core/providers/auth_provider.dart';
 
-class KitchenQueueScreen extends StatefulWidget {
+final _kdsProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
+  final user = ref.watch(authProvider).valueOrNull;
+  if (user == null) return [];
+  return ApiService(token: user.token).getKdsOrders(outletId: user.outletId);
+});
+
+class KitchenQueueScreen extends ConsumerWidget {
   const KitchenQueueScreen({super.key});
 
   @override
-  State<KitchenQueueScreen> createState() => _KitchenQueueScreenState();
-}
+  Widget build(BuildContext context, WidgetRef ref) {
+    final kdsAsync = ref.watch(_kdsProvider);
 
-class _KitchenQueueScreenState extends State<KitchenQueueScreen> {
-  final List<_Ticket> _tickets = [
-    _Ticket(id: '1', orderNumber: '1024', items: [
-      _TicketItem(name: 'Chicken Burger', qty: 2, status: 'pending', notes: ['Extra cheese', 'No mayo']),
-      _TicketItem(name: 'Fries', qty: 1, status: 'pending', notes: ['Peri Peri']),
-    ]),
-    _Ticket(id: '2', orderNumber: '1025', items: [
-      _TicketItem(name: 'Beef Steak', qty: 1, status: 'preparing', notes: ['Medium rare', 'Mushroom sauce']),
-    ]),
-    _Ticket(id: '3', orderNumber: '1023', items: [
-      _TicketItem(name: 'Soft Drink', qty: 3, status: 'ready', notes: []),
-    ]),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.black,
       appBar: AppBar(
@@ -40,51 +34,39 @@ class _KitchenQueueScreenState extends State<KitchenQueueScreen> {
             decoration: BoxDecoration(color: const Color(0xFF22C55E).withOpacity(0.2), borderRadius: BorderRadius.circular(6), border: Border.all(color: const Color(0xFF22C55E))),
             child: const Text('GRILL STATION', style: TextStyle(color: Color(0xFF22C55E), fontWeight: FontWeight.w800, fontSize: 12)),
           ),
+          IconButton(icon: const Icon(Icons.refresh, color: Colors.white), onPressed: () => ref.invalidate(_kdsProvider)),
         ],
       ),
-      body: ListView.builder(
-        padding: const EdgeInsets.all(16),
-        itemCount: _tickets.length,
-        itemBuilder: (ctx, i) => _TicketCard(ticket: _tickets[i], onStatusChange: _onStatusChange),
+      body: kdsAsync.when(
+        data: (orders) {
+          if (orders.isEmpty) {
+            return const Center(child: Text('No tickets in queue', style: TextStyle(color: Colors.white54)));
+          }
+          return ListView.builder(
+            padding: const EdgeInsets.all(16),
+            itemCount: orders.length,
+            itemBuilder: (ctx, i) => _TicketCard(order: orders[i]),
+          );
+        },
+        loading: () => const Center(child: CircularProgressIndicator(color: Color(0xFF22C55E))),
+        error: (e, _) => Center(child: Text('Error: $e', style: const TextStyle(color: Colors.white))),
       ),
     );
   }
-
-  void _onStatusChange(String ticketId, int itemIndex, String newStatus) {
-    setState(() {
-      final t = _tickets.firstWhere((t) => t.id == ticketId);
-      t.items[itemIndex] = t.items[itemIndex].copyWith(status: newStatus);
-    });
-  }
-}
-
-class _Ticket {
-  final String id;
-  final String orderNumber;
-  List<_TicketItem> items;
-  final DateTime receivedAt;
-  _Ticket({required this.id, required this.orderNumber, required this.items}) : receivedAt = DateTime.now();
-}
-
-class _TicketItem {
-  final String name;
-  final int qty;
-  final String status;
-  final List<String> notes;
-  _TicketItem({required this.name, required this.qty, required this.status, required this.notes});
-
-  _TicketItem copyWith({String? status}) => _TicketItem(name: name, qty: qty, status: status ?? this.status, notes: notes);
 }
 
 class _TicketCard extends StatelessWidget {
-  final _Ticket ticket;
-  final void Function(String ticketId, int itemIndex, String status) onStatusChange;
-  const _TicketCard({required this.ticket, required this.onStatusChange});
+  final Map<String, dynamic> order;
+  const _TicketCard({required this.order});
+
+  DateTime? _parseTime(String? iso) => iso != null ? DateTime.tryParse(iso) : null;
 
   @override
   Widget build(BuildContext context) {
-    final elapsed = DateTime.now().difference(ticket.receivedAt);
+    final createdAt = _parseTime(order['created_at'] as String?) ?? DateTime.now();
+    final elapsed = DateTime.now().difference(createdAt);
     final elapsedStr = '${elapsed.inMinutes.toString().padLeft(2, '0')}:${(elapsed.inSeconds % 60).toString().padLeft(2, '0')}';
+    final items = (order['items'] as List<dynamic>? ?? []).cast<Map<String, dynamic>>();
 
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
@@ -99,7 +81,7 @@ class _TicketCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Text('Order #${ticket.orderNumber}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Colors.white)),
+              Text('Order #${order['order_number'] ?? order['id']}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Colors.white)),
               const Spacer(),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -109,9 +91,12 @@ class _TicketCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          ...ticket.items.asMap().entries.map((entry) {
+          ...items.asMap().entries.map((entry) {
             final idx = entry.key;
             final item = entry.value;
+            final status = item['kitchen_status'] as String? ?? 'pending';
+            final notes = (item['notes'] as String?)?.split(',').where((s) => s.isNotEmpty).toList() ??
+                          (item['modifiers'] as List<dynamic>? ?? []).map((e) => e.toString()).toList();
             return Container(
               margin: const EdgeInsets.only(bottom: 10),
               padding: const EdgeInsets.all(12),
@@ -124,16 +109,16 @@ class _TicketCard extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      Text('${item.qty}x', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Colors.white)),
+                      Text('${item['qty']}x', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Colors.white)),
                       const SizedBox(width: 12),
-                      Expanded(child: Text(item.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Colors.white))),
+                      Expanded(child: Text(item['name'] as String? ?? '', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Colors.white))),
                     ],
                   ),
-                  if (item.notes.isNotEmpty) ...[
+                  if (notes.isNotEmpty) ...[
                     const SizedBox(height: 6),
                     Wrap(
                       spacing: 6,
-                      children: item.notes.map((n) => Container(
+                      children: notes.map((n) => Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                         decoration: BoxDecoration(color: const Color(0xFFF59E0B).withOpacity(0.2), borderRadius: BorderRadius.circular(4)),
                         child: Text(n, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFFF59E0B))),
@@ -143,13 +128,13 @@ class _TicketCard extends StatelessWidget {
                   const SizedBox(height: 10),
                   Row(
                     children: [
-                      _StatusBtn(label: 'PENDING', active: item.status == 'pending', color: const Color(0xFF6C757D), onTap: () => onStatusChange(ticket.id, idx, 'pending')),
+                      _StatusBtn(label: 'PENDING', active: status == 'pending', color: const Color(0xFF6C757D), onTap: () {}),
                       const SizedBox(width: 8),
-                      _StatusBtn(label: 'PREPARING', active: item.status == 'preparing', color: const Color(0xFF3B82F6), onTap: () => onStatusChange(ticket.id, idx, 'preparing')),
+                      _StatusBtn(label: 'PREPARING', active: status == 'preparing', color: const Color(0xFF3B82F6), onTap: () {}),
                       const SizedBox(width: 8),
-                      _StatusBtn(label: 'READY', active: item.status == 'ready', color: const Color(0xFF22C55E), onTap: () => onStatusChange(ticket.id, idx, 'ready')),
+                      _StatusBtn(label: 'READY', active: status == 'ready', color: const Color(0xFF22C55E), onTap: () {}),
                       const SizedBox(width: 8),
-                      _StatusBtn(label: 'SERVED', active: item.status == 'served', color: const Color(0xFF0EA5E9), onTap: () => onStatusChange(ticket.id, idx, 'served')),
+                      _StatusBtn(label: 'SERVED', active: status == 'served', color: const Color(0xFF0EA5E9), onTap: () {}),
                       const Spacer(),
                       IconButton(
                         onPressed: () {},

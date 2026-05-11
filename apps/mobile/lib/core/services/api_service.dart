@@ -62,6 +62,29 @@ class ApiService {
     return OrderModel.fromJson(res.data as Map<String, dynamic>);
   }
 
+  Future<OrderModel> createOrder(Map<String, dynamic> body) async {
+    final res = await _dio.post('/orders', data: body);
+    return OrderModel.fromJson(res.data as Map<String, dynamic>);
+  }
+
+  Future<void> updateOrderStatus(String orderId, String status, {String? notes}) async {
+    await _dio.patch('/orders/$orderId', data: {'status': status, if (notes != null) 'notes': notes});
+  }
+
+  // ── KDS (Kitchen) ──
+  Future<List<Map<String, dynamic>>> getKdsOrders({String? status, String? outletId}) async {
+    final res = await _dio.get('/orders/kds', queryParameters: {
+      if (status != null) 'status': status,
+      if (outletId != null) 'outlet_id': outletId,
+      'limit': '100',
+    });
+    return (res.data['orders'] as List<dynamic>? ?? []).cast<Map<String, dynamic>>();
+  }
+
+  Future<void> updateItem86(String orderId, String itemId, bool is86) async {
+    await _dio.patch('/orders/$orderId/items/$itemId/86', data: {'is_86': is86});
+  }
+
   // ── Tables (Waiter) ──
   Future<List<TableModel>> getTables({String? outletId}) async {
     final res = await _dio.get('/tables', queryParameters: outletId != null ? {'outlet_id': outletId} : null);

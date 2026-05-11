@@ -10,3 +10,5 @@ String fmtPkr(double amount) {
 String fmtPkrDecimal(double amount) {
   return 'PKR ${NumberFormat('#,##0.00', 'en_PK').format(amount)}';
 }
+
+String formatPkr(double amount) => fmtPkr(amount);

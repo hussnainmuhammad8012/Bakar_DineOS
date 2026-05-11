@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/models/table_model.dart';
 import '../../core/models/order_model.dart';
+import '../../core/services/api_service.dart';
+import '../../core/providers/auth_provider.dart';
 
 class WaiterOrderCreationSheet extends ConsumerStatefulWidget {
   final TableModel table;
@@ -18,6 +20,7 @@ class WaiterOrderCreationSheet extends ConsumerStatefulWidget {
 class _WaiterOrderCreationSheetState extends ConsumerState<WaiterOrderCreationSheet> {
   final List<OrderItem> _items = [];
   int _selectedCategory = 0;
+  bool _submitting = false;
 
   final _categories = ['Starters', 'Mains', 'Sides', 'Beverages', 'Desserts'];
 
@@ -60,8 +63,8 @@ class _WaiterOrderCreationSheetState extends ConsumerState<WaiterOrderCreationSh
                 ),
               ),
               FilledButton.icon(
-                onPressed: _items.isEmpty ? null : () => Navigator.pop(context),
-                icon: const Icon(Icons.send),
+                onPressed: _items.isEmpty || _submitting ? null : _submitOrder,
+                icon: _submitting ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.send),
                 label: const Text('Send to Kitchen'),
               ),
             ],
@@ -171,5 +174,39 @@ class _WaiterOrderCreationSheetState extends ConsumerState<WaiterOrderCreationSh
         lineTotal: item['price'] as double,
       ));
     });
+  }
+
+  Future<void> _submitOrder() async {
+    final user = ref.read(authProvider).valueOrNull;
+    if (user == null) return;
+    setState(() => _submitting = true);
+    try {
+      final api = ApiService(token: user.token);
+      final body = {
+        'order_type': 'dine_in',
+        'table_id': widget.table.id,
+        'items': _items.map((i) => {
+          'name': i.name,
+          'qty': i.qty,
+          'unit_price': i.unitPrice,
+          'line_total': i.lineTotal,
+          if (i.modifiers != null) 'modifiers': i.modifiers,
+        }).toList(),
+        'subtotal': _total,
+        'total': _total,
+        'outlet_id': user.outletId,
+        'status': 'open',
+      };
+      await api.createOrder(body);
+      if (mounted) Navigator.pop(context, true);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to create order: \$e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
   }
 }

@@ -10,6 +10,8 @@ import '../../core/services/api_service.dart';
 import '../../core/providers/auth_provider.dart';
 import '../../core/utils/currency.dart';
 import '../../core/utils/dates.dart';
+import 'rider_cod_dialog.dart';
+import 'rider_failed_dialog.dart';
 
 final _deliveriesProvider = FutureProvider.autoDispose<List<DeliveryModel>>((ref) async {
   final user = ref.watch(authProvider).valueOrNull;
@@ -136,18 +138,19 @@ class _DeliveryCard extends StatelessWidget {
   }
 }
 
-class _DeliveryDetailSheet extends StatefulWidget {
+class _DeliveryDetailSheet extends ConsumerStatefulWidget {
   final DeliveryModel delivery;
   const _DeliveryDetailSheet({required this.delivery});
 
   @override
-  State<_DeliveryDetailSheet> createState() => _DeliveryDetailSheetState();
+  ConsumerState<_DeliveryDetailSheet> createState() => _DeliveryDetailSheetState();
 }
 
-class _DeliveryDetailSheetState extends State<_DeliveryDetailSheet> {
+class _DeliveryDetailSheetState extends ConsumerState<_DeliveryDetailSheet> {
   String _status = '';
   double? _collectedCash;
   String? _failureReason;
+  bool _busy = false;
 
   @override
   void initState() {
@@ -226,29 +229,33 @@ class _DeliveryDetailSheetState extends State<_DeliveryDetailSheet> {
   }
 
   Widget _buildStatusActions(ThemeData theme) {
+    if (_busy) return const Center(child: Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator()));
     switch (_status) {
       case 'assigned':
         return SizedBox(
           width: double.infinity,
-          child: ElevatedButton(
-            onPressed: () => setState(() => _status = 'accepted'),
-            child: const Text('Accept Delivery'),
+          child: FilledButton.icon(
+            onPressed: () => _updateStatus('accepted'),
+            icon: const Icon(Icons.check),
+            label: const Text('Accept Delivery'),
           ),
         );
       case 'accepted':
         return SizedBox(
           width: double.infinity,
-          child: ElevatedButton(
-            onPressed: () => setState(() => _status = 'picked_up'),
-            child: const Text('Mark Picked Up'),
+          child: FilledButton.icon(
+            onPressed: () => _updateStatus('picked_up'),
+            icon: const Icon(Icons.takeout_dining),
+            label: const Text('Mark Picked Up'),
           ),
         );
       case 'picked_up':
         return SizedBox(
           width: double.infinity,
-          child: ElevatedButton(
-            onPressed: () => setState(() => _status = 'on_route'),
-            child: const Text('Start Delivery'),
+          child: FilledButton.icon(
+            onPressed: () => _updateStatus('on_route'),
+            icon: const Icon(Icons.delivery_dining),
+            label: const Text('Start Delivery'),
           ),
         );
       case 'on_route':
@@ -265,34 +272,24 @@ class _DeliveryDetailSheetState extends State<_DeliveryDetailSheet> {
             Row(
               children: [
                 Expanded(
-                  child: ElevatedButton(
-                    onPressed: () => setState(() => _status = 'delivered'),
-                    child: const Text('Delivered'),
+                  child: FilledButton.icon(
+                    onPressed: () => _updateStatus('delivered', collectedCash: _collectedCash),
+                    icon: const Icon(Icons.check_circle),
+                    label: const Text('Delivered'),
                   ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: OutlinedButton(
-                    onPressed: () {
-                      showDialog(
+                  child: OutlinedButton.icon(
+                    onPressed: () async {
+                      final reason = await showDialog<String>(
                         context: context,
-                        builder: (_) => AlertDialog(
-                          title: const Text('Failed Delivery'),
-                          content: TextField(
-                            decoration: const InputDecoration(labelText: 'Reason'),
-                            onChanged: (v) => _failureReason = v,
-                          ),
-                          actions: [
-                            TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-                            FilledButton(
-                              onPressed: () { Navigator.pop(context); setState(() => _status = 'failed'); },
-                              child: const Text('Confirm'),
-                            ),
-                          ],
-                        ),
+                        builder: (_) => const RiderFailedDialog(),
                       );
+                      if (reason != null) _updateStatus('failed', reason: reason);
                     },
-                    child: const Text('Failed'),
+                    icon: const Icon(Icons.cancel),
+                    label: const Text('Failed'),
                   ),
                 ),
               ],
@@ -301,6 +298,22 @@ class _DeliveryDetailSheetState extends State<_DeliveryDetailSheet> {
         );
       default:
         return Center(child: Text('Status: ${_status.toUpperCase()}', style: theme.textTheme.titleMedium));
+    }
+  }
+
+  Future<void> _updateStatus(String next, {String? reason, double? collectedCash}) async {
+    final user = ref.read(authProvider).valueOrNull;
+    if (user == null) return;
+    setState(() => _busy = true);
+    try {
+      final api = ApiService(token: user.token);
+      await api.updateDeliveryStatus(widget.delivery.id, next, reason: reason, collectedCash: collectedCash);
+      setState(() => _status = next);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Updated to $next')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 }

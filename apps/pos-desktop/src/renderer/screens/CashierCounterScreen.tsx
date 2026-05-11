@@ -33,6 +33,8 @@ import CancelModal from '../components/CancelModal.tsx';
 import RefundModal from '../components/RefundModal.tsx';
 import ManagerElevationModal from '../components/ManagerElevationModal.tsx';
 import EditLockBanner from '../components/EditLockBanner.tsx';
+import DiscountModal from '../components/DiscountModal.tsx';
+import RemarksModal from '../components/RemarksModal.tsx';
 
 const ORDER_TYPES = ['dine_in', 'takeaway', 'delivery', 'advance', 'catering'] as const;
 const TYPE_LABELS: Record<string, string> = {
@@ -83,9 +85,9 @@ export default function CashierCounterScreen() {
     loadMenu();
   }, []);
 
-  const filteredItems = selectedCategory
-    ? items.filter((i: any) => i.category_id === selectedCategory)
-    : items;
+  const filteredItems = items
+    .filter((i: any) => !selectedCategory || i.category_id === selectedCategory)
+    .filter((i: any) => !searchQuery.trim() || (i.name?.toLowerCase() ?? '').includes(searchQuery.trim().toLowerCase()) || (i.sku?.toLowerCase() ?? '').includes(searchQuery.trim().toLowerCase()));
 
   const availabilityMap = Object.fromEntries(
     availability.map((a: any) => [a.item_id, a.is_available])
@@ -753,51 +755,5 @@ function SlaTimer({ startTime, orderType }: { startTime: number; orderType: stri
     <span style={{ fontSize: 'var(--fs-sm, 13px)', fontWeight: 700, color, fontVariantNumeric: 'tabular-nums' }}>
       {elapsed}m / {targetMin}m
     </span>
-  );
-}
-
-function DiscountModal({ currentPct, onApply, onClose }: {
-  currentPct: number; onApply: (pct: number) => void; onClose: () => void;
-}) {
-  const [pct, setPct] = useState(currentPct);
-  const presets = [5, 10, 15, 20, 25];
-  return (
-    <div onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
-      style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 500, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <div style={{ background: 'var(--c-surface, #1A1D27)', border: '1px solid var(--c-border, #2E3347)', borderRadius: 'var(--radius-xl, 20px)', boxShadow: 'var(--shadow-modal)', padding: 24, width: 360 }}>
-        <h3 style={{ margin: '0 0 16px', color: 'var(--c-text-primary, #F0F2F8)' }}>Apply Discount</h3>
-        <div style={{ display: 'flex', gap: 8, marginBottom: 16, flexWrap: 'wrap' }}>
-          {presets.map((p) => (
-            <button key={p} onClick={() => setPct(p)} style={{ padding: '6px 14px', borderRadius: 20, background: pct === p ? 'var(--c-action-primary, #1F7A4D)' : 'var(--c-surface-2, #22263A)', color: pct === p ? '#fff' : 'var(--c-text-primary)', border: `1px solid ${pct === p ? 'var(--c-action-primary)' : 'var(--c-border)'}`, cursor: 'pointer', fontWeight: 600 }}>
-              {p}%
-            </button>
-          ))}
-        </div>
-        <input type="number" min={0} max={100} value={pct} onChange={(e) => setPct(Number(e.target.value))}
-          style={{ width: '100%', padding: '10px 12px', borderRadius: 8, background: 'var(--c-surface-2)', color: 'var(--c-text-primary)', border: '1px solid var(--c-border)', fontSize: 'var(--fs-md)', marginBottom: 16, fontVariantNumeric: 'tabular-nums' }} />
-        <div style={{ display: 'flex', gap: 8 }}>
-          <button onClick={onClose} style={{ flex: 1, minHeight: 48, borderRadius: 10, background: 'var(--c-action-neutral)', color: 'var(--c-action-neutral-fg)', border: '1px solid var(--c-border)', cursor: 'pointer', fontWeight: 600 }}>Cancel</button>
-          <button onClick={() => onApply(pct)} style={{ flex: 1, minHeight: 48, borderRadius: 10, background: 'var(--c-action-primary)', color: '#fff', border: 'none', cursor: 'pointer', fontWeight: 700 }}>Apply {pct}%</button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function RemarksModal({ current, onApply, onClose }: { current: string; onApply: (r: string) => void; onClose: () => void }) {
-  const [text, setText] = useState(current);
-  return (
-    <div onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
-      style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 500, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <div style={{ background: 'var(--c-surface, #1A1D27)', border: '1px solid var(--c-border, #2E3347)', borderRadius: 'var(--radius-xl, 20px)', boxShadow: 'var(--shadow-modal)', padding: 24, width: 400 }}>
-        <h3 style={{ margin: '0 0 12px', color: 'var(--c-text-primary, #F0F2F8)' }}>Order Remarks</h3>
-        <textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} rows={5}
-          style={{ width: '100%', padding: '10px 12px', borderRadius: 8, background: 'var(--c-surface-2)', color: 'var(--c-text-primary)', border: '1px solid var(--c-border)', fontSize: 'var(--fs-sm)', resize: 'vertical', marginBottom: 16, fontFamily: 'inherit' }} />
-        <div style={{ display: 'flex', gap: 8 }}>
-          <button onClick={onClose} style={{ flex: 1, minHeight: 48, borderRadius: 10, background: 'var(--c-action-neutral)', color: 'var(--c-action-neutral-fg)', border: '1px solid var(--c-border)', cursor: 'pointer', fontWeight: 600 }}>Cancel</button>
-          <button onClick={() => onApply(text)} style={{ flex: 1, minHeight: 48, borderRadius: 10, background: 'var(--c-action-primary)', color: '#fff', border: 'none', cursor: 'pointer', fontWeight: 700 }}>Save</button>
-        </div>
-      </div>
-    </div>
   );
 }
