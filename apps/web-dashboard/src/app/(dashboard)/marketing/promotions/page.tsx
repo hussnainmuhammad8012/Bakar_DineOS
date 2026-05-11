@@ -1,155 +1,145 @@
 'use client';
 /**
  * D-009 — Promotions & Campaigns UI
- *
- * Dashboard interface to create and manage discount campaigns.
- * Supports percentage discounts, fixed amount discounts, and BOGO.
- * Campaigns can be scheduled and tied to specific outlets.
  */
-import React, { useState, useEffect } from 'react';
+import { useState } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { apiClient } from '@/lib/api-client';
+import { Plus, Tag, Trash2, Percent, Coins, Gift } from 'lucide-react';
 
-interface Promotion {
+interface DiscountRule {
   id: string;
   name: string;
-  type: 'percentage' | 'fixed' | 'bogo';
-  value: number; // % or PKR amount
-  start_date: string;
-  end_date: string | null;
-  min_order_amount?: number;
-  promo_code?: string;
+  discount_type: 'percentage' | 'fixed' | 'bogo';
+  value: number;
+  applies_to_order_types: string[];
+  requires_manager_pin: boolean;
+  max_uses_per_day: string | null;
   is_active: boolean;
+  created_at: string;
 }
 
 export default function PromotionsPage() {
-  const [promotions, setPromotions] = useState<Promotion[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [showModal, setShowModal] = useState(false);
+  const qc = useQueryClient();
+  const [isAdding, setIsAdding] = useState(false);
+  const [form, setForm] = useState<{ name: string; discount_type: 'percentage' | 'fixed' | 'bogo'; value: number; applies_to_order_types: string[]; requires_manager_pin: boolean; max_uses_per_day: string }>({ name: '', discount_type: 'percentage', value: 0, applies_to_order_types: ['dine_in','takeaway','delivery'], requires_manager_pin: false, max_uses_per_day: '' });
 
-  // Form State
-  const [formData, setFormData] = useState<Partial<Promotion>>({
-    name: '', type: 'percentage', value: 10, start_date: new Date().toISOString().split('T')[0]!, is_active: true
+  const { data, isLoading } = useQuery({
+    queryKey: ['promotions'],
+    queryFn: () => apiClient.get<{ data: DiscountRule[] }>('/promotions'),
   });
 
-  useEffect(() => {
-    // In a real app, fetch from /api/v1/promotions
-    // Mocking data for UI
-    setPromotions([
-      { id: '1', name: 'Summer Special 20%', type: 'percentage', value: 20, start_date: '2026-06-01', end_date: '2026-08-31', is_active: true },
-      { id: '2', name: 'Flat Rs 500 Off', type: 'fixed', value: 500, start_date: '2026-05-01', end_date: null, min_order_amount: 2000, is_active: true },
-      { id: '3', name: 'Eid BOGO Deals', type: 'bogo', value: 0, start_date: '2026-04-10', end_date: '2026-04-15', is_active: false },
-    ]);
-    setLoading(false);
-  }, []);
+  const create = useMutation({
+    mutationFn: (body: any) => apiClient.post('/promotions', body),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['promotions'] }); setIsAdding(false); setForm({ name: '', discount_type: 'percentage', value: 0, applies_to_order_types: ['dine_in','takeaway','delivery'], requires_manager_pin: false, max_uses_per_day: '' }); },
+  });
 
-  const handleSave = () => {
-    const newPromo = {
-      ...formData,
-      id: String(Date.now()),
-    } as Promotion;
-    
-    setPromotions([newPromo, ...promotions]);
-    setShowModal(false);
-    setFormData({ name: '', type: 'percentage', value: 10, start_date: new Date().toISOString().split('T')[0]!, is_active: true });
-  };
+  const remove = useMutation({
+    mutationFn: (id: string) => apiClient.delete(`/promotions/${id}`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['promotions'] }),
+  });
 
-  const getTypeLabel = (type: string, value: number) => {
+  const toggleActive = useMutation({
+    mutationFn: ({ id, is_active }: { id: string; is_active: boolean }) => apiClient.patch(`/promotions/${id}`, { is_active }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['promotions'] }),
+  });
+
+  const rules = data?.data ?? [];
+
+  function getTypeLabel(type: string, value: number) {
     if (type === 'percentage') return `${value}% Off`;
     if (type === 'fixed') return `Rs ${value} Off`;
     if (type === 'bogo') return 'Buy 1 Get 1';
     return '';
-  };
+  }
+
+  function getTypeIcon(type: string) {
+    if (type === 'percentage') return <Percent className="h-4 w-4" />;
+    if (type === 'fixed') return <Coins className="h-4 w-4" />;
+    return <Gift className="h-4 w-4" />;
+  }
 
   return (
-    <div style={{ padding: '24px' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
-        <h1 style={{ color: '#fff', fontSize: '24px', margin: 0 }}>🎉 Promotions & Campaigns</h1>
-        <button 
-          onClick={() => setShowModal(true)}
-          style={{ padding: '10px 20px', backgroundColor: '#22c55e', color: '#fff', border: 'none', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer' }}
-        >
-          + Create Campaign
-        </button>
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-white">Promotions & Campaigns</h1>
+          <p className="text-sm text-slate-500">Manage discount rules and promotional campaigns.</p>
+        </div>
+        <button onClick={() => setIsAdding(true)} className="btn btn-primary"><Plus className="h-4 w-4" /> New Discount Rule</button>
       </div>
 
-      {loading ? (
-        <p style={{ color: '#888' }}>Loading promotions...</p>
-      ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '16px' }}>
-          {promotions.map(promo => (
-            <div key={promo.id} style={{
-              backgroundColor: '#1a1a2e', padding: '20px', borderRadius: '12px', border: '1px solid #2a2a4a',
-              opacity: promo.is_active ? 1 : 0.6
-            }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                <h3 style={{ color: '#fff', margin: '0 0 8px', fontSize: '18px' }}>{promo.name}</h3>
-                <span style={{ 
-                  padding: '4px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: 'bold',
-                  backgroundColor: promo.is_active ? 'rgba(34,197,94,0.2)' : 'rgba(136,136,136,0.2)',
-                  color: promo.is_active ? '#22c55e' : '#888'
-                }}>
-                  {promo.is_active ? 'ACTIVE' : 'INACTIVE'}
-                </span>
-              </div>
-              
-              <p style={{ color: '#3b82f6', fontWeight: 'bold', fontSize: '16px', margin: '0 0 16px' }}>
-                {getTypeLabel(promo.type, promo.value)}
-              </p>
-
-              <div style={{ fontSize: '13px', color: '#888', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <span>📅 {promo.start_date} to {promo.end_date || 'Forever'}</span>
-                {promo.min_order_amount && <span>💰 Min Order: Rs {promo.min_order_amount}</span>}
-                {promo.promo_code && <span>🎟️ Code: {promo.promo_code}</span>}
-              </div>
-            </div>
-          ))}
+      <div className="card p-5 border-slate-700/40 bg-slate-900/40 backdrop-blur-md">
+        <div className="flex items-center gap-4">
+          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-400">
+            <Tag className="h-6 w-6" />
+          </div>
+          <div>
+            <p className="text-xs font-medium uppercase tracking-widest text-slate-500">Active Rules</p>
+            <p className="text-2xl font-bold text-white">{rules.filter(r => r.is_active).length}</p>
+          </div>
         </div>
-      )}
+      </div>
 
-      {/* Create Modal */}
-      {showModal && (
-        <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.7)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
-          <div style={{ backgroundColor: '#1a1a2e', padding: '24px', borderRadius: '12px', width: '400px', border: '1px solid #333' }}>
-            <h2 style={{ color: '#fff', margin: '0 0 20px' }}>New Campaign</h2>
-            
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              <div>
-                <label style={labelStyle}>Campaign Name</label>
-                <input style={inputStyle} value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} placeholder="e.g. Summer Sale" />
-              </div>
-              
-              <div style={{ display: 'flex', gap: '12px' }}>
-                <div style={{ flex: 1 }}>
-                  <label style={labelStyle}>Discount Type</label>
-                  <select style={inputStyle} value={formData.type} onChange={e => setFormData({...formData, type: e.target.value as any})}>
-                    <option value="percentage">Percentage (%)</option>
-                    <option value="fixed">Fixed Amount (Rs)</option>
-                    <option value="bogo">Buy 1 Get 1</option>
-                  </select>
-                </div>
-                {formData.type !== 'bogo' && (
-                  <div style={{ flex: 1 }}>
-                    <label style={labelStyle}>Value</label>
-                    <input style={inputStyle} type="number" value={formData.value} onChange={e => setFormData({...formData, value: Number(e.target.value)})} />
-                  </div>
-                )}
-              </div>
-
-              <div>
-                <label style={labelStyle}>Start Date</label>
-                <input style={inputStyle} type="date" value={formData.start_date} onChange={e => setFormData({...formData, start_date: e.target.value})} />
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', marginTop: '16px' }}>
-                <button onClick={() => setShowModal(false)} style={{ padding: '10px 16px', background: 'transparent', color: '#888', border: 'none', cursor: 'pointer' }}>Cancel</button>
-                <button onClick={handleSave} style={{ padding: '10px 16px', background: '#3b82f6', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold' }}>Save Campaign</button>
-              </div>
-            </div>
+      {isAdding && (
+        <div className="card card-body space-y-4 border-slate-700/40 bg-slate-900/40">
+          <h3 className="font-semibold text-white">New Discount Rule</h3>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <input className="input" placeholder="Rule Name" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} />
+            <select className="input" value={form.discount_type} onChange={e => setForm({ ...form, discount_type: e.target.value as any })}>
+              <option value="percentage">Percentage (%)</option>
+              <option value="fixed">Fixed Amount (Rs)</option>
+              <option value="bogo">Buy 1 Get 1</option>
+            </select>
+            {form.discount_type !== 'bogo' && (
+              <input className="input" type="number" placeholder="Value" value={form.value || ''} onChange={e => setForm({ ...form, value: Number(e.target.value) })} />
+            )}
+          </div>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <input className="input" placeholder="Max uses per day (optional)" value={form.max_uses_per_day} onChange={e => setForm({ ...form, max_uses_per_day: e.target.value })} />
+            <label className="flex items-center gap-2 text-sm text-slate-300">
+              <input type="checkbox" checked={form.requires_manager_pin} onChange={e => setForm({ ...form, requires_manager_pin: e.target.checked })} /> Requires manager PIN
+            </label>
+          </div>
+          <div className="flex gap-2">
+            <button onClick={() => create.mutate({ name: form.name, discount_type: form.discount_type, value: form.value, applies_to_order_types: form.applies_to_order_types, requires_manager_pin: form.requires_manager_pin, max_uses_per_day: form.max_uses_per_day || undefined })} className="btn btn-primary">Save</button>
+            <button onClick={() => setIsAdding(false)} className="btn btn-ghost text-slate-400">Cancel</button>
           </div>
         </div>
       )}
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {isLoading ? (
+          <p className="text-slate-500 col-span-full">Loading...</p>
+        ) : rules.length === 0 ? (
+          <p className="text-slate-500 col-span-full">No discount rules found.</p>
+        ) : (
+          rules.map(r => (
+            <div key={r.id} className="card p-5 border-slate-700/40 bg-slate-900/40 backdrop-blur-md" style={{ opacity: r.is_active ? 1 : 0.6 }}>
+              <div className="flex items-start justify-between">
+                <div>
+                  <h3 className="text-white font-semibold">{r.name}</h3>
+                  <div className="mt-2 flex items-center gap-2 text-blue-400 font-bold">
+                    {getTypeIcon(r.discount_type)}
+                    {getTypeLabel(r.discount_type, r.value)}
+                  </div>
+                </div>
+                <button onClick={() => toggleActive.mutate({ id: r.id, is_active: !r.is_active })} className={r.is_active ? 'badge badge-green text-[10px]' : 'badge badge-slate text-[10px]'}>
+                  {r.is_active ? 'Active' : 'Inactive'}
+                </button>
+              </div>
+              <div className="mt-3 text-xs text-slate-400 flex flex-col gap-1">
+                <span>Applies to: {r.applies_to_order_types?.join(', ') ?? 'all'}</span>
+                {r.requires_manager_pin && <span className="text-amber-400">Requires manager PIN</span>}
+                {r.max_uses_per_day && <span>Max {r.max_uses_per_day}/day</span>}
+              </div>
+              <div className="mt-4 flex justify-end">
+                <button onClick={() => remove.mutate(r.id)} className="btn btn-ghost btn-icon btn-sm"><Trash2 className="h-3.5 w-3.5 text-red-400" /></button>
+              </div>
+            </div>
+          ))
+        )}
+      </div>
     </div>
   );
 }
-
-const labelStyle: React.CSSProperties = { display: 'block', color: '#888', fontSize: '12px', marginBottom: '6px' };
-const inputStyle: React.CSSProperties = { width: '100%', padding: '10px', backgroundColor: '#0f0f23', border: '1px solid #333', borderRadius: '6px', color: '#fff', fontSize: '14px' };

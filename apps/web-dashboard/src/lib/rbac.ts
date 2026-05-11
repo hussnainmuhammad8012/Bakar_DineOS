@@ -12,7 +12,7 @@ export const ROLE_ROUTES: Record<string, string[]> = {
     '/finance/refunds', '/finance/salary',
     '/inventory', '/inventory/purchase-orders', '/inventory/vendors',
     '/inventory/stock-take', '/orders', '/reports',
-    '/marketing/promotions', '/loyalty', '/reviews',
+    '/marketing/promotions', '/loyalty', '/reviews', '/recipes', '/kitchen-monitor', '/rider-performance',
     '/compliance', '/compliance/test', '/settings',
     '/settings/notifications', '/settings/receipt-template',
     '/audit', '/audit/transactions', '/audit/refunds',
@@ -91,6 +91,11 @@ export function getRoleNavGroups(roleKeys: string[]) {
     push('Inventory', [
       { label: 'Inventory', href: '/inventory' },
       { label: 'Purchase Orders', href: '/inventory/purchase-orders' },
+      { label: 'Recipes', href: '/recipes' },
+    ]);
+    push('Operations', [
+      { label: 'Kitchen Monitor', href: '/kitchen-monitor' },
+      { label: 'Rider Performance', href: '/rider-performance' },
     ]);
     push('Audit', [
       { label: 'Audit Logs', href: '/audit' },
@@ -111,6 +116,8 @@ export function getRoleNavGroups(roleKeys: string[]) {
       { label: 'Orders', href: '/orders' },
       { label: 'Approvals', href: '/approvals' },
       { label: 'Floor', href: '/floor' },
+      { label: 'Kitchen Monitor', href: '/kitchen-monitor' },
+      { label: 'Rider Performance', href: '/rider-performance' },
     ]);
     push('Inventory', [
       { label: 'Inventory', href: '/inventory' },

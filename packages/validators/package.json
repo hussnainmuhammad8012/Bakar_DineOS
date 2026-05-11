@@ -17,6 +17,10 @@
     "./api/registers": "./src/api/registers.ts",
     "./api/tax": "./src/api/tax.ts",
     "./api/elevation": "./src/api/elevation.ts",
+    "./api/expenses": "./src/api/expenses.ts",
+    "./api/floor": "./src/api/floor.ts",
+    "./api/recipes": "./src/api/recipes.ts",
+    "./api/promotions": "./src/api/promotions.ts",
     "./superadmin/clients": "./src/superadmin/clients.ts"
   },
   "scripts": {

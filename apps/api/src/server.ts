@@ -55,6 +55,11 @@ import cashRoutes from "./routes/cash/index.ts";
 import eodRoutes from "./routes/eod/index.ts";
 import elevationTokenRoutes from "./routes/elevation-tokens/index.ts";
 import aggregatorRoutes from "./routes/aggregator/index.ts";
+import expensesRoutes from "./routes/expenses/index.ts";
+import floorRoutes from "./routes/floor/index.ts";
+import recipesRoutes from "./routes/recipes/index.ts";
+import promotionsRoutes from "./routes/promotions/index.ts";
+import ridersRoutes from "./routes/riders/index.ts";
 import { websocketPlugin } from "./websocket/index.ts";
 
 import { getPool } from "@pos/db/client";
@@ -234,6 +239,11 @@ export const buildServer = async () => {
   await server.register(eodRoutes, { prefix: "/api/v1/eod" });
   await server.register(elevationTokenRoutes, { prefix: "/api/v1/elevation-tokens" });
   await server.register(aggregatorRoutes, { prefix: "/api/v1/aggregator" });
+  await server.register(expensesRoutes, { prefix: "/api/v1/expenses" });
+  await server.register(floorRoutes, { prefix: "/api/v1/floor" });
+  await server.register(recipesRoutes, { prefix: "/api/v1/recipes" });
+  await server.register(promotionsRoutes, { prefix: "/api/v1/promotions" });
+  await server.register(ridersRoutes, { prefix: "/api/v1/riders" });
   await server.register(tenantsRoutes, { prefix: "/api/v1/tenants" });
   await server.register(loyaltyRoutes, { prefix: "/api/v1/loyalty" });
   await server.register(reviewsRoutes, { prefix: "/api/v1/reviews" });
