@@ -1,7 +1,6 @@
-/**
- * OwnerFinanceScreen — Branch-wise P&L, expenses, tax liabilities summary.
- * Read-only financial widgets with period selector.
- */
+/// OwnerFinanceScreen — Branch-wise P&L, expenses, tax liabilities summary.
+/// Read-only financial widgets with period selector.
+library;
 import 'package:flutter/material.dart';
 import '../../core/utils/currency.dart';
 

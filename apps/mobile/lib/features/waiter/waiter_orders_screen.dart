@@ -1,6 +1,5 @@
-/**
- * WaiterOrdersScreen — Active table orders list with status badges.
- */
+/// WaiterOrdersScreen — Active table orders list with status badges.
+library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/models/order_model.dart';
@@ -186,7 +185,7 @@ class _OrderCard extends StatelessWidget {
                 const SizedBox(height: 4),
                 Row(
                   children: [
-                    Icon(Icons.location_on_outlined, size: 14, color: Colors.grey),
+                    const Icon(Icons.location_on_outlined, size: 14, color: Colors.grey),
                     const SizedBox(width: 4),
                     Expanded(
                       child: Text(

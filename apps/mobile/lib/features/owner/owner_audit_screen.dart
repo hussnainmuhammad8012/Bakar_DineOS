@@ -1,7 +1,6 @@
-/**
- * OwnerAuditScreen — Global read-only audit log viewer.
- * Searchable, filterable by severity, infinite scroll.
- */
+/// OwnerAuditScreen — Global read-only audit log viewer.
+/// Searchable, filterable by severity, infinite scroll.
+library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/models/audit_event_model.dart';
@@ -23,7 +22,7 @@ class OwnerAuditScreen extends ConsumerStatefulWidget {
 }
 
 class _OwnerAuditScreenState extends ConsumerState<OwnerAuditScreen> {
-  int _page = 1;
+  final int _page = 1;
   final List<AuditEventModel> _events = [];
   String _search = '';
   String _severityFilter = 'all';

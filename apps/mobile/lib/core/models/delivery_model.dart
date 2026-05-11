@@ -1,7 +1,6 @@
-/**
- * DeliveryModel — scoped delivery order for Rider App.
- * Plain Dart (no code generation required).
- */
+/// DeliveryModel — scoped delivery order for Rider App.
+/// Plain Dart (no code generation required).
+library;
 
 class DeliveryModel {
   final String id;

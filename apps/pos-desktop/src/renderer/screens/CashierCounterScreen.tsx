@@ -59,6 +59,8 @@ export default function CashierCounterScreen() {
   const [showTableInquiry, setShowTableInquiry] = useState(false);
   const [showOrderInquiry, setShowOrderInquiry] = useState(false);
   const [showOrderDetails, setShowOrderDetails] = useState(false);
+  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
+  const [holdOrders, setHoldOrders] = useState<any[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [variantItem, setVariantItem] = useState<VariantMenuItem | null>(null);
   const [startTime] = useState(Date.now());
@@ -458,10 +460,11 @@ export default function CashierCounterScreen() {
           onClose={() => setShowOrderInquiry(false)}
         />
       )}
-      {showOrderDetails && (
+      {selectedOrderId && (
         <OrderDetailsModal
+          order={holdOrders.find((o: any) => o.id === selectedOrderId)}
           onPrint={() => toast('Print sent to kitchen', 'success')}
-          onClose={() => setShowOrderDetails(false)}
+          onClose={() => setSelectedOrderId(null)}
         />
       )}
 

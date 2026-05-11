@@ -1,7 +1,6 @@
-/**
- * WaiterAppShell — Tablet-landscape shell with permanent rail navigation.
- * Screens: Floor Map, Active Orders, Kitchen Monitor, Settings.
- */
+/// WaiterAppShell — Tablet-landscape shell with permanent rail navigation.
+/// Screens: Floor Map, Active Orders, Kitchen Monitor, Settings.
+library;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'waiter_floor_screen.dart';

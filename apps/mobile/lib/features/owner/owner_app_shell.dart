@@ -1,7 +1,6 @@
-/**
- * OwnerAppShell — Responsive phone/tablet shell for Owner / Super Admin.
- * Bottom nav on phone, rail on tablet. Multi-branch overview first.
- */
+/// OwnerAppShell — Responsive phone/tablet shell for Owner / Super Admin.
+/// Bottom nav on phone, rail on tablet. Multi-branch overview first.
+library;
 import 'package:flutter/material.dart';
 import 'owner_overview_screen.dart';
 import 'owner_audit_screen.dart';

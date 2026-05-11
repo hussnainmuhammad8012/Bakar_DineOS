@@ -1,7 +1,6 @@
-/**
- * WaiterKitchenScreen — Real-time per-item kitchen status monitor.
- * Shows Pending / Preparing / Ready / Served per order item.
- */
+/// WaiterKitchenScreen — Real-time per-item kitchen status monitor.
+/// Shows Pending / Preparing / Ready / Served per order item.
+library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/models/order_model.dart';
@@ -84,7 +83,7 @@ class WaiterKitchenScreen extends ConsumerWidget {
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                                 decoration: BoxDecoration(
-                                  color: theme.colorScheme.surfaceVariant,
+                                  color: theme.colorScheme.surfaceContainerHighest,
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                                 child: Text(

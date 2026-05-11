@@ -1,7 +1,6 @@
-/**
- * OwnerOverviewScreen — Multi-branch status grid with online/offline indicator,
- * today's revenue per branch, and aggregate KPI strip.
- */
+/// OwnerOverviewScreen — Multi-branch status grid with online/offline indicator,
+/// today's revenue per branch, and aggregate KPI strip.
+library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/services/api_service.dart';
@@ -131,7 +130,7 @@ class _BranchCard extends StatelessWidget {
                 ],
               ),
             ),
-            Text(fmtPkr(rev), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: const Color(0xFFC49A2A))),
+            Text(fmtPkr(rev), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: Color(0xFFC49A2A))),
           ],
         ),
       ),

@@ -1,9 +1,8 @@
-/**
- * WebSocketService — Socket.io client for real-time order status,
- * kitchen updates, 86 events, edit locks, and low-stock alerts.
- *
- * Auto-reconnect with exponential backoff.
- */
+/// WebSocketService — Socket.io client for real-time order status,
+/// kitchen updates, 86 events, edit locks, and low-stock alerts.
+///
+/// Auto-reconnect with exponential backoff.
+library;
 import 'dart:async';
 import 'dart:convert';
 import 'package:socket_io_client/socket_io_client.dart' as io;

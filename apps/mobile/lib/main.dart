@@ -1,15 +1,14 @@
-/**
- * DineOS Unified Mobile App
- * --------------------------
- * Multi-role Flutter application serving:
- *   - Waiter / Counter Staff  (tablet, landscape)
- *   - Rider / Delivery Staff  (phone, portrait)
- *   - Branch Manager        (phone, portrait)
- *   - Owner / Super Admin   (phone/tablet, responsive)
- *   - Kitchen Staff / KDS   (tablet, landscape)
- *
- * Role detection → dynamic shell → real-time WebSocket sync.
- */
+/// DineOS Unified Mobile App
+/// --------------------------
+/// Multi-role Flutter application serving:
+///   - Waiter / Counter Staff  (tablet, landscape)
+///   - Rider / Delivery Staff  (phone, portrait)
+///   - Branch Manager        (phone, portrait)
+///   - Owner / Super Admin   (phone/tablet, responsive)
+///   - Kitchen Staff / KDS   (tablet, landscape)
+///
+/// Role detection → dynamic shell → real-time WebSocket sync.
+library;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -85,7 +84,7 @@ class _SplashScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Theme.of(context).colorScheme.background,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       body: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,

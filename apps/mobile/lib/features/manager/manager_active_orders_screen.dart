@@ -1,6 +1,5 @@
-/**
- * ManagerActiveOrdersScreen — Live orders with status filters and search.
- */
+/// ManagerActiveOrdersScreen — Live orders with status filters and search.
+library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/models/order_model.dart';

@@ -1,7 +1,6 @@
-/**
- * ManagerApprovalsScreen — Approval queue for discounts, refunds, voids, wastage.
- * Swipe to approve/reject. Pull-to-refresh.
- */
+/// ManagerApprovalsScreen — Approval queue for discounts, refunds, voids, wastage.
+/// Swipe to approve/reject. Pull-to-refresh.
+library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/services/api_service.dart';

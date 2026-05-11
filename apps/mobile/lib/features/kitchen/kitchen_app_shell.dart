@@ -1,7 +1,6 @@
-/**
- * KitchenAppShell — Tablet-landscape, high-contrast KDS theme.
- * Permanent rail with station queue, history, and 86 management.
- */
+/// KitchenAppShell — Tablet-landscape, high-contrast KDS theme.
+/// Permanent rail with station queue, history, and 86 management.
+library;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../core/theme/app_theme.dart';

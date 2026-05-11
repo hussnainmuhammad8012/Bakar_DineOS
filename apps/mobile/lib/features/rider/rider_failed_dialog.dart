@@ -1,6 +1,5 @@
-/**
- * RiderFailedDialog — Dialog for recording a failed delivery reason.
- */
+/// RiderFailedDialog — Dialog for recording a failed delivery reason.
+library;
 import 'package:flutter/material.dart';
 
 class RiderFailedDialog extends StatefulWidget {

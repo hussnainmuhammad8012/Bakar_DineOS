@@ -1,6 +1,5 @@
-/**
- * WaiterTableMergeDialog — Dialog for merging two tables.
- */
+/// WaiterTableMergeDialog — Dialog for merging two tables.
+library;
 import 'package:flutter/material.dart';
 import '../../core/models/table_model.dart';
 

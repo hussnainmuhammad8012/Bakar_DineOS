@@ -1,6 +1,5 @@
-/**
- * WaiterOrderDetailScreen — Order detail with status flow actions.
- */
+/// WaiterOrderDetailScreen — Order detail with status flow actions.
+library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/models/order_model.dart';

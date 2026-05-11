@@ -1,7 +1,6 @@
-/**
- * WaiterOrderCreationSheet — Bottom sheet for adding items to a table order.
- * Shows menu categories, items, variants, modifiers. Offline-capable.
- */
+/// WaiterOrderCreationSheet — Bottom sheet for adding items to a table order.
+/// Shows menu categories, items, variants, modifiers. Offline-capable.
+library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/models/table_model.dart';
@@ -42,7 +41,7 @@ class _WaiterOrderCreationSheetState extends ConsumerState<WaiterOrderCreationSh
       height: size.height * 0.85,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: theme.colorScheme.background,
+        color: theme.colorScheme.surface,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
       ),
       child: Column(
@@ -135,7 +134,7 @@ class _WaiterOrderCreationSheetState extends ConsumerState<WaiterOrderCreationSh
                     margin: const EdgeInsets.only(right: 8),
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: theme.colorScheme.surfaceVariant.withOpacity(0.3),
+                      color: theme.colorScheme.surfaceContainerHighest.withOpacity(0.3),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Column(
@@ -202,7 +201,7 @@ class _WaiterOrderCreationSheetState extends ConsumerState<WaiterOrderCreationSh
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to create order: \$e')),
+          const SnackBar(content: Text('Failed to create order: \$e')),
         );
       }
     } finally {

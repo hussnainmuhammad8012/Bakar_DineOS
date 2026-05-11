@@ -1,9 +1,8 @@
-/**
- * AppTheme — DineOS Flutter Design System
- * Maps DESIGN_GUIDE.md §3 semantic tokens to Flutter ColorScheme + extensions.
- *
- * Light / Dark themes with brand accent, high-contrast KDS variant.
- */
+/// AppTheme — DineOS Flutter Design System
+/// Maps DESIGN_GUIDE.md §3 semantic tokens to Flutter ColorScheme + extensions.
+///
+/// Light / Dark themes with brand accent, high-contrast KDS variant.
+library;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -62,7 +61,6 @@ class AppTheme {
       error: Color(0xFFEF4444),
       surface: Color(0xFF0A0A0A),
       onSurface: Colors.white,
-      background: Colors.black,
     ),
     textTheme: GoogleFonts.interTextTheme(const TextTheme(
       displayLarge: TextStyle(fontSize: 48, fontWeight: FontWeight.w900, color: Colors.white),
@@ -109,9 +107,7 @@ class AppTheme {
         onError: Colors.white,
         surface: surface,
         onSurface: textPrimary,
-        background: background,
-        onBackground: textPrimary,
-        surfaceVariant: surfaceMuted,
+        surfaceContainerHighest: surfaceMuted,
         outline: border,
       ),
       textTheme: _baseText.apply(

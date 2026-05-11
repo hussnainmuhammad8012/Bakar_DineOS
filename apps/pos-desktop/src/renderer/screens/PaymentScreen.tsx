@@ -6,6 +6,7 @@ import React, { useState, useCallback } from 'react';
 import { useActiveOrderStore } from '../stores/activeOrderStore.ts';
 import { useUIStore } from '../stores/index.ts';
 import { ulid } from '@pos/sync-protocol';
+import ReceiptPrint from '../components/ReceiptPrint.tsx';
 
 const METHODS = ['cash', 'card', 'jazzcash', 'easypaisa', 'sadapay', 'split', 'due_tab'] as const;
 type Method = typeof METHODS[number];
@@ -26,6 +27,7 @@ export default function PaymentScreen() {
   const [error, setError] = useState('');
   const [walletQr, setWalletQr] = useState('');
   const [splitParts, setSplitParts] = useState<{ method: string; amount: number }[]>([{ method: 'cash', amount: order.total }]);
+  const [showReceipt, setShowReceipt] = useState(false);
 
   const changeDue = method === 'cash' ? Math.max(0, tendered - order.total) : 0;
 
@@ -58,8 +60,7 @@ export default function PaymentScreen() {
         ...(method === 'split' ? { split_parts: splitParts } : {}),
       });
 
-      clear();
-      setOverlay('main_order');
+      setShowReceipt(true);
     } catch (err: any) {
       setError(err.message ?? 'Payment failed');
     } finally {
@@ -116,6 +117,41 @@ export default function PaymentScreen() {
           {isProcessing ? 'Processing…' : 'Confirm Payment'}
         </button>
       </div>
+
+      {showReceipt && (
+        <ReceiptPrint
+          data={{
+            bill_number: order.id ?? 'DRAFT',
+            order_id: order.id ?? '',
+            order_number: order.id ?? 'DRAFT',
+            outlet_name: order.outlet_id,
+            order_type: order.order_type,
+            table_number: order.table_id,
+            customer_name: order.customer_id,
+            cashier_name: order.waiter_user_id ?? 'Cashier',
+            date: new Date().toISOString(),
+            items: order.items.map((it: any) => ({
+              name: it.name,
+              qty: it.qty,
+              unit_price: it.unit_price,
+              line_total: it.lineTotal,
+              modifiers: it.modifiers?.map((m: any) => m.name),
+            })),
+            subtotal: order.subtotal,
+            discount_pct: order.discount_pct,
+            discount_amount: order.discountAmount,
+            total: order.total,
+            tendered: tendered,
+            change_due: method === 'cash' ? Math.max(0, tendered - order.total) : 0,
+            tenders: method === 'split' ? splitParts : [{ method, amount: method === 'cash' ? tendered : order.total }],
+          }}
+          onClose={() => {
+            setShowReceipt(false);
+            clear();
+            setOverlay('main_order');
+          }}
+        />
+      )}
     </div>
   );
 }

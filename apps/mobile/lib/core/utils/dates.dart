@@ -1,6 +1,5 @@
-/**
- * Date / time formatting utilities.
- */
+/// Date / time formatting utilities.
+library;
 import 'package:intl/intl.dart';
 
 String fmtDateTime(DateTime d) {

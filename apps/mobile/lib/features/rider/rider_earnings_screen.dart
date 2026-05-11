@@ -1,6 +1,5 @@
-/**
- * RiderEarningsScreen — Daily/weekly earnings summary with COD stats.
- */
+/// RiderEarningsScreen — Daily/weekly earnings summary with COD stats.
+library;
 import 'package:flutter/material.dart';
 
 class RiderEarningsScreen extends StatelessWidget {
@@ -102,7 +101,7 @@ class _StatBox extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
-          color: isHighlight ? theme.colorScheme.primary.withOpacity(0.08) : theme.colorScheme.surfaceVariant,
+          color: isHighlight ? theme.colorScheme.primary.withOpacity(0.08) : theme.colorScheme.surfaceContainerHighest,
           borderRadius: BorderRadius.circular(8),
         ),
         child: Column(

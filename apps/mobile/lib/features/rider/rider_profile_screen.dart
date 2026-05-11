@@ -1,6 +1,5 @@
-/**
- * RiderProfileScreen — Profile, stats, vehicle info, and logout.
- */
+/// RiderProfileScreen — Profile, stats, vehicle info, and logout.
+library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/providers/auth_provider.dart';
@@ -47,8 +46,8 @@ class RiderProfileScreen extends ConsumerWidget {
           const SizedBox(height: 24),
           _SectionTitle('Vehicle Info', theme),
           const SizedBox(height: 8),
-          _InfoTile(icon: Icons.motorcycle_outlined, label: 'Vehicle', value: 'Honda CD 70 — ABC-123'),
-          _InfoTile(icon: Icons.phone_outlined, label: 'Emergency Contact', value: '0300-1234567'),
+          const _InfoTile(icon: Icons.motorcycle_outlined, label: 'Vehicle', value: 'Honda CD 70 — ABC-123'),
+          const _InfoTile(icon: Icons.phone_outlined, label: 'Emergency Contact', value: '0300-1234567'),
           const SizedBox(height: 24),
           _SectionTitle('Account', theme),
           const SizedBox(height: 8),

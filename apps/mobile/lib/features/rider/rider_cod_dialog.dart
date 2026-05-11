@@ -1,6 +1,5 @@
-/**
- * RiderCodDialog — Dialog for recording COD cash collection.
- */
+/// RiderCodDialog — Dialog for recording COD cash collection.
+library;
 import 'package:flutter/material.dart';
 import '../../core/utils/currency.dart';
 

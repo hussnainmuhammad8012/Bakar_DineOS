@@ -1,7 +1,6 @@
-/**
- * RiderDeliveriesScreen — Scoped delivery orders list with status flow.
- * Tap to open delivery detail with COD logging and customer call.
- */
+/// RiderDeliveriesScreen — Scoped delivery orders list with status flow.
+/// Tap to open delivery detail with COD logging and customer call.
+library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -9,8 +8,6 @@ import '../../core/models/delivery_model.dart';
 import '../../core/services/api_service.dart';
 import '../../core/providers/auth_provider.dart';
 import '../../core/utils/currency.dart';
-import '../../core/utils/dates.dart';
-import 'rider_cod_dialog.dart';
 import 'rider_failed_dialog.dart';
 
 final _deliveriesProvider = FutureProvider.autoDispose<List<DeliveryModel>>((ref) async {
@@ -167,7 +164,7 @@ class _DeliveryDetailSheetState extends ConsumerState<_DeliveryDetailSheet> {
       height: MediaQuery.of(context).size.height * 0.8,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: theme.colorScheme.background,
+        color: theme.colorScheme.surface,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
       ),
       child: Column(
@@ -185,7 +182,7 @@ class _DeliveryDetailSheetState extends ConsumerState<_DeliveryDetailSheet> {
           const SizedBox(height: 8),
           Container(
             padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(color: theme.colorScheme.surfaceVariant.withOpacity(0.3), borderRadius: BorderRadius.circular(10)),
+            decoration: BoxDecoration(color: theme.colorScheme.surfaceContainerHighest.withOpacity(0.3), borderRadius: BorderRadius.circular(10)),
             child: Row(
               children: [
                 Icon(Icons.location_on, color: theme.colorScheme.primary),

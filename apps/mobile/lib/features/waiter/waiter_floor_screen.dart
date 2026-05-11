@@ -1,14 +1,12 @@
-/**
- * WaiterFloorScreen — Interactive floor map with table status cards.
- * Tap to seat, transfer, merge, or create order.
- * Real-time 86 alerts grey out affected items.
- */
+/// WaiterFloorScreen — Interactive floor map with table status cards.
+/// Tap to seat, transfer, merge, or create order.
+/// Real-time 86 alerts grey out affected items.
+library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/models/table_model.dart';
 import '../../core/services/api_service.dart';
 import '../../core/providers/auth_provider.dart';
-import '../../core/utils/currency.dart';
 import 'waiter_order_creation_sheet.dart';
 import 'waiter_table_seating_dialog.dart';
 import 'waiter_table_transfer_dialog.dart';
@@ -218,7 +216,7 @@ class _TableActionSheet extends StatelessWidget {
     // Simplified: in real app, fetch available tables and show dialog
     final targetId = await showDialog<String>(
       context: context,
-      builder: (_) => WaiterTableTransferDialog(fromTable: table, availableTables: []),
+      builder: (_) => WaiterTableTransferDialog(fromTable: table, availableTables: const []),
     );
     if (targetId != null) {
       // TODO: call API to transfer order
@@ -228,7 +226,7 @@ class _TableActionSheet extends StatelessWidget {
   void _showMergeDialog(BuildContext context, TableModel table) async {
     final targetId = await showDialog<String>(
       context: context,
-      builder: (_) => WaiterTableMergeDialog(primaryTable: table, occupiedTables: []),
+      builder: (_) => WaiterTableMergeDialog(primaryTable: table, occupiedTables: const []),
     );
     if (targetId != null) {
       // TODO: call API to merge tables
@@ -250,7 +248,7 @@ class _ActionButton extends StatelessWidget {
         leading: Icon(icon, color: Theme.of(context).colorScheme.primary),
         title: Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        tileColor: Theme.of(context).colorScheme.surfaceVariant.withOpacity(0.3),
+        tileColor: Theme.of(context).colorScheme.surfaceContainerHighest.withOpacity(0.3),
         onTap: onTap,
       ),
     );

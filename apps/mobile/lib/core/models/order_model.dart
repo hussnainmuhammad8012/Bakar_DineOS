@@ -1,7 +1,6 @@
-/**
- * OrderModel + OrderItem — shared across all role apps.
- * Plain Dart models (no code generation required).
- */
+/// OrderModel + OrderItem — shared across all role apps.
+/// Plain Dart models (no code generation required).
+library;
 import 'package:flutter/material.dart';
 
 class OrderModel {

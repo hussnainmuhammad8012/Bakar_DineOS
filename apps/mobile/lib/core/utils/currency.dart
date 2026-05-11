@@ -1,6 +1,5 @@
-/**
- * Currency formatting for PKR with Pakistani locale grouping.
- */
+/// Currency formatting for PKR with Pakistani locale grouping.
+library;
 import 'package:intl/intl.dart';
 
 String fmtPkr(double amount) {

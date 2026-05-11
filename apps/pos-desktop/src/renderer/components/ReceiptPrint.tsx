@@ -25,8 +25,10 @@ export interface ReceiptData {
   ntnc?: string; // National Tax Number
   bill_number: string;
   order_id: string;
+  order_number: string;
   order_type: string;
   table_name?: string | null;
+  table_number?: string | null;
   customer_name?: string | null;
   cashier_name: string;
   date: string;

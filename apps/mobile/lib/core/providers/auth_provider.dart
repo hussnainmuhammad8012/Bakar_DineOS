@@ -1,7 +1,6 @@
-/**
- * AuthProvider — Riverpod async notifier for login state, token refresh,
- * biometric elevation, and role-based user session.
- */
+/// AuthProvider — Riverpod async notifier for login state, token refresh,
+/// biometric elevation, and role-based user session.
+library;
 import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';

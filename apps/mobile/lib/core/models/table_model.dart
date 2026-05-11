@@ -1,7 +1,6 @@
-/**
- * TableModel — floor layout element for Waiter App.
- * Plain Dart (no code generation required).
- */
+/// TableModel — floor layout element for Waiter App.
+/// Plain Dart (no code generation required).
+library;
 
 class TableModel {
   final String id;

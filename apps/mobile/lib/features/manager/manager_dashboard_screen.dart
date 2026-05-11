@@ -1,7 +1,6 @@
-/**
- * ManagerDashboardScreen — KPI cards, active orders count, staff on shift,
- * FBR pending, quick-action FAB for EOD trigger.
- */
+/// ManagerDashboardScreen — KPI cards, active orders count, staff on shift,
+/// FBR pending, quick-action FAB for EOD trigger.
+library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/models/kpi_model.dart';

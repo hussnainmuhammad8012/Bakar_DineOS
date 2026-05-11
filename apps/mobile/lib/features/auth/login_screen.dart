@@ -1,7 +1,6 @@
-/**
- * LoginScreen — Biometric-aware login with role detection.
- * Shows role-specific welcome text after successful auth.
- */
+/// LoginScreen — Biometric-aware login with role detection.
+/// Shows role-specific welcome text after successful auth.
+library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:local_auth/local_auth.dart';

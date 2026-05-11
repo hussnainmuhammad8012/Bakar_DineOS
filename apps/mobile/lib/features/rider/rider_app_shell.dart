@@ -1,7 +1,6 @@
-/**
- * RiderAppShell — Phone-portrait bottom navigation for delivery staff.
- * Screens: My Deliveries, Earnings, Profile.
- */
+/// RiderAppShell — Phone-portrait bottom navigation for delivery staff.
+/// Screens: My Deliveries, Earnings, Profile.
+library;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'rider_deliveries_screen.dart';

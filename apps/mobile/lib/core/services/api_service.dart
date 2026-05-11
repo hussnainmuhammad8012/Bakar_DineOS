@@ -1,7 +1,6 @@
-/**
- * ApiService — Dio wrapper with token injection, refresh, offline queue,
- * and PKR currency formatting.
- */
+/// ApiService — Dio wrapper with token injection, refresh, offline queue,
+/// and PKR currency formatting.
+library;
 import 'package:dio/dio.dart';
 import '../models/user_model.dart';
 import '../models/order_model.dart';
@@ -85,6 +84,24 @@ class ApiService {
     await _dio.patch('/orders/$orderId/items/$itemId/86', data: {'is_86': is86});
   }
 
+  Future<void> updateKitchenItemStatus(String orderId, String itemId, String status) async {
+    await _dio.patch('/orders/$orderId/items/$itemId/kitchen-status', data: {'kitchen_status': status});
+  }
+
+  Future<List<Map<String, dynamic>>> get86History({String? outletId, int page = 1, int pageSize = 50}) async {
+    final res = await _dio.get('/menu/86/history', queryParameters: {
+      if (outletId != null) 'outletId': outletId,
+      'page': page,
+      'pageSize': pageSize,
+    });
+    return (res.data['data'] as List<dynamic>? ?? []).cast<Map<String, dynamic>>();
+  }
+
+  Future<List<Map<String, dynamic>>> getInventoryItems({String? outletId}) async {
+    final res = await _dio.get('/inventory/items', queryParameters: outletId != null ? {'outlet_id': outletId} : null);
+    return (res.data['data'] as List<dynamic>? ?? []).cast<Map<String, dynamic>>();
+  }
+
   // ── Tables (Waiter) ──
   Future<List<TableModel>> getTables({String? outletId}) async {
     final res = await _dio.get('/tables', queryParameters: outletId != null ? {'outlet_id': outletId} : null);
@@ -143,6 +160,12 @@ class ApiService {
 
   Future<void> approve(String itemId, String action) async {
     await _dio.post('/manager/approval-queue/$itemId', data: {'action': action});
+  }
+
+  // ── Staff (Manager) ──
+  Future<List<Map<String, dynamic>>> getStaff({String? outletId}) async {
+    final res = await _dio.get('/users', queryParameters: outletId != null ? {'outlet_id': outletId} : null);
+    return (res.data['users'] as List<dynamic>? ?? []).cast<Map<String, dynamic>>();
   }
 
   // ── EOD ──

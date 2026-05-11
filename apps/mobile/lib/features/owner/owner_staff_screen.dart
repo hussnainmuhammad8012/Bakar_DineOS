@@ -1,6 +1,5 @@
-/**
- * OwnerStaffScreen — Multi-branch staff overview with performance metrics.
- */
+/// OwnerStaffScreen — Multi-branch staff overview with performance metrics.
+library;
 import 'package:flutter/material.dart';
 
 class OwnerStaffScreen extends StatelessWidget {

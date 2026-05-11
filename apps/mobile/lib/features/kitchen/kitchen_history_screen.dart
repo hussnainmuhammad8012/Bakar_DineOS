@@ -1,22 +1,34 @@
-/**
- * KitchenHistoryScreen — Completed tickets with timestamps and station filter.
- */
+/// KitchenHistoryScreen — Completed ticket history with station filter.
+library;
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/providers/auth_provider.dart';
+import '../../core/services/api_service.dart';
 
-class KitchenHistoryScreen extends StatelessWidget {
+final _historyProvider = FutureProvider.autoDispose.family<List<Map<String, dynamic>>, String>((ref, status) async {
+  final user = ref.read(authProvider).valueOrNull;
+  if (user == null) return [];
+  return ApiService(token: user.token).getKdsOrders(
+    outletId: user.outletId,
+    status: status,
+  );
+});
+
+class KitchenHistoryScreen extends ConsumerStatefulWidget {
   const KitchenHistoryScreen({super.key});
+
+  @override
+  ConsumerState<KitchenHistoryScreen> createState() => _KitchenHistoryScreenState();
+}
+
+class _KitchenHistoryScreenState extends ConsumerState<KitchenHistoryScreen> {
+  String _station = 'All';
+  final _stations = ['All', 'Grill', 'Fry', 'Salad', 'Pasta', 'Drinks'];
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-
-    final history = [
-      _HistoryItem(ticket: '#1042', items: 4, station: 'Grill', elapsed: '12m', completedAt: '11:45 AM'),
-      _HistoryItem(ticket: '#1041', items: 2, station: 'Fry', elapsed: '8m', completedAt: '11:38 AM'),
-      _HistoryItem(ticket: '#1040', items: 6, station: 'Grill', elapsed: '18m', completedAt: '11:30 AM'),
-      _HistoryItem(ticket: '#1039', items: 3, station: 'Cold', elapsed: '5m', completedAt: '11:22 AM'),
-      _HistoryItem(ticket: '#1038', items: 5, station: 'Fry', elapsed: '14m', completedAt: '11:15 AM'),
-    ];
+    final historyAsync = ref.watch(_historyProvider('ready,served'));
 
     return Scaffold(
       backgroundColor: Colors.black,
@@ -26,66 +38,120 @@ class KitchenHistoryScreen extends StatelessWidget {
         elevation: 0,
         title: const Text('History', style: TextStyle(fontWeight: FontWeight.w700)),
         actions: [
-          DropdownButton<String>(
-            dropdownColor: const Color(0xFF111111),
-            value: 'All',
-            items: ['All', 'Grill', 'Fry', 'Cold'].map((s) => DropdownMenuItem(
-              value: s,
-              child: Text(s, style: const TextStyle(color: Colors.white, fontSize: 14)),
-            )).toList(),
-            onChanged: (_) {},
-            underline: const SizedBox.shrink(),
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            onPressed: () => ref.invalidate(_historyProvider('ready,served')),
           ),
-          const SizedBox(width: 12),
         ],
       ),
-      body: ListView.builder(
-        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
-        itemCount: history.length,
-        itemBuilder: (context, index) {
-          final item = history[index];
-          return Container(
-            margin: const EdgeInsets.only(bottom: 8),
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: const Color(0xFF111111),
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: Colors.white12),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(item.ticket, style: theme.textTheme.titleMedium?.copyWith(color: Colors.white, fontWeight: FontWeight.w700)),
-                      const SizedBox(height: 4),
-                      Text('${item.items} items • ${item.station}', style: theme.textTheme.bodySmall?.copyWith(color: Colors.white70)),
-                    ],
-                  ),
+      body: historyAsync.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (err, _) => Center(child: Text('Error: $err', style: const TextStyle(color: Colors.white54))),
+        data: (orders) {
+          final tickets = orders.expand<Map<String, dynamic>>((order) {
+            final items = (order['items'] as List<dynamic>? ?? []).cast<Map<String, dynamic>>();
+            return items.where((item) {
+              if (_station == 'All') return true;
+              final station = item['station'] ?? '';
+              return station == _station;
+            }).map((item) {
+              return {
+                'ticket': '#${order['order_number'] ?? order['id'] ?? ''}',
+                'items': '${item['name']} x${item['qty']}',
+                'station': item['station'] ?? 'Kitchen',
+                'elapsed': _elapsed(item['kitchen_ready_at'] ?? order['updated_at']),
+                'completedAt': item['kitchen_ready_at'] ?? order['updated_at'] ?? '',
+              };
+            });
+          }).toList();
+
+          return Column(
+            children: [
+              // ── Station filter chips ──
+              Container(
+                height: 48,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                child: ListView.builder(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: _stations.length,
+                  itemBuilder: (_, i) {
+                    final s = _stations[i];
+                    final active = s == _station;
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: Text(s),
+                        selected: active,
+                        onSelected: (_) => setState(() => _station = s),
+                        selectedColor: const Color(0xFF3B82F6),
+                        labelStyle: TextStyle(
+                          color: active ? Colors.white : Colors.white70,
+                          fontWeight: FontWeight.w600,
+                        ),
+                        backgroundColor: const Color(0xFF1A1A1A),
+                      ),
+                    );
+                  },
                 ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(item.completedAt, style: theme.textTheme.bodySmall?.copyWith(color: Colors.white54)),
-                    const SizedBox(height: 4),
-                    Text('${item.elapsed}', style: theme.textTheme.bodySmall?.copyWith(color: const Color(0xFF22C55E), fontWeight: FontWeight.w700)),
-                  ],
-                ),
-              ],
-            ),
+              ),
+              // ── History list ──
+              Expanded(
+                child: tickets.isEmpty
+                    ? const Center(child: Text('No completed tickets.', style: TextStyle(color: Colors.white54)))
+                    : ListView.builder(
+                        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+                        itemCount: tickets.length,
+                        itemBuilder: (_, i) {
+                          final t = tickets[i];
+                          return Container(
+                            margin: const EdgeInsets.only(bottom: 8),
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF111111),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: Colors.white12),
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 40,
+                                  height: 40,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(color: const Color(0xFF22C55E), borderRadius: BorderRadius.circular(20)),
+                                  child: const Icon(Icons.check, color: Colors.black, size: 22),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(t['ticket']!, style: theme.textTheme.bodyLarge?.copyWith(color: Colors.white, fontWeight: FontWeight.w700)),
+                                      const SizedBox(height: 4),
+                                      Text(t['items']!, style: theme.textTheme.bodySmall?.copyWith(color: Colors.white70)),
+                                      const SizedBox(height: 4),
+                                      Text('${t['station']} • ${t['elapsed']} • ${t['completedAt']}', style: theme.textTheme.bodySmall?.copyWith(color: Colors.white54)),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+              ),
+            ],
           );
         },
       ),
     );
   }
-}
 
-class _HistoryItem {
-  final String ticket;
-  final int items;
-  final String station;
-  final String elapsed;
-  final String completedAt;
-  _HistoryItem({required this.ticket, required this.items, required this.station, required this.elapsed, required this.completedAt});
+  String _elapsed(dynamic timestamp) {
+    if (timestamp == null || timestamp.toString().isEmpty) return '-';
+    final dt = DateTime.tryParse(timestamp.toString());
+    if (dt == null) return '-';
+    final diff = DateTime.now().difference(dt);
+    if (diff.inMinutes < 60) return '${diff.inMinutes}m';
+    return '${diff.inHours}h ${diff.inMinutes % 60}m';
+  }
 }

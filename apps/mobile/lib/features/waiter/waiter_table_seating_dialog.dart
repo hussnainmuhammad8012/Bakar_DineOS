@@ -1,6 +1,5 @@
-/**
- * WaiterTableSeatingDialog — Dialog for seating customers at a table.
- */
+/// WaiterTableSeatingDialog — Dialog for seating customers at a table.
+library;
 import 'package:flutter/material.dart';
 import '../../core/models/table_model.dart';
 

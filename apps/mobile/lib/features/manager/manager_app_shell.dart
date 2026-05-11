@@ -1,7 +1,6 @@
-/**
- * ManagerAppShell — Phone-portrait bottom nav for Branch Manager.
- * Dashboard, Active Orders, Approvals, Staff, Settings.
- */
+/// ManagerAppShell — Phone-portrait bottom nav for Branch Manager.
+/// Dashboard, Active Orders, Approvals, Staff, Settings.
+library;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'manager_dashboard_screen.dart';

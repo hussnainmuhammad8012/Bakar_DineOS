@@ -1,6 +1,5 @@
-/**
- * WaiterTableTransferDialog — Dialog for transferring an order to another table.
- */
+/// WaiterTableTransferDialog — Dialog for transferring an order to another table.
+library;
 import 'package:flutter/material.dart';
 import '../../core/models/table_model.dart';
 

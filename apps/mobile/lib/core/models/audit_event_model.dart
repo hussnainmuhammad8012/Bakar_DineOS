@@ -1,7 +1,6 @@
-/**
- * AuditEventModel — for Auditor and Owner global audit views.
- * Plain Dart (no code generation required).
- */
+/// AuditEventModel — for Auditor and Owner global audit views.
+/// Plain Dart (no code generation required).
+library;
 
 class AuditEventModel {
   final String id;

@@ -1,7 +1,6 @@
-/**
- * KpiModel + AlertModel — shared for Manager and Owner dashboards.
- * Plain Dart (no code generation required).
- */
+/// KpiModel + AlertModel — shared for Manager and Owner dashboards.
+/// Plain Dart (no code generation required).
+library;
 
 class KpiModel {
   final double todayRevenue;

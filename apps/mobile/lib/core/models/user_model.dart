@@ -1,7 +1,6 @@
-/**
- * UserModel — authenticated user with role keys and outlet scope.
- * Plain Dart (no code generation required).
- */
+/// UserModel — authenticated user with role keys and outlet scope.
+/// Plain Dart (no code generation required).
+library;
 
 class UserModel {
   final String id;
