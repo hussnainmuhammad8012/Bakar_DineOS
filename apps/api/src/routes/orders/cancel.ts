@@ -256,7 +256,7 @@ export const registerCancelOrderRoutes: FastifyPluginAsync = async (fastify) => 
         actor_id: userId,
         outlet_id: String(order.outlet_id),
         module: "orders",
-        action: "order:cancel_executed",
+        action: "order:cancelled",
         resource_type: "order",
         resource_id: id,
         after_state: {

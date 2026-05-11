@@ -3,7 +3,7 @@ import { cn } from './badge';
 
 export const Card = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
   ({ className, ...props }, ref) => (
-    <div ref={ref} className={cn("rounded-brand border border-slate-700/60 bg-slate-900/50 text-slate-100 shadow", className)} {...props} />
+    <div ref={ref} className={cn("rounded-brand border shadow", className)} style={{ backgroundColor: 'var(--color-surface)', borderColor: 'var(--color-border)', color: 'var(--color-text)' }} {...props} />
   )
 )
 Card.displayName = "Card"
@@ -17,14 +17,14 @@ CardHeader.displayName = "CardHeader"
 
 export const CardTitle = React.forwardRef<HTMLParagraphElement, React.HTMLAttributes<HTMLHeadingElement>>(
   ({ className, ...props }, ref) => (
-    <h3 ref={ref} className={cn("font-semibold leading-none tracking-tight", className)} {...props} />
+    <h3 ref={ref} className={cn("font-semibold leading-none tracking-tight", className)} style={{ color: 'var(--color-text)' }} {...props} />
   )
 )
 CardTitle.displayName = "CardTitle"
 
 export const CardDescription = React.forwardRef<HTMLParagraphElement, React.HTMLAttributes<HTMLParagraphElement>>(
   ({ className, ...props }, ref) => (
-    <p ref={ref} className={cn("text-sm text-slate-400", className)} {...props} />
+    <p ref={ref} className={cn("text-sm", className)} style={{ color: 'var(--color-text-muted)' }} {...props} />
   )
 )
 CardDescription.displayName = "CardDescription"

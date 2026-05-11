@@ -16,10 +16,10 @@ export function Badge({ className, variant = 'default', ...props }: BadgeProps) 
       className={cn(
         "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2",
         {
-          "border-transparent bg-brand-500 text-black hover:bg-brand-500/80": variant === "default",
-          "border-transparent bg-slate-800 text-slate-100 hover:bg-slate-800/80": variant === "secondary",
-          "border-transparent bg-red-500 text-slate-50 hover:bg-red-500/80": variant === "destructive",
-          "text-slate-100 border-slate-700": variant === "outline",
+          "border-transparent bg-[var(--color-primary)] text-[var(--color-primary-foreground)] hover:opacity-80": variant === "default",
+          "border-transparent bg-[var(--color-surface-muted)] text-[var(--color-text)] hover:opacity-80": variant === "secondary",
+          "border-transparent bg-[var(--color-danger)] text-white hover:opacity-80": variant === "destructive",
+          "text-[var(--color-text)] border-[var(--color-border)]": variant === "outline",
         },
         className
       )}

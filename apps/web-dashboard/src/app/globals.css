@@ -3,25 +3,41 @@
 @tailwind components;
 @tailwind utilities;
 
+/* See DESIGN_GUIDE.md — do not drift without updating the guide. */
 :root {
-  --color-brand: #f59e0b;
-  --color-brand-dark: #d97706;
-  --color-bg: #0f172a;
-  --color-surface: #1e293b;
-  --color-surface-2: #334155;
-  --color-border: #334155;
-  --color-text: #f1f5f9;
-  --color-text-muted: #94a3b8;
-  --color-success: #22c55e;
-  --color-warning: #f59e0b;
-  --color-danger: #ef4444;
-  --color-info: #3b82f6;
+  --color-primary: #1A73E8;
+  --color-primary-foreground: #FFFFFF;
+  --color-success: #28A745;
+  --color-warning: #FFC107;
+  --color-danger: #DC3545;
+  --color-background: #F8F9FA;
+  --color-surface: #FFFFFF;
+  --color-surface-muted: #F1F3F5;
+  --color-border: #E9ECEF;
+  --color-text: #212529;
+  --color-text-muted: #6C757D;
+  --color-brand: #FF6B35;
+}
+
+.dark {
+  --color-primary: #3B82F6;
+  --color-primary-foreground: #FFFFFF;
+  --color-success: #22C55E;
+  --color-warning: #F59E0B;
+  --color-danger: #EF4444;
+  --color-background: #121826;
+  --color-surface: #1A2234;
+  --color-surface-muted: #243047;
+  --color-border: #2D3B55;
+  --color-text: #F8FAFC;
+  --color-text-muted: #94A3B8;
+  --color-brand: #FB923C;
 }
 
 @layer base {
-  html { @apply text-slate-100 antialiased; }
-  body { @apply bg-[#0f172a] font-sans text-sm; }
-  * { @apply border-slate-700; }
+  html { @apply antialiased; color: var(--color-text); }
+  body { @apply font-sans text-sm; background-color: var(--color-background); }
+  * { border-color: var(--color-border); }
 
   /* RTL support for Urdu */
   [dir='rtl'] {
@@ -36,68 +52,76 @@
            transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500
            disabled:pointer-events-none disabled:opacity-50 select-none;
   }
-  .btn-primary  { @apply bg-brand-500 text-black hover:bg-brand-600 active:bg-brand-700; }
-  .btn-secondary { @apply bg-slate-700 text-slate-100 hover:bg-slate-600 active:bg-slate-500; }
-  .btn-ghost    { @apply bg-transparent text-slate-300 hover:bg-slate-800 active:bg-slate-700; }
-  .btn-danger   { @apply bg-red-600 text-white hover:bg-red-700 active:bg-red-800; }
-  .btn-outline  { @apply border border-slate-600 bg-transparent text-slate-200 hover:bg-slate-800; }
+  .btn-primary  { @apply bg-primary text-primary-foreground hover:opacity-90 active:opacity-80; }
+  .btn-secondary { @apply bg-surface-muted text-text hover:bg-border active:opacity-80; }
+  .btn-ghost    { @apply bg-transparent text-text-muted hover:bg-surface-muted active:opacity-80; }
+  .btn-danger   { @apply bg-danger text-white hover:opacity-90 active:opacity-80; }
+  .btn-outline  { @apply border border-border bg-transparent text-text hover:bg-surface-muted; }
   .btn-sm       { @apply h-8 px-3 text-xs; }
   .btn-lg       { @apply h-11 px-6 text-base; }
   .btn-icon     { @apply h-9 w-9 p-0; }
 
   /* ── Cards ─────────────────────────────────────────────── */
-  .card        { @apply rounded-brand border border-slate-700/60 bg-slate-800/60 backdrop-blur-sm; }
+  .card        { @apply rounded-brand border bg-surface-muted/60 backdrop-blur-sm; border-color: var(--color-border); background-color: var(--color-surface); }
   .card-body   { @apply p-5; }
-  .card-header { @apply flex items-center justify-between border-b border-slate-700/60 p-5; }
+  .card-header { @apply flex items-center justify-between border-b p-5; border-color: var(--color-border); }
 
   /* ── KPI Tile ───────────────────────────────────────────── */
   .kpi-tile {
     @apply card flex flex-col gap-2 p-5;
   }
-  .kpi-value { @apply text-3xl font-bold tracking-tight text-slate-50; }
-  .kpi-label { @apply text-xs font-medium uppercase tracking-widest text-slate-400; }
-  .kpi-delta-pos { @apply text-xs font-semibold text-emerald-400; }
-  .kpi-delta-neg { @apply text-xs font-semibold text-red-400; }
+  .kpi-value { @apply text-3xl font-bold tracking-tight; color: var(--color-text); }
+  .kpi-label { @apply text-xs font-medium uppercase tracking-widest; color: var(--color-text-muted); }
+  .kpi-delta-pos { @apply text-xs font-semibold; color: var(--color-success); }
+  .kpi-delta-neg { @apply text-xs font-semibold; color: var(--color-danger); }
 
   /* ── Form controls ─────────────────────────────────────── */
   .input {
-    @apply w-full rounded-brand border border-slate-600 bg-slate-900 px-3 py-2 text-sm text-slate-100
-           placeholder-slate-500 transition
-           focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500
-           disabled:cursor-not-allowed disabled:opacity-50;
+    @apply w-full rounded-brand px-3 py-2 text-sm transition disabled:cursor-not-allowed disabled:opacity-50;
+    background-color: var(--color-surface-muted);
+    color: var(--color-text);
+    border: 1px solid var(--color-border);
   }
-  .label { @apply mb-1 block text-xs font-medium text-slate-400; }
-  .input-error { @apply border-red-500 focus:border-red-500 focus:ring-red-500; }
-  .error-msg { @apply mt-1 text-xs text-red-400; }
+  .input::placeholder { color: var(--color-text-muted); }
+  .input:focus { border-color: var(--color-primary); outline: none; box-shadow: 0 0 0 1px var(--color-primary); }
+  .label { @apply mb-1 block text-xs font-medium; color: var(--color-text-muted); }
+  .input-error { border-color: var(--color-danger) !important; }
+  .input-error:focus { box-shadow: 0 0 0 1px var(--color-danger); }
+  .error-msg { @apply mt-1 text-xs; color: var(--color-danger); }
 
   /* ── Tables ────────────────────────────────────────────── */
-  .data-table { @apply w-full text-left text-sm text-slate-300; }
-  .data-table th { @apply bg-slate-800/80 px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-400; }
-  .data-table td { @apply border-t border-slate-700/60 px-4 py-3; }
-  .data-table tr:hover td { @apply bg-slate-800/40; }
+  .data-table { @apply w-full text-left text-sm; color: var(--color-text-muted); }
+  .data-table th { @apply px-4 py-3 text-xs font-semibold uppercase tracking-wider; background-color: var(--color-surface-muted); color: var(--color-text-muted); }
+  .data-table td { @apply px-4 py-3; border-top: 1px solid var(--color-border); }
+  .data-table tr:hover td { background-color: var(--color-surface-muted); }
 
   /* ── Badge / Status pills ──────────────────────────────── */
   .badge        { @apply inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold; }
-  .badge-green  { @apply bg-emerald-900/40 text-emerald-400; }
-  .badge-red    { @apply bg-red-900/40 text-red-400; }
-  .badge-yellow { @apply bg-yellow-900/40 text-yellow-400; }
-  .badge-blue   { @apply bg-blue-900/40 text-blue-400; }
-  .badge-gray   { @apply bg-slate-700/60 text-slate-400; }
+  .badge-green  { background-color: rgba(40,167,69,0.15); color: var(--color-success); }
+  .badge-red    { background-color: rgba(220,53,69,0.15); color: var(--color-danger); }
+  .badge-yellow { background-color: rgba(255,193,7,0.15); color: var(--color-warning); }
+  .badge-blue   { background-color: rgba(26,115,232,0.15); color: var(--color-primary); }
+  .badge-gray   { background-color: var(--color-surface-muted); color: var(--color-text-muted); }
 
   /* ── Sidebar nav item ──────────────────────────────────── */
   .nav-item {
-    @apply flex items-center gap-3 rounded-brand px-3 py-2.5 text-sm font-medium
-           text-slate-400 transition-colors hover:bg-slate-800 hover:text-slate-100;
+    @apply flex items-center gap-3 rounded-brand px-3 py-2.5 text-sm font-medium transition-colors;
+    color: var(--color-text-muted);
   }
-  .nav-item-active { @apply bg-brand-500/10 text-brand-400 hover:bg-brand-500/15 hover:text-brand-300; }
+  .nav-item:hover { background-color: var(--color-surface-muted); color: var(--color-text); }
+  .nav-item-active { background-color: rgba(26,115,232,0.10); color: var(--color-primary); }
+  .nav-item-active:hover { background-color: rgba(26,115,232,0.15); }
 
   /* ── Offline warning banner ────────────────────────────── */
   .offline-banner {
-    @apply flex items-center gap-3 rounded-brand border border-yellow-600/40 bg-yellow-900/30 px-4 py-3 text-sm text-yellow-300;
+    @apply flex items-center gap-3 rounded-brand px-4 py-3 text-sm;
+    background-color: rgba(255,193,7,0.15);
+    color: var(--color-warning);
+    border: 1px solid rgba(255,193,7,0.30);
   }
 
   /* ── Skeleton loader ───────────────────────────────────── */
-  .skeleton { @apply animate-pulse rounded bg-slate-700/60; }
+  .skeleton { @apply animate-pulse rounded; background-color: var(--color-surface-muted); }
 
   /* ── Custom Scrollbar ──────────────────────────────────── */
   ::-webkit-scrollbar {

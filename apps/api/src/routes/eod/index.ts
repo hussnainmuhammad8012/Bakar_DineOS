@@ -272,7 +272,7 @@ const eodRoutes: FastifyPluginAsync = async (fastify) => {
         actor_type: "user",
         outlet_id: String(bd.outlet_id),
         module: "eod",
-        action: "eod:day_reopened",
+        action: "eod:reopened",
         resource_type: "business_day",
         resource_id: body.business_day_id,
         after_state: { reason: body.reason },

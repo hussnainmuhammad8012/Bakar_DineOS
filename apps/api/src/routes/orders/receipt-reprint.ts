@@ -63,7 +63,7 @@ export const registerReceiptReprintRoutes: FastifyPluginAsync = async (fastify) 
         actor_id: userId,
         outlet_id: String(order.outlet_id),
         module: "orders",
-        action: "order:receipt_reprinted",
+        action: "receipt:reprinted",
         resource_type: "order",
         resource_id: id,
         after_state: {

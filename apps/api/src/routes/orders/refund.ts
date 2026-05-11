@@ -207,7 +207,7 @@ export const registerRefundOrderRoutes: FastifyPluginAsync = async (fastify) => 
         actor_id: userId,
         outlet_id: String(order.outlet_id),
         module: "orders",
-        action: "order:refund_executed",
+        action: "order:refunded",
         resource_type: "order",
         resource_id: id,
         after_state: {
@@ -228,7 +228,7 @@ export const registerRefundOrderRoutes: FastifyPluginAsync = async (fastify) => 
           actor_id: userId,
           outlet_id: String(order.outlet_id),
           module: "orders",
-          action: "order:cross_tender_refund",
+          action: "order:refunded.cross_tender",
           resource_type: "order",
           resource_id: id,
           after_state: { refund_id: refundId, amount_pkr: body.amount_pkr, refund_method: body.refund_method, original_method: originalMethod },

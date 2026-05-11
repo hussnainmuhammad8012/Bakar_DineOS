@@ -1,4 +1,5 @@
 /** @type {import('tailwindcss').Config} */
+/* See DESIGN_GUIDE.md — do not drift without updating the guide. */
 module.exports = {
   content: [
     './src/app/**/*.{js,ts,jsx,tsx,mdx}',
@@ -9,22 +10,40 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        brand: {
-          50:  '#fef9ec',
-          100: '#fdf0c4',
-          200: '#fbdf89',
-          300: '#f9c74f',
-          400: '#f7b733',
-          500: '#f59e0b',
-          600: '#d97706',
-          700: '#b45309',
-          800: '#92400e',
-          900: '#78350f',
+        primary: {
+          DEFAULT: '#1A73E8',
+          dark: '#3B82F6',
+          foreground: '#FFFFFF',
+        },
+        success: {
+          DEFAULT: '#28A745',
+          dark: '#22C55E',
+        },
+        warning: {
+          DEFAULT: '#FFC107',
+          dark: '#F59E0B',
+        },
+        danger: {
+          DEFAULT: '#DC3545',
+          dark: '#EF4444',
         },
         surface: {
-          DEFAULT: '#0f172a',
-          2:       '#1e293b',
-          3:       '#334155',
+          DEFAULT: '#FFFFFF',
+          muted: '#F1F3F5',
+          dark: '#1A2234',
+          'dark-muted': '#243047',
+        },
+        background: {
+          DEFAULT: '#F8F9FA',
+          dark: '#121826',
+        },
+        border: {
+          DEFAULT: '#E9ECEF',
+          dark: '#2D3B55',
+        },
+        brand: {
+          DEFAULT: '#FF6B35',
+          dark: '#FB923C',
         },
       },
       fontFamily: {

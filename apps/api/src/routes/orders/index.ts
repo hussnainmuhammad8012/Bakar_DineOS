@@ -910,7 +910,7 @@ export default async function ordersRoutes(fastify: FastifyInstance) {
           actor_id: userId,
           outlet_id: outletId ?? undefined,
           module: "orders",
-          action: "order:void",
+          action: "order:voided",
           resource_type: "order",
           resource_id: id,
           before_state: beforeOrder as Record<string, unknown>,

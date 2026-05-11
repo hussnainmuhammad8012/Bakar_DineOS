@@ -24,6 +24,9 @@ import { registerTenantGuard } from "./middleware/tenant-guard.ts";
 import { registerLicenseGate } from "./middleware/license-gate.ts";
 import { registerAuditorWriteBlock } from "./middleware/auditor-write-block.ts";
 import { registerSelfApprovalGuard } from "./middleware/self-approval-guard.ts";
+import { registerVersionCheck } from "./middleware/version-check.ts";
+import { registerEditLockManager } from "./middleware/edit-lock.ts";
+import { registerElevationTokenValidator } from "./middleware/elevation-token-validator.ts";
 
 import authRoutes from "./routes/auth/index.ts";
 import deviceRoutes from "./routes/auth/devices.ts";
@@ -153,6 +156,9 @@ export const buildServer = async () => {
   registerLicenseGate(server);
   registerAuditorWriteBlock(server);
   registerSelfApprovalGuard(server);
+  registerVersionCheck(server);
+  registerElevationTokenValidator(server);
+  registerEditLockManager(server);
 
   // ─── /ready — liveness probe (no dependency checks) ──────────────────────
   // Returns 200 as soon as the process is alive. Used by load balancer health

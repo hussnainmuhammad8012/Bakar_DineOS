@@ -96,6 +96,28 @@ export const SENSITIVE_ACTIONS = new Set([
   "auth:shift_override",
   "self_approval_blocked",
   "manager_override_token_issued",
+  // Phase 7 — missing audit event types
+  "order:voided",
+  "order:cancelled",
+  "order:refunded",
+  "order:refunded.cross_tender",
+  "cash:payin",
+  "cash:payout",
+  "cash:float_drop",
+  "cash:no_sale",
+  "item:86_triggered",
+  "item:86_reverted",
+  "elevation_token.issued",
+  "elevation_token.consumed",
+  "self_approval_blocked",
+  "stock:transfer_dispatched",
+  "stock:transfer_received",
+  "stock:transfer_disputed",
+  "eod:initiated",
+  "eod:signed_off",
+  "eod:reopened",
+  "receipt:reprinted",
+  "aggregator:order_ingested",
 ]);
 
 /**

@@ -149,7 +149,7 @@ export const registerTransferRoutes: FastifyPluginAsync = async (fastify) => {
         actor_id: userId,
         outlet_id: String(transfer.from_outlet_id),
         module: "inventory",
-        action: "stock:dispatch",
+        action: "stock:transfer_dispatched",
         resource_type: "stock_transfer",
         resource_id: id,
         after_state: { items: lines.length, wac_snapshot: wacSnapshot },
@@ -343,7 +343,7 @@ export const registerTransferRoutes: FastifyPluginAsync = async (fastify) => {
         actor_id: userId,
         outlet_id: String(transfer.to_outlet_id),
         module: "inventory",
-        action: "stock:discrepancy_resolved",
+        action: "stock:transfer_disputed",
         resource_type: "stock_transfer",
         resource_id: id,
         after_state: {

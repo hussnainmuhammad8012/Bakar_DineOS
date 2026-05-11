@@ -91,7 +91,7 @@ export const registerCashPayOutRoutes: FastifyPluginAsync = async (fastify) => {
         actor_id: userId,
         outlet_id: String(session.outlet_id),
         module: "cash",
-        action: "cash:pay_out",
+        action: "cash:payout",
         resource_type: "cash_movement",
         resource_id: String(movement.id),
         after_state: {
