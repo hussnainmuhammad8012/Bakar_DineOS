@@ -118,6 +118,18 @@ export const SENSITIVE_ACTIONS = new Set([
   "eod:reopened",
   "receipt:reprinted",
   "aggregator:order_ingested",
+  "sync:conflict_resolved",
+  "menu:version:apply",
+  "menu:override:create",
+  "menu:override:delete",
+  "menu:version:publish",
+  "menu:version:push",
+  "menu:version:rollback",
+  "stock:transfer_draft_created",
+  "stock:receipt",
+  "cash:blind_close",
+  "user:update_login_restrictions",
+  "role:update",
 ]);
 
 /**

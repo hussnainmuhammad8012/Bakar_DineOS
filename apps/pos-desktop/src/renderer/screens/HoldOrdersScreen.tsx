@@ -8,12 +8,16 @@ export default function HoldOrdersScreen() {
   const { init, setOrderId } = useActiveOrderStore(); // in a real app, we'd hydrate the full cart
   const [heldOrders, setHeldOrders] = useState<any[]>([]);
 
-  // We should normally fetch this from IPC
   useEffect(() => {
-    // Stub fetch
-    setHeldOrders([
-      { id: '1', reason: 'Waiting for guest', held_at: Date.now() - 600000, table: 'T4' }
-    ]);
+    async function load() {
+      try {
+        const result = (await window.pos.invoke('pos:order:list_held' as any, {} as any)) as any;
+        setHeldOrders(result?.orders || []);
+      } catch (err) {
+        console.error('Failed to load held orders', err);
+      }
+    }
+    load();
   }, []);
 
   const handleRecall = (order: any) => {

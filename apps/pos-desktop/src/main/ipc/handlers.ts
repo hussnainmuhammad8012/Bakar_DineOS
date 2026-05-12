@@ -217,6 +217,18 @@ export function registerIpcHandlers(): void {
     db.prepare(`INSERT INTO hold_orders_local (id, order_id, reason, held_at) VALUES (?, ?, ?, ?)`).run(ulid(), order_id, reason ?? null, now);
   });
 
+  ipcMain.handle('pos:order:list_held', async () => {
+    const db = getDb();
+    const orders = db.prepare(`
+      SELECT o.id, o.table_id as 'table', h.reason, h.held_at
+      FROM orders_local o
+      JOIN hold_orders_local h ON o.id = h.order_id
+      WHERE o.status = 'on_hold'
+      ORDER BY h.held_at DESC
+    `).all();
+    return { orders };
+  });
+
   ipcMain.handle('pos:order:print_kitchen', async (_e, { order_id }: { order_id: string }) => {
     const db = getDb();
     const order = db.prepare(`SELECT * FROM orders_local WHERE id = ?`).get(order_id) as any;

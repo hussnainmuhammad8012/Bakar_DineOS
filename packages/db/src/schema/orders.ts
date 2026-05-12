@@ -15,6 +15,7 @@ import {
   jsonb,
   numeric,
   bigserial,
+  index,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 
@@ -125,7 +126,12 @@ export const orders = pgTable("orders", {
     .default(sql`now()`),
   createdBy: uuid("created_by"),
   updatedBy: uuid("updated_by"),
-});
+}, (table) => ({
+  tenantOutletIdx: index("orders_tenant_outlet_idx").on(table.tenantId, table.outletId),
+  statusIdx: index("orders_status_idx").on(table.status),
+  createdAtIdx: index("orders_created_at_idx").on(table.createdAt),
+  businessDayIdx: index("orders_business_day_idx").on(table.businessDayId),
+}));
 
 export const orderItems = pgTable("order_items", {
   id: text("id").primaryKey(),
@@ -162,7 +168,10 @@ export const orderItems = pgTable("order_items", {
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()
     .default(sql`now()`),
-});
+}, (table) => ({
+  tenantOrderIdx: index("order_items_tenant_order_idx").on(table.tenantId, table.orderId),
+  menuItemIdx: index("order_items_menu_item_idx").on(table.menuItemId),
+}));
 
 export const orderItemModifiers = pgTable("order_item_modifiers", {
   id: text("id").primaryKey(),
@@ -253,4 +262,8 @@ export const auditLogs = pgTable("audit_logs", {
   metadata: jsonb("metadata")
     .notNull()
     .default(sql`'{}'`),
-});
+}, (table) => ({
+  tenantModuleActionIdx: index("audit_logs_tenant_module_action_idx").on(table.tenantId, table.module, table.action),
+  occurredAtIdx: index("audit_logs_occurred_at_idx").on(table.occurredAt),
+  resourceIdx: index("audit_logs_resource_idx").on(table.resourceType, table.resourceId),
+}));

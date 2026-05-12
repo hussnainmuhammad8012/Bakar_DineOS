@@ -3,8 +3,7 @@
  * Tables: cash_movements, z_reports
  * See DESIGN_GUIDE.md for visual/UX consistency rules.
  */
-import {
-  pgTable, pgEnum, uuid, text, numeric, timestamp,
+  pgTable, pgEnum, uuid, text, numeric, timestamp, index
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 
@@ -28,7 +27,10 @@ export const cashMovements = pgTable('cash_movements', {
   performedBy: uuid('performed_by').notNull(),
   witnessedBy: uuid('witnessed_by'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().default(sql`now()`),
-});
+}, (table) => ({
+  tenantSessionIdx: index("cash_movements_tenant_session_idx").on(table.tenantId, table.sessionId),
+  createdAtIdx: index("cash_movements_created_at_idx").on(table.createdAt),
+}));
 
 export const zReports = pgTable('z_reports', {
   id: uuid('id').primaryKey().default(sql`gen_random_uuid()`),
@@ -47,4 +49,8 @@ export const zReports = pgTable('z_reports', {
   status: zReportStatusEnum('status').notNull().default('generated'),
   generatedAt: timestamp('generated_at', { withTimezone: true }).notNull().default(sql`now()`),
   signedOffAt: timestamp('signed_off_at', { withTimezone: true }),
-});
+}, (table) => ({
+  tenantOutletIdx: index("z_reports_tenant_outlet_idx").on(table.tenantId, table.outletId),
+  businessDayIdx: index("z_reports_business_day_idx").on(table.businessDayId),
+  generatedAtIdx: index("z_reports_generated_at_idx").on(table.generatedAt),
+}));

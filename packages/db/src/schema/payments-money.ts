@@ -8,7 +8,7 @@
  */
 import {
   pgTable, pgEnum, uuid, text, boolean, integer, smallint,
-  timestamp, jsonb, numeric, date, bigserial,
+  timestamp, jsonb, numeric, date, bigserial, index
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 
@@ -44,7 +44,11 @@ export const payments = pgTable('payments', {
   syncStatus: text('sync_status').notNull().default('pending'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().default(sql`now()`),
   createdBy: uuid('created_by').notNull(),
-});
+}, (table) => ({
+  tenantOrderIdx: index("payments_tenant_order_idx").on(table.tenantId, table.orderId),
+  tenantBusinessDayIdx: index("payments_tenant_business_day_idx").on(table.tenantId, table.businessDayId),
+  createdAtIdx: index("payments_created_at_idx").on(table.createdAt),
+}));
 
 export const cashDrawerSessions = pgTable('cash_drawer_sessions', {
   id: uuid('id').primaryKey().default(sql`gen_random_uuid()`),
@@ -65,7 +69,10 @@ export const cashDrawerSessions = pgTable('cash_drawer_sessions', {
   varianceReason: text('variance_reason'),
   noSaleCount: integer('no_sale_count').notNull().default(0),
   hlcTimestamp: text('hlc_timestamp').notNull(),
-});
+}, (table) => ({
+  tenantRegisterIdx: index("cash_drawer_sessions_tenant_register_idx").on(table.tenantId, table.registerId),
+  tenantBusinessDayIdx: index("cash_drawer_sessions_tenant_business_day_idx").on(table.tenantId, table.businessDayId),
+}));
 
 export const cashDrawerEvents = pgTable('cash_drawer_events', {
   id: text('id').primaryKey(),
@@ -80,7 +87,10 @@ export const cashDrawerEvents = pgTable('cash_drawer_events', {
   occurredAt: timestamp('occurred_at', { withTimezone: true }).notNull().default(sql`now()`),
   hlcTimestamp: text('hlc_timestamp').notNull(),
   syncStatus: text('sync_status').notNull().default('pending'),
-});
+}, (table) => ({
+  tenantSessionIdx: index("cash_drawer_events_tenant_session_idx").on(table.tenantId, table.sessionId),
+  occurredAtIdx: index("cash_drawer_events_occurred_at_idx").on(table.occurredAt),
+}));
 
 export const expenses = pgTable('expenses', {
   id: uuid('id').primaryKey().default(sql`gen_random_uuid()`),
