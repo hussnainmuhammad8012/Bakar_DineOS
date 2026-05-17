@@ -77,13 +77,13 @@ EXCEPTION
 END $$;
 --> statement-breakpoint
 DO $$ BEGIN
- CREATE TYPE "public"."order_status" AS ENUM('open', 'sent_to_kitchen', 'partially_ready', 'ready', 'served', 'paid', 'voided', 'refunded', 'hold', 'cancelled');
+ CREATE TYPE "public"."order_status" AS ENUM('open', 'sent_to_kitchen', 'partially_ready', 'ready', 'served', 'paid', 'voided', 'refunded', 'hold', 'cancelled', 'conflict');
 EXCEPTION
  WHEN duplicate_object THEN null;
 END $$;
 --> statement-breakpoint
 DO $$ BEGIN
- CREATE TYPE "public"."order_type" AS ENUM('dine_in', 'takeaway', 'delivery', 'advance', 'catering', 'hold', 'return');
+ CREATE TYPE "public"."order_type" AS ENUM('dine_in', 'takeaway', 'delivery', 'advance', 'catering', 'hold', 'return', 'aggregator');
 EXCEPTION
  WHEN duplicate_object THEN null;
 END $$;

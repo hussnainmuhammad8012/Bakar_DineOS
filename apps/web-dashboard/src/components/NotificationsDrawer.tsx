@@ -56,16 +56,16 @@ export default function NotificationsDrawer({
       )}
       <div
         className={clsx(
-          'fixed right-0 top-0 z-[110] h-full w-96 border-l border-white/5 bg-slate-950/98 shadow-[0_0_50px_rgba(0,0,0,0.5)] backdrop-blur-2xl transition-transform duration-500 ease-in-out',
+          'fixed right-0 top-0 z-[110] h-full w-96 border-l border-border bg-surface shadow-2xl transition-transform duration-500 ease-in-out',
           open ? 'translate-x-0' : 'translate-x-full'
         )}
       >
-        <div className="flex h-16 items-center justify-between border-b border-white/5 bg-slate-900/20 px-6">
+        <div className="flex h-16 items-center justify-between border-b border-border bg-surface-muted px-6">
           <div className="flex items-center gap-3">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-500/10 text-brand-500">
               <Bell className="h-4 w-4" />
             </div>
-            <span className="text-lg font-bold tracking-tight text-white">Notifications</span>
+            <span className="text-lg font-bold tracking-tight text-text">Notifications</span>
           </div>
           <button 
             onClick={onClose} 
@@ -78,12 +78,12 @@ export default function NotificationsDrawer({
         <div className="h-[calc(100vh-4rem)] overflow-y-auto scrollbar-thin">
           {notifications.length === 0 ? (
             <div className="flex h-full flex-col items-center justify-center gap-4 px-8 text-center">
-              <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-900/50 text-slate-700">
+              <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-surface-muted text-text-muted">
                 <Bell className="h-8 w-8 opacity-20" />
               </div>
               <div>
-                <p className="text-base font-semibold text-slate-300">No notifications yet</p>
-                <p className="mt-1 text-sm text-slate-500">We'll notify you when something important happens in your outlet.</p>
+                <p className="text-base font-semibold text-text">No notifications yet</p>
+                <p className="mt-1 text-sm text-text-muted">We'll notify you when something important happens in your outlet.</p>
               </div>
             </div>
           ) : (
@@ -91,22 +91,22 @@ export default function NotificationsDrawer({
               <div
                 key={n.id}
                 className={clsx(
-                  'group relative border-b border-white/5 p-5 transition-all hover:bg-white/[0.02]',
+                  'group relative border-b border-border p-5 transition-all hover:bg-surface-muted/50',
                   !n.is_read && 'bg-brand-500/[0.03]'
                 )}
               >
                 <div className="flex items-start justify-between gap-4">
                   <div className="flex-1">
                     <div className="flex items-center gap-2">
-                      <p className={clsx('text-sm font-semibold', !n.is_read ? 'text-white' : 'text-slate-400')}>
+                      <p className={clsx('text-sm font-semibold', !n.is_read ? 'text-text' : 'text-text-muted')}>
                         {n.title}
                       </p>
                       {!n.is_read && (
                         <span className="h-1.5 w-1.5 rounded-full bg-brand-500 shadow-[0_0_8px_rgba(245,158,11,0.5)]" />
                       )}
                     </div>
-                    <p className="mt-1 text-sm leading-relaxed text-slate-400">{n.body}</p>
-                    <p className="mt-2 text-[10px] font-medium uppercase tracking-wider text-slate-600">
+                    <p className="mt-1 text-sm leading-relaxed text-text-muted">{n.body}</p>
+                    <p className="mt-2 text-[10px] font-medium uppercase tracking-wider text-text-muted opacity-60">
                       {new Date(n.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                     </p>
                   </div>

@@ -200,7 +200,10 @@ export async function writeAuditLog(
     // Drizzle's sql`` tag produces { toSQL() => { sql, params } }; we replicate
     // that shape manually to avoid importing drizzle-orm here.
     const queryObj = {
-      toSQL() {
+      getSQL() {
+        return this;
+      },
+      toQuery() {
         return {
           sql: `
             INSERT INTO audit_logs (
@@ -223,7 +226,7 @@ export async function writeAuditLog(
             entry.ip_address ?? null,
             entry.user_agent ?? null,
             entry.device_id ?? null,
-            entry.request_id ?? null,
+            (entry.request_id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(entry.request_id)) ? entry.request_id : null,
             entry.pin_override_id ?? null,
             entry.hash_prev ?? null,
             JSON.stringify(entry.metadata ?? {}),

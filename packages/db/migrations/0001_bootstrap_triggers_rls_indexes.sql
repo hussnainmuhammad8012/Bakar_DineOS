@@ -350,8 +350,8 @@ SELECT _apply_tenant_rls('hq_visibility_rules', false);
 SELECT _apply_tenant_rls('thermal_printers');
 SELECT _apply_tenant_rls('print_jobs');
 
--- Drop the helper after use
-DROP FUNCTION _apply_tenant_rls(TEXT, BOOLEAN);
+-- Helper kept for future migrations
+-- DROP FUNCTION _apply_tenant_rls(TEXT, BOOLEAN);
 
 -- ═══════════════════════════════════════════════════════════════════════════
 -- 6. AUDIT LOG IMMUTABILITY   (plan Part 3.1)

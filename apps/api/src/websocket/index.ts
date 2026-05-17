@@ -23,8 +23,10 @@ interface SocketData {
 export const websocketPlugin: FastifyPluginAsync = async (fastify) => {
   // 1. Setup Redis Adapter for horizontal scaling (Part 16 constraint)
   const redisUrl = process.env['REDIS_URL'] || 'redis://localhost:6379';
-  const pubClient = new Redis(redisUrl);
+  const pubClient = new Redis(redisUrl, { retryStrategy: (times) => Math.min(times * 100, 30_000) });
+  pubClient.on('error', (err) => logger.error({ err }, 'Redis connection error (pubClient)'));
   const subClient = pubClient.duplicate();
+  subClient.on('error', (err) => logger.error({ err }, 'Redis connection error (subClient)'));
 
   await fastify.register(fastifySocketIO, {
     path: '/ws/',

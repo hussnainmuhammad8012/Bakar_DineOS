@@ -11,7 +11,8 @@ import { logger } from '@pos/logger';
 import type { WsEventEnvelope } from '@pos/websocket-events';
 
 const redisUrl = process.env['REDIS_URL'] || 'redis://localhost:6379';
-const redisClient = new Redis(redisUrl);
+const redisClient = new Redis(redisUrl, { retryStrategy: (times) => Math.min(times * 100, 30_000) });
+redisClient.on('error', (err) => logger.error({ err }, 'Redis connection error (worker)'));
 const emitter = new Emitter(redisClient);
 
 const pool = new pg.Pool({ connectionString: process.env['DATABASE_URL'], max: 5 });

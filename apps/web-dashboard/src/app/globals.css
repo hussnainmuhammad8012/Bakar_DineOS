@@ -17,6 +17,12 @@
   --color-text: #212529;
   --color-text-muted: #6C757D;
   --color-brand: #FF6B35;
+
+  /* Dashboard Aliases */
+  --card: var(--color-surface);
+  --border: var(--color-border);
+  --muted-foreground: var(--color-text-muted);
+  --text-foreground: var(--color-text);
 }
 
 .dark {
@@ -32,6 +38,12 @@
   --color-text: #F8FAFC;
   --color-text-muted: #94A3B8;
   --color-brand: #FB923C;
+
+  /* Dashboard Aliases */
+  --card: var(--color-surface);
+  --border: var(--color-border);
+  --muted-foreground: var(--color-text-muted);
+  --text-foreground: var(--color-text);
 }
 
 @layer base {
@@ -49,7 +61,7 @@
   /* ── Buttons ───────────────────────────────────────────── */
   .btn {
     @apply inline-flex items-center justify-center gap-2 rounded-brand px-4 py-2 text-sm font-semibold
-           transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500
+           transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand
            disabled:pointer-events-none disabled:opacity-50 select-none;
   }
   .btn-primary  { @apply bg-primary text-primary-foreground hover:opacity-90 active:opacity-80; }
@@ -62,7 +74,7 @@
   .btn-icon     { @apply h-9 w-9 p-0; }
 
   /* ── Cards ─────────────────────────────────────────────── */
-  .card        { @apply rounded-brand border bg-surface-muted/60 backdrop-blur-sm; border-color: var(--color-border); background-color: var(--color-surface); }
+  .card        { @apply rounded-brand border backdrop-blur-sm; border-color: var(--color-border); background-color: var(--color-surface); }
   .card-body   { @apply p-5; }
   .card-header { @apply flex items-center justify-between border-b p-5; border-color: var(--color-border); }
 

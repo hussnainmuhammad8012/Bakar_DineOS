@@ -1,12 +1,14 @@
 'use client';
 
-import { Bell, Globe, Search, LogOut } from 'lucide-react';
+import { Bell, Globe, Search, LogOut, Moon, Sun } from 'lucide-react';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useTheme } from '@/components/providers/ThemeProvider';
 import NotificationsDrawer from '@/components/NotificationsDrawer';
 
 export default function Header() {
   const router = useRouter();
+  const { theme, toggleTheme } = useTheme();
   const [notifOpen, setNotifOpen] = useState(false);
 
   const handleLogout = async () => {
@@ -15,7 +17,7 @@ export default function Header() {
   };
 
   return (
-    <header className="flex h-16 items-center justify-between border-b border-slate-700/60 bg-slate-900/80 px-6 backdrop-blur-sm">
+    <header className="flex h-16 items-center justify-between border-b border-border bg-surface px-6 backdrop-blur-sm">
       {/* Search */}
       <div className="relative flex w-72 items-center">
         <Search className="absolute left-3 h-4 w-4 text-slate-500" />
@@ -27,6 +29,15 @@ export default function Header() {
       </div>
 
       <div className="flex items-center gap-2">
+        {/* Theme toggle */}
+        <button 
+          className="btn btn-ghost btn-icon" 
+          onClick={toggleTheme}
+          title={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}
+        >
+          {theme === 'light' ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+        </button>
+
         {/* Language toggle (en/ur) */}
         <button className="btn btn-ghost btn-icon" title="Language">
           <Globe className="h-4 w-4" />

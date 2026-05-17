@@ -3,6 +3,7 @@
  * Tables: cash_movements, z_reports
  * See DESIGN_GUIDE.md for visual/UX consistency rules.
  */
+import {
   pgTable, pgEnum, uuid, text, numeric, timestamp, index
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';

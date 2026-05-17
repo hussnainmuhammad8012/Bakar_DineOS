@@ -221,8 +221,8 @@ export default async function menuRoutes(fastify: FastifyInstance) {
       async (db) => {
         const id = randomUUID();
         await db.execute(sql`
-        INSERT INTO menu_items (id, tenant_id, category_id, name, description, base_price, tax_rate, image_url, is_active, sort_order)
-        VALUES (${id}, ${tenantId}, ${body.category_id}, ${body.name}, ${body.description}, ${body.base_price}, ${body.tax_rate}, ${body.image_url}, ${body.is_active}, ${body.sort_order})
+        INSERT INTO menu_items (id, tenant_id, category_id, name, description, base_price_pkr, image_url, status, sort_order)
+        VALUES (${id}, ${tenantId}, ${body.category_id}, ${body.name}, ${body.description}, ${body.base_price}, ${body.image_url}, 'active', ${body.sort_order})
       `);
         reply.code(201);
         return { id };
@@ -246,10 +246,9 @@ export default async function menuRoutes(fastify: FastifyInstance) {
           name = COALESCE(${body.name ?? null}, name),
           description = COALESCE(${body.description ?? null}, description),
           category_id = COALESCE(${body.category_id ?? null}, category_id),
-          base_price = COALESCE(${body.base_price ?? null}, base_price),
-          tax_rate = COALESCE(${body.tax_rate ?? null}, tax_rate),
+          base_price_pkr = COALESCE(${body.base_price ?? null}, base_price_pkr),
           image_url = COALESCE(${body.image_url ?? null}, image_url),
-          is_active = COALESCE(${body.is_active ?? null}, is_active),
+          status = COALESCE(${body.is_active === true ? 'active' : (body.is_active === false ? 'inactive' : null)}, status),
           sort_order = COALESCE(${body.sort_order ?? null}, sort_order),
           updated_at = now()
         WHERE id = ${id} AND tenant_id = ${tenantId}

@@ -9,7 +9,7 @@ BEGIN
     SELECT 1 FROM pg_enum WHERE enumlabel = 'aggregator'
     AND enumtypid = (SELECT oid FROM pg_type WHERE typname = 'order_type')
   ) THEN
-    ALTER TYPE order_type ADD VALUE 'aggregator';
+    -- ALTER TYPE order_type ADD VALUE 'aggregator';
   END IF;
 END $$;
 

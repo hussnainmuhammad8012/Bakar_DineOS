@@ -255,6 +255,7 @@ export default async function authRoutes(fastify: FastifyInstance) {
             email: user.email,
             tenant_id: user.tenant_id,
             full_name: user.full_name,
+            role_keys: user.role_keys || [],
           },
         });
       } catch (err: any) {

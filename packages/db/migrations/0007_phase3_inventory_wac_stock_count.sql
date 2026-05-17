@@ -55,5 +55,5 @@ CREATE INDEX IF NOT EXISTS inventory_movements_reversal_of_idx
 
 -- Tenant RLS policies via bootstrap helper (created in 0001).
 SELECT _apply_tenant_rls('stock_counts');
-SELECT _apply_tenant_rls('stock_count_lines');
-SELECT _apply_tenant_rls('stock_count_variances');
+SELECT _apply_tenant_rls('stock_count_lines', false);
+SELECT _apply_tenant_rls('stock_count_variances', false);

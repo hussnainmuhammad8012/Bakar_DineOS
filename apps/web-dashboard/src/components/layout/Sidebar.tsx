@@ -48,12 +48,12 @@ export default function Sidebar() {
   return (
     <aside
       className={clsx(
-        'relative flex flex-col border-r border-slate-700/60 bg-slate-900/80 backdrop-blur-sm transition-all duration-300',
+        'relative flex flex-col border-r border-border bg-surface transition-all duration-300',
         collapsed ? 'w-16' : 'w-60'
       )}
     >
       {/* Brand */}
-      <div className="flex h-16 items-center gap-3 border-b border-slate-700/60 px-4">
+      <div className="flex h-16 items-center gap-3 border-b border-border px-4">
         <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-brand bg-brand-500 text-xs font-bold text-black">
           D
         </div>

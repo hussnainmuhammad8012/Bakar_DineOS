@@ -13,7 +13,19 @@
  */
 
 import { monotonicFactory } from 'ulid';
-import { randomUUID } from 'crypto';
+
+/** Cross-platform random UUID helper */
+function uuidv4(): string {
+  if (typeof globalThis !== 'undefined' && globalThis.crypto?.randomUUID) {
+    return globalThis.crypto.randomUUID();
+  }
+  // Fallback for older Node.js or environments without crypto.randomUUID
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    const v = c === 'x' ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+}
 
 // One global monotonic factory per process/device.
 const ulidFactory = monotonicFactory();
@@ -35,7 +47,7 @@ export function isUlid(value: string): boolean {
 export function generateOfflineOrderId(branchCode: string, terminalId: string): string {
   const safeBranch = branchCode.replace(/[^a-zA-Z0-9]/g, '').slice(0, 8);
   const safeTerminal = terminalId.replace(/[^a-zA-Z0-9]/g, '').slice(0, 8);
-  return `OFF-${safeBranch}-${safeTerminal}-${randomUUID()}`;
+  return `OFF-${safeBranch}-${safeTerminal}-${uuidv4()}`;
 }
 
 /** Validate that a string is a valid order ID (ULID or OFF- prefixed) */

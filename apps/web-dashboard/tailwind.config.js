@@ -11,40 +11,23 @@ module.exports = {
     extend: {
       colors: {
         primary: {
-          DEFAULT: '#1A73E8',
-          dark: '#3B82F6',
-          foreground: '#FFFFFF',
+          DEFAULT: 'var(--color-primary)',
+          foreground: 'var(--color-primary-foreground)',
         },
-        success: {
-          DEFAULT: '#28A745',
-          dark: '#22C55E',
-        },
-        warning: {
-          DEFAULT: '#FFC107',
-          dark: '#F59E0B',
-        },
-        danger: {
-          DEFAULT: '#DC3545',
-          dark: '#EF4444',
-        },
+        success: 'var(--color-success)',
+        warning: 'var(--color-warning)',
+        danger: 'var(--color-danger)',
         surface: {
-          DEFAULT: '#FFFFFF',
-          muted: '#F1F3F5',
-          dark: '#1A2234',
-          'dark-muted': '#243047',
+          DEFAULT: 'var(--color-surface)',
+          muted: 'var(--color-surface-muted)',
         },
-        background: {
-          DEFAULT: '#F8F9FA',
-          dark: '#121826',
+        background: 'var(--color-background)',
+        border: 'var(--color-border)',
+        text: {
+          DEFAULT: 'var(--color-text)',
+          muted: 'var(--color-text-muted)',
         },
-        border: {
-          DEFAULT: '#E9ECEF',
-          dark: '#2D3B55',
-        },
-        brand: {
-          DEFAULT: '#FF6B35',
-          dark: '#FB923C',
-        },
+        brand: 'var(--color-brand)',
       },
       fontFamily: {
         sans: ['Inter', 'ui-sans-serif', 'system-ui'],

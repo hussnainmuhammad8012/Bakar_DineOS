@@ -15,6 +15,7 @@ import { join } from 'path';
 import { BrowserWindow } from 'electron';
 import { onlineDetector } from '../network/online-detector.ts';
 import type { SyncStatusResult, SyncProgressEvent } from '@pos/ipc-contracts';
+import { getDb, checkpointWal } from '../db/database.ts';
 
 // --- WORKER THREAD LOGIC ---
 if (!isMainThread) {
@@ -35,8 +36,7 @@ if (!isMainThread) {
 
   async function runPushCycle(devId: string, token: string, url: string) {
     // Basic push cycle stub for worker
-    const { getDb, checkpointWal } = require('../db/database.ts');
-    // Implementation is similar to main thread, just using require()
+    // Implementation is similar to main thread
   }
 
   async function runPullCycle(devId: string, token: string, url: string) {
@@ -153,8 +153,7 @@ async function triggerSync(deviceId: string, jwt: string, apiUrl: string): Promi
 }
 
 async function runPushCycle(deviceId: string, jwt: string, apiUrl: string): Promise<void> {
-  // Import lazily to avoid circular deps
-  const { getDb, checkpointWal } = await import('../db/database.ts');
+  // Using static imports
   const { computeBatchChecksum } = await import('../../../../../packages/sync-protocol/src/checksum.ts');
   const { ulid } = await import('@pos/sync-protocol');
 
@@ -229,7 +228,6 @@ async function runPushCycle(deviceId: string, jwt: string, apiUrl: string): Prom
 }
 
 async function runPullCycle(deviceId: string, jwt: string, apiUrl: string): Promise<void> {
-  const { getDb } = await import('../db/database.ts');
   const db = getDb();
 
   const sinceHlc = (db.prepare(`SELECT MIN(last_pulled_hlc) as hlc FROM sync_state`).get() as any)?.hlc ?? '0:0:00000000';

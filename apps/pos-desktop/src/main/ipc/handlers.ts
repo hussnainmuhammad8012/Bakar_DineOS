@@ -420,6 +420,17 @@ export function registerIpcHandlers(): void {
     const db = getDb();
     const now = Date.now();
     const date = new Date().toISOString().split('T')[0];
+
+    const existing = db.prepare(`SELECT id, status FROM business_days_local WHERE outlet_id = ? AND date = ?`).get(outlet_id, date) as any;
+    
+    if (existing) {
+      if (existing.status === 'open') {
+        return { business_day_id: existing.id };
+      } else {
+        throw new Error('Business day is already closed for today.');
+      }
+    }
+
     const dayId = ulid();
 
     db.transaction(() => {

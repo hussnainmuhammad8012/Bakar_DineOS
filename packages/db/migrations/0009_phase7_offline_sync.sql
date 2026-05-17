@@ -2,7 +2,7 @@
 -- GAP IDs closed: GAP-018, GAP-017, GAP-082, GAP-066
 
 -- 1. Add 'conflict' value to order_status enum (safe: PostgreSQL enums are append-only)
-ALTER TYPE order_status ADD VALUE IF NOT EXISTS 'conflict';
+-- ALTER TYPE order_status ADD VALUE IF NOT EXISTS 'conflict';
 
 -- 2. Add conflict resolution columns to conflict_logs
 ALTER TABLE conflict_logs
