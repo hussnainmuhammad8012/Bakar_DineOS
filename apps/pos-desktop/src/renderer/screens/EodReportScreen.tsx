@@ -1,20 +1,11 @@
-/**
- * EodReportScreen — TRANSFORMATION_PLAN Phase 5
- *
- * POS desktop UI for End-of-Day / Z-Report workflow:
- *   - Generate Z-Report (with prerequisites check)
- *   - Sign-off Z-Report
- *   - Day Reopen (Owner-only)
- * Follows DESIGN_GUIDE.md tokens and light/dark theming.
- */
 import React, { useState, useEffect } from "react";
 import { useUIStore } from "../stores/index.ts";
 import { useAuthStore } from "../stores/authStore.ts";
 import { useToast } from "../hooks/useToast.ts";
-import { Button } from "@pos/ui-pos";
+import { FileText, ArrowLeft, RefreshCw, FilePlus, AlertCircle, CheckCircle2, RotateCcw } from "lucide-react";
 
 function fmt(n: number) {
-  return `PKR\u00A0${n.toLocaleString("en-PK", { minimumFractionDigits: 2 })}`;
+  return `PKR ${n.toLocaleString("en-PK", { minimumFractionDigits: 2 })}`;
 }
 
 interface ZReportData {
@@ -115,121 +106,133 @@ export default function EodReportScreen() {
   }
 
   return (
-    <div className="eod-screen" style={{ display: "flex", flexDirection: "column", height: "100vh", background: "var(--color-bg, #0f1117)" }}>
+    <div className="app-root" style={{ background: "var(--c-bg)" }}>
       {/* Header */}
-      <div style={{ padding: "16px 24px", borderBottom: "1px solid var(--color-border, #2e3347)", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-        <h1 style={{ fontSize: 20, fontWeight: 700, color: "var(--color-text, #f0f2f8)" }}>End of Day / Z-Report</h1>
-        <div style={{ display: "flex", gap: 12 }}>
-          <Button variant="ghost" onClick={loadReports} disabled={isLoading}>{isLoading ? "Loading…" : "Refresh"}</Button>
-          <Button variant="ghost" onClick={() => setOverlay("cashier_counter")}>Back to POS</Button>
+      <div className="header-bar" style={{ padding: "0 var(--space-4)" }}>
+        <div className="header-brand" style={{ marginRight: 'var(--space-4)' }}>
+          <FileText size={20} className="text-secondary" />
+          End of Day / Z-Report
+        </div>
+
+        <div style={{ display: "flex", gap: "var(--space-2)", alignItems: 'center' }}>
+          <button className="btn btn-ghost" onClick={loadReports} disabled={isLoading}>
+            <RefreshCw size={14} className={isLoading ? "spin" : ""} />
+            {isLoading ? "Loading..." : "Refresh"}
+          </button>
+          <button className="btn btn-secondary" onClick={() => setOverlay("cashier_counter")}>
+            <ArrowLeft size={14} /> Back to POS
+          </button>
         </div>
       </div>
 
-      <div style={{ flex: 1, padding: 24, display: "flex", gap: 24, overflow: "hidden" }}>
+      <div style={{ flex: 1, padding: "var(--space-5)", display: "flex", gap: "var(--space-5)", overflow: "hidden" }}>
         {/* Left: Actions */}
-        <div style={{ width: 320, display: "flex", flexDirection: "column", gap: 16, flexShrink: 0 }}>
-          <div style={{ background: "var(--color-surface, #1a1d27)", borderRadius: 12, padding: 20, border: "1px solid var(--color-border, #2e3347)" }}>
-            <h3 style={{ fontSize: 15, fontWeight: 700, color: "var(--color-text, #f0f2f8)", marginBottom: 12 }}>Generate Z-Report</h3>
-            <label style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 12 }}>
-              <span style={{ fontSize: 13, color: "var(--color-text-muted, #8891aa)" }}>Business Day ID (optional)</span>
+        <div style={{ width: 320, display: "flex", flexDirection: "column", gap: "var(--space-4)", flexShrink: 0 }}>
+          
+          <div style={{ background: "var(--c-surface)", borderRadius: "var(--radius-lg)", padding: "var(--space-4)", border: "1px solid var(--c-border)" }}>
+            <h3 style={{ fontSize: "var(--fs-section)", fontWeight: 600, color: "var(--c-text-primary)", marginBottom: "var(--space-3)", display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
+              <FilePlus size={18} className="text-secondary" />
+              Generate Z-Report
+            </h3>
+            <div style={{ marginBottom: "var(--space-4)" }}>
+              <label className="text-label" style={{ display: "block", marginBottom: "var(--space-1)" }}>Business Day ID (optional)</label>
               <input
                 type="text"
                 value={selectedDayId}
                 onChange={(e) => setSelectedDayId(e.target.value)}
                 style={{
-                  padding: "10px 12px",
-                  borderRadius: 8,
-                  border: "1px solid var(--color-border, #2e3347)",
-                  background: "var(--color-surface-2, #22263a)",
-                  color: "var(--color-text, #f0f2f8)",
-                  fontSize: 14,
+                  width: "100%", padding: "8px 12px", borderRadius: "var(--radius-md)",
+                  border: "1px solid var(--c-border)", background: "var(--c-surface-2)",
+                  color: "var(--c-text-primary)", fontSize: "var(--fs-standard)", outline: "none"
                 }}
               />
-            </label>
-            <Button variant="primary" onClick={handleGenerate} disabled={isGenerating} style={{ width: "100%" }}>
-              {isGenerating ? "Generating…" : "Generate Z-Report"}
-            </Button>
+            </div>
+            <button className="btn btn-primary" onClick={handleGenerate} disabled={isGenerating} style={{ width: "100%", height: '36px' }}>
+              {isGenerating ? <RefreshCw size={14} className="spin" /> : <FilePlus size={14} />}
+              {isGenerating ? "Generating..." : "Generate Z-Report"}
+            </button>
           </div>
 
           {isOwner && (
-            <div style={{ background: "var(--color-surface, #1a1d27)", borderRadius: 12, padding: 20, border: "1px solid var(--color-border, #2e3347)" }}>
-              <h3 style={{ fontSize: 15, fontWeight: 700, color: "var(--color-text, #f0f2f8)", marginBottom: 12 }}>Day Reopen (Owner)</h3>
-              <label style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 12 }}>
-                <span style={{ fontSize: 13, color: "var(--color-text-muted, #8891aa)" }}>Reason</span>
+            <div style={{ background: "var(--c-danger-bg)", borderRadius: "var(--radius-lg)", padding: "var(--space-4)", border: "1px solid rgba(239, 68, 68, 0.2)" }}>
+              <h3 style={{ fontSize: "var(--fs-section)", fontWeight: 600, color: "var(--c-danger)", marginBottom: "var(--space-3)", display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
+                <AlertCircle size={18} />
+                Day Reopen (Owner)
+              </h3>
+              <div style={{ marginBottom: "var(--space-4)" }}>
+                <label className="text-label" style={{ display: "block", marginBottom: "var(--space-1)", color: 'var(--c-danger)' }}>Reason</label>
                 <input
                   type="text"
                   value={reopenReason}
                   onChange={(e) => setReopenReason(e.target.value)}
                   style={{
-                    padding: "10px 12px",
-                    borderRadius: 8,
-                    border: "1px solid var(--color-border, #2e3347)",
-                    background: "var(--color-surface-2, #22263a)",
-                    color: "var(--color-text, #f0f2f8)",
-                    fontSize: 14,
+                    width: "100%", padding: "8px 12px", borderRadius: "var(--radius-md)",
+                    border: "1px solid var(--c-danger)", background: "var(--c-surface)",
+                    color: "var(--c-text-primary)", fontSize: "var(--fs-standard)", outline: "none"
                   }}
                 />
-              </label>
-              <Button variant="danger" onClick={handleReopen} style={{ width: "100%" }}>Reopen Day</Button>
+              </div>
+              <button className="btn btn-danger" onClick={handleReopen} style={{ width: "100%", height: '36px' }}>
+                <RotateCcw size={14} /> Reopen Day
+              </button>
             </div>
           )}
         </div>
 
         {/* Right: Reports List */}
-        <div style={{ flex: 1, overflowY: "auto", display: "flex", flexDirection: "column", gap: 12 }}>
-          <h3 style={{ fontSize: 15, fontWeight: 700, color: "var(--color-text-muted, #8891aa)" }}>Z-Reports</h3>
-          {reports.length === 0 && (
-            <div style={{ color: "var(--color-text-muted, #8891aa)", fontSize: 14, padding: 24, textAlign: "center" }}>
+        <div style={{ flex: 1, overflowY: "auto", display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
+          <h3 style={{ fontSize: "var(--fs-section)", fontWeight: 600, color: "var(--c-text-secondary)" }}>Previous Z-Reports</h3>
+          
+          {reports.length === 0 && !isLoading && (
+            <div style={{ color: "var(--c-text-muted)", padding: "var(--space-6)", textAlign: "center", display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 'var(--space-3)' }}>
+              <FileText size={48} opacity={0.2} />
               No Z-Reports found.
             </div>
           )}
+          
           {reports.map((r) => (
             <div
               key={r.id}
               style={{
-                background: "var(--color-surface, #1a1d27)",
-                borderRadius: 12,
-                padding: 20,
-                border: "1px solid var(--color-border, #2e3347)",
-                display: "flex",
-                flexDirection: "column",
-                gap: 10,
+                background: "var(--c-surface)", borderRadius: "var(--radius-lg)", padding: "var(--space-4)",
+                border: "1px solid var(--c-border)", display: "flex", flexDirection: "column", gap: "var(--space-3)",
               }}
             >
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <span style={{ fontSize: 14, fontWeight: 700, color: "var(--color-text, #f0f2f8)" }}>Report {r.id.slice(-8)}</span>
+                <span style={{ fontSize: "var(--fs-section)", fontWeight: 600, color: "var(--c-text-primary)" }}>
+                  Report {r.id.slice(-8)}
+                </span>
                 <span
                   style={{
-                    fontSize: 12,
-                    fontWeight: 600,
-                    padding: "4px 10px",
-                    borderRadius: 20,
-                    background: r.status === "signed_off" ? "rgba(34,197,94,0.15)" : "rgba(79,110,247,0.15)",
-                    color: r.status === "signed_off" ? "var(--color-success, #22c55e)" : "var(--color-primary, #4f6ef7)",
+                    fontSize: "var(--fs-label)", fontWeight: 600, padding: "2px 8px", borderRadius: "var(--radius-pill)",
+                    background: r.status === "signed_off" ? "var(--c-success-bg)" : "var(--c-info-bg)",
+                    color: r.status === "signed_off" ? "var(--c-success)" : "var(--c-info)",
                   }}
                 >
                   {r.status === "signed_off" ? "Signed Off" : "Generated"}
                 </span>
               </div>
 
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8, fontSize: 13 }}>
-                <div><span style={{ color: "var(--color-text-muted, #8891aa)" }}>Sales:</span> <span style={{ color: "var(--color-success, #22c55e)" }}>{fmt(r.total_sales)}</span></div>
-                <div><span style={{ color: "var(--color-text-muted, #8891aa)" }}>Refunds:</span> <span style={{ color: "var(--color-danger, #ef4444)" }}>{fmt(r.total_refunds)}</span></div>
-                <div><span style={{ color: "var(--color-text-muted, #8891aa)" }}>Voids:</span> <span style={{ color: "var(--color-warning, #f59e0b)" }}>{fmt(r.total_voids)}</span></div>
-                <div><span style={{ color: "var(--color-text-muted, #8891aa)" }}>Cancels:</span> <span style={{ color: "var(--color-warning, #f59e0b)" }}>{fmt(r.total_cancels)}</span></div>
-                <div><span style={{ color: "var(--color-text-muted, #8891aa)" }}>Expected:</span> <span style={{ color: "var(--color-text, #f0f2f8)" }}>{fmt(r.cash_expected)}</span></div>
-                <div><span style={{ color: "var(--color-text-muted, #8891aa)" }}>Actual:</span> <span style={{ color: "var(--color-text, #f0f2f8)" }}>{fmt(r.cash_actual)}</span></div>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "var(--space-2)", fontSize: "var(--fs-secondary)" }}>
+                <div><span style={{ color: "var(--c-text-muted)" }}>Sales:</span> <span style={{ color: "var(--c-success)", fontWeight: 500 }}>{fmt(r.total_sales)}</span></div>
+                <div><span style={{ color: "var(--c-text-muted)" }}>Refunds:</span> <span style={{ color: "var(--c-danger)", fontWeight: 500 }}>{fmt(r.total_refunds)}</span></div>
+                <div><span style={{ color: "var(--c-text-muted)" }}>Voids:</span> <span style={{ color: "var(--c-warning)", fontWeight: 500 }}>{fmt(r.total_voids)}</span></div>
+                <div><span style={{ color: "var(--c-text-muted)" }}>Cancels:</span> <span style={{ color: "var(--c-warning)", fontWeight: 500 }}>{fmt(r.total_cancels)}</span></div>
+                <div><span style={{ color: "var(--c-text-muted)" }}>Expected:</span> <span style={{ color: "var(--c-text-primary)", fontWeight: 500 }}>{fmt(r.cash_expected)}</span></div>
+                <div><span style={{ color: "var(--c-text-muted)" }}>Actual:</span> <span style={{ color: "var(--c-text-primary)", fontWeight: 500 }}>{fmt(r.cash_actual)}</span></div>
               </div>
 
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 4 }}>
-                <span style={{ fontSize: 13 }}>
-                  <span style={{ color: "var(--color-text-muted, #8891aa)" }}>Variance:</span>{" "}
-                  <span style={{ color: r.variance === 0 ? "var(--color-success, #22c55e)" : "var(--color-danger, #ef4444)", fontWeight: 700 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "var(--space-1)", paddingTop: "var(--space-3)", borderTop: "1px solid var(--c-border)" }}>
+                <div style={{ fontSize: "var(--fs-standard)" }}>
+                  <span style={{ color: "var(--c-text-muted)", marginRight: 'var(--space-1)' }}>Variance:</span>
+                  <span style={{ color: r.variance === 0 ? "var(--c-success)" : "var(--c-danger)", fontWeight: 700 }}>
                     {fmt(r.variance)}
                   </span>
-                </span>
+                </div>
                 {r.status === "generated" && (
-                  <Button variant="primary" onClick={() => handleSignOff(r.id)}>Sign Off</Button>
+                  <button className="btn btn-primary" onClick={() => handleSignOff(r.id)} style={{ height: '32px' }}>
+                    <CheckCircle2 size={14} /> Sign Off
+                  </button>
                 )}
               </div>
             </div>

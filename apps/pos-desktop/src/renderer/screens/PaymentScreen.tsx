@@ -1,7 +1,3 @@
-/**
- * Screen 4 — Payment (Part 7.3)
- * Methods: Cash, Card, JazzCash, Easypaisa, SadaPay, Split, Due Tab
- */
 import React, { useState, useCallback } from 'react';
 import { useActiveOrderStore } from '../stores/activeOrderStore.ts';
 import { useUIStore } from '../stores/index.ts';
@@ -12,11 +8,15 @@ const METHODS = ['cash', 'card', 'jazzcash', 'easypaisa', 'sadapay', 'split', 'd
 type Method = typeof METHODS[number];
 
 const METHOD_LABELS: Record<Method, string> = {
-  cash: '💵 Cash', card: '💳 Card', jazzcash: 'JazzCash',
-  easypaisa: 'Easypaisa', sadapay: 'SadaPay', split: '⚡ Split', due_tab: '📋 Due Tab',
+  cash: 'Cash', card: 'Card', jazzcash: 'JazzCash',
+  easypaisa: 'Easypaisa', sadapay: 'SadaPay', split: 'Split', due_tab: 'Due Tab',
 };
 
 const CASH_DENOMS = [50, 100, 500, 1000];
+
+function fmtPkr(n: number) {
+  return `Rs. ${n.toLocaleString('en-PK', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
 
 export default function PaymentScreen() {
   const { order, clear } = useActiveOrderStore();
@@ -42,7 +42,6 @@ export default function PaymentScreen() {
           order_id: order.id, method, amount: order.total,
         });
         setWalletQr(qr_url);
-        // Poll for verification is handled in WalletPanel
         return;
       }
 
@@ -69,53 +68,146 @@ export default function PaymentScreen() {
   }, [order, method, tendered, splitParts]);
 
   return (
-    <div className="payment-screen">
-      {/* Order summary */}
-      <div className="payment-summary">
-        <h2>Payment</h2>
-        <div className="summary-line"><span>Subtotal</span><span>PKR {order.subtotal.toFixed(2)}</span></div>
-        <div className="summary-line grand"><span>Total Due</span><span>PKR {order.total.toFixed(2)}</span></div>
-      </div>
+    <>
+      {/* ── Modal backdrop ── */}
+      <div
+        onClick={() => setOverlay('main_order')}
+        style={{
+          position: 'fixed', inset: 0, zIndex: 200,
+          background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(2px)',
+        }}
+      />
 
-      {/* Method selector */}
-      <div className="method-grid">
-        {METHODS.map(m => (
-          <button
-            key={m}
-            className={`method-btn ${method === m ? 'selected' : ''}`}
-            onClick={() => setMethod(m)}
-          >{METHOD_LABELS[m]}</button>
-        ))}
-      </div>
-
-      {/* Method-specific panel */}
-      <div className="method-panel">
-        {method === 'cash' && (
-          <CashPanel
-            total={order.total}
-            tendered={tendered}
-            changeDue={changeDue}
-            onTenderChange={setTendered}
-          />
-        )}
-        {method === 'card' && <CardPanel />}
-        {['jazzcash', 'easypaisa', 'sadapay'].includes(method) && walletQr && (
-          <WalletPanel qrUrl={walletQr} orderId={order.id!} onSuccess={() => { clear(); setOverlay('main_order'); }} />
-        )}
-        {method === 'split' && <SplitPanel total={order.total} onChange={setSplitParts} />}
-      </div>
-
-      {error && <div className="payment-error">{error}</div>}
-
-      <div className="payment-actions">
-        <button className="btn btn-ghost" onClick={() => setOverlay('main_order')}>← Back</button>
-        <button
-          className="btn btn-success confirm-pay-btn"
-          onClick={handleConfirm}
-          disabled={isProcessing || (method === 'cash' && tendered < order.total) || (method === 'split' && Math.abs(splitParts.reduce((s, p) => s + p.amount, 0) - order.total) > 0.01)}
+      {/* ── Modal dialog ── */}
+      <div style={{
+        position: 'fixed', inset: 0, zIndex: 201,
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
+        pointerEvents: 'none',
+      }}>
+        <div
+          onClick={e => e.stopPropagation()}
+          style={{
+            pointerEvents: 'all',
+            width: 780, maxWidth: '96vw', maxHeight: '90vh',
+            background: 'var(--c-surface)',
+            borderRadius: 'var(--radius-lg)',
+            border: '1px solid var(--c-border)',
+            boxShadow: '0 24px 64px rgba(0,0,0,0.5)',
+            display: 'flex', flexDirection: 'column',
+            overflow: 'hidden',
+          }}
         >
-          {isProcessing ? 'Processing…' : 'Confirm Payment'}
-        </button>
+          {/* Header */}
+          <div style={{
+            display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+            padding: '16px 20px', borderBottom: '1px solid var(--c-border)',
+            background: 'var(--c-surface-2)',
+          }}>
+            <div>
+              <div style={{ fontSize: 'var(--fs-section)', fontWeight: 700, color: 'var(--c-text-primary)' }}>Process Payment</div>
+              <div style={{ fontSize: 'var(--fs-secondary)', color: 'var(--c-text-muted)', marginTop: 2 }}>Order #{order.id?.slice(-6) ?? 'DRAFT'}</div>
+            </div>
+            <div style={{ textAlign: 'right' }}>
+              <div style={{ fontSize: 'var(--fs-secondary)', color: 'var(--c-text-muted)' }}>Total Due</div>
+              <div style={{ fontSize: 24, fontWeight: 700, color: 'var(--c-primary)' }}>{fmtPkr(order.total)}</div>
+            </div>
+          </div>
+
+          {/* Body: two columns */}
+          <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
+
+            {/* Left: Order summary + method picker */}
+            <div style={{
+              width: 240, borderRight: '1px solid var(--c-border)',
+              display: 'flex', flexDirection: 'column', overflowY: 'auto',
+            }}>
+              {/* Order summary */}
+              <div style={{ padding: '16px 16px 12px', borderBottom: '1px solid var(--c-border)' }}>
+                <div style={{ fontSize: 'var(--fs-label)', fontWeight: 600, color: 'var(--c-text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 10 }}>Order Summary</div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6, fontSize: 'var(--fs-standard)', color: 'var(--c-text-secondary)' }}>
+                  <span>Subtotal</span><span>{fmtPkr(order.subtotal)}</span>
+                </div>
+                {order.discount_pct > 0 && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6, fontSize: 'var(--fs-standard)', color: 'var(--c-success)' }}>
+                    <span>Discount ({order.discount_pct}%)</span><span>-{fmtPkr(order.discountAmount)}</span>
+                  </div>
+                )}
+                <div style={{ display: 'flex', justifyContent: 'space-between', paddingTop: 8, borderTop: '1px solid var(--c-border)', fontSize: 'var(--fs-standard)', fontWeight: 700, color: 'var(--c-text-primary)' }}>
+                  <span>Total</span><span>{fmtPkr(order.total)}</span>
+                </div>
+              </div>
+
+              {/* Payment method picker */}
+              <div style={{ padding: '14px 16px', flex: 1 }}>
+                <div style={{ fontSize: 'var(--fs-label)', fontWeight: 600, color: 'var(--c-text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 10 }}>Payment Method</div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  {METHODS.map(m => (
+                    <button
+                      key={m}
+                      onClick={() => setMethod(m)}
+                      style={{
+                        padding: '9px 12px', borderRadius: 'var(--radius-sm)',
+                        border: `1px solid ${method === m ? 'var(--c-primary)' : 'var(--c-border)'}`,
+                        background: method === m ? 'var(--c-primary)' : 'transparent',
+                        color: method === m ? 'var(--c-primary-fg)' : 'var(--c-text-primary)',
+                        fontSize: 'var(--fs-standard)', fontWeight: 500, cursor: 'pointer',
+                        textAlign: 'left', transition: 'all var(--motion-fast)',
+                      }}
+                    >
+                      {METHOD_LABELS[m]}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Right: Active payment panel */}
+            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', padding: '20px', overflowY: 'auto' }}>
+              <div style={{ fontSize: 'var(--fs-standard)', fontWeight: 600, color: 'var(--c-text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 14 }}>
+                {METHOD_LABELS[method]} Payment
+              </div>
+
+              <div style={{ flex: 1 }}>
+                {method === 'cash' && <CashPanel total={order.total} tendered={tendered} changeDue={changeDue} onTenderChange={setTendered} />}
+                {method === 'card' && <CardPanel />}
+                {['jazzcash', 'easypaisa', 'sadapay'].includes(method) && walletQr && <WalletPanel qrUrl={walletQr} orderId={order.id!} onSuccess={() => { clear(); setOverlay('main_order'); }} />}
+                {['jazzcash', 'easypaisa', 'sadapay'].includes(method) && !walletQr && (
+                  <div style={{ color: 'var(--c-text-secondary)', fontSize: 'var(--fs-standard)', padding: '20px 0' }}>
+                    Click <strong>Confirm Payment</strong> to generate the QR code for {METHOD_LABELS[method]}.
+                  </div>
+                )}
+                {method === 'split' && <SplitPanel total={order.total} onChange={setSplitParts} />}
+                {method === 'due_tab' && (
+                  <div style={{ color: 'var(--c-text-secondary)', fontSize: 'var(--fs-standard)', padding: '20px 0' }}>
+                    This order will be added to the customer's due tab.
+                  </div>
+                )}
+              </div>
+
+              {error && (
+                <div style={{ color: 'var(--c-danger)', background: 'var(--c-danger-bg)', padding: '10px 12px', borderRadius: 'var(--radius-md)', fontSize: 'var(--fs-standard)', marginTop: 12 }}>
+                  {error}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Footer actions */}
+          <div style={{
+            display: 'flex', gap: 10, padding: '14px 20px',
+            borderTop: '1px solid var(--c-border)', background: 'var(--c-surface-2)',
+          }}>
+            <button className="btn btn-secondary" onClick={() => setOverlay('main_order')} style={{ flex: 1, height: 42 }}>Cancel</button>
+            <button
+              className="btn btn-primary"
+              onClick={handleConfirm}
+              style={{ flex: 2, height: 42 }}
+              disabled={isProcessing || (method === 'cash' && tendered < order.total) || (method === 'split' && Math.abs(splitParts.reduce((s, p) => s + p.amount, 0) - order.total) > 0.01)}
+            >
+              {isProcessing ? 'Processing...' : 'Confirm Payment'}
+            </button>
+          </div>
+        </div>
       </div>
 
       {showReceipt && (
@@ -135,7 +227,6 @@ export default function PaymentScreen() {
               qty: it.qty,
               unit_price: it.unit_price,
               line_total: it.lineTotal,
-              modifiers: it.modifiers?.map((m: any) => m.name),
             })),
             subtotal: order.subtotal,
             discount_pct: order.discount_pct,
@@ -152,36 +243,31 @@ export default function PaymentScreen() {
           }}
         />
       )}
-    </div>
+    </>
   );
 }
 
-function CashPanel({ total, tendered, changeDue, onTenderChange }: {
-  total: number; tendered: number; changeDue: number; onTenderChange: (v: number) => void;
-}) {
+function CashPanel({ total, tendered, changeDue, onTenderChange }: { total: number; tendered: number; changeDue: number; onTenderChange: (v: number) => void; }) {
   return (
-    <div className="cash-panel">
-      <div className="cash-row">
-        <label>Tendered</label>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
+      <div>
+        <label className="text-label" style={{ display: 'block', marginBottom: 'var(--space-1)' }}>Amount Tendered</label>
         <input
           type="number"
-          value={tendered}
+          value={tendered || ''}
           onChange={e => onTenderChange(Number(e.target.value))}
-          className="cash-input"
-          min={total}
+          style={{ width: '100%', fontSize: 'var(--fs-page)', padding: 'var(--space-2) var(--space-3)', background: 'var(--c-surface-2)', border: '1px solid var(--c-border)', color: 'var(--c-text-primary)', borderRadius: 'var(--radius-md)' }}
         />
       </div>
-      <div className="denom-buttons">
+      <div style={{ display: 'flex', gap: 'var(--space-2)', flexWrap: 'wrap' }}>
         {CASH_DENOMS.map(d => (
-          <button key={d} className="denom-btn" onClick={() => onTenderChange(d)}>
-            PKR {d}
-          </button>
+          <button key={d} className="btn btn-secondary" onClick={() => onTenderChange(d)}>+{d}</button>
         ))}
-        <button className="denom-btn exact" onClick={() => onTenderChange(total)}>Exact</button>
+        <button className="btn btn-primary" onClick={() => onTenderChange(total)}>Exact Amount</button>
       </div>
-      <div className="change-display">
-        <span>Change Due</span>
-        <span className="change-amount">PKR {changeDue.toFixed(2)}</span>
+      <div style={{ background: 'var(--c-success-bg)', padding: 'var(--space-3)', borderRadius: 'var(--radius-md)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <span style={{ color: 'var(--c-success)', fontWeight: 500 }}>Change Due</span>
+        <span style={{ color: 'var(--c-success)', fontSize: 'var(--fs-section)', fontWeight: 600 }}>{fmtPkr(changeDue)}</span>
       </div>
     </div>
   );
@@ -189,14 +275,14 @@ function CashPanel({ total, tendered, changeDue, onTenderChange }: {
 
 function CardPanel() {
   return (
-    <div className="card-panel">
-      <div className="form-field">
-        <label>Approval Code</label>
-        <input type="text" placeholder="e.g. 123456" className="form-input" />
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
+      <div>
+        <label className="text-label" style={{ display: 'block', marginBottom: 'var(--space-1)' }}>Approval Code</label>
+        <input type="text" placeholder="e.g. 123456" style={{ width: '100%', padding: 'var(--space-2) var(--space-3)', background: 'var(--c-surface-2)', border: '1px solid var(--c-border)', color: 'var(--c-text-primary)', borderRadius: 'var(--radius-md)', fontSize: 'var(--fs-standard)' }} />
       </div>
-      <div className="form-field">
-        <label>Card Last-4</label>
-        <input type="text" maxLength={4} placeholder="XXXX" className="form-input" />
+      <div>
+        <label className="text-label" style={{ display: 'block', marginBottom: 'var(--space-1)' }}>Card Last-4</label>
+        <input type="text" maxLength={4} placeholder="XXXX" style={{ width: '100%', padding: 'var(--space-2) var(--space-3)', background: 'var(--c-surface-2)', border: '1px solid var(--c-border)', color: 'var(--c-text-primary)', borderRadius: 'var(--radius-md)', fontSize: 'var(--fs-standard)' }} />
       </div>
     </div>
   );
@@ -214,21 +300,21 @@ function WalletPanel({ qrUrl, orderId, onSuccess }: { qrUrl: string; orderId: st
         if (s === 'success') { setStatus('success'); clearInterval(poll); onSuccess(); }
         if (s === 'failed') { setStatus('failed'); clearInterval(poll); }
       } catch {}
-      if (tries >= 60) { setStatus('failed'); clearInterval(poll); } // 90s timeout
+      if (tries >= 60) { setStatus('failed'); clearInterval(poll); }
     }, 1500);
     return () => clearInterval(poll);
   }, []);
 
   return (
-    <div className="wallet-panel">
+    <div style={{ textAlign: 'center' }}>
       {status === 'pending' && (
         <>
-          <img src={qrUrl} alt="Payment QR" className="qr-code" />
-          <p className="wallet-hint">Scan QR to pay. Waiting for confirmation…</p>
+          <img src={qrUrl} alt="QR" style={{ width: 200, height: 200, borderRadius: 'var(--radius-md)', marginBottom: 'var(--space-3)' }} />
+          <p className="text-secondary">Scan to pay. Waiting for confirmation...</p>
         </>
       )}
-      {status === 'success' && <div className="wallet-success">✅ Payment confirmed!</div>}
-      {status === 'failed' && <div className="wallet-failed">❌ Payment timed out or failed.</div>}
+      {status === 'success' && <div style={{ color: 'var(--c-success)', fontSize: 'var(--fs-section)', fontWeight: 500 }}>Payment confirmed!</div>}
+      {status === 'failed' && <div style={{ color: 'var(--c-danger)', fontSize: 'var(--fs-section)', fontWeight: 500 }}>Payment failed or timed out.</div>}
     </div>
   );
 }
@@ -238,94 +324,29 @@ function SplitPanel({ total, onChange }: { total: number; onChange: (parts: { me
   const partSum = parts.reduce((s, p) => s + p.amount, 0);
   const isBalanced = Math.abs(partSum - total) < 0.01;
 
-  function updateParts(next: typeof parts) {
-    setParts(next);
-    onChange(next);
-  }
-
+  function updateParts(next: typeof parts) { setParts(next); onChange(next); }
   function removePart(index: number) {
     if (parts.length <= 1) return;
-    const next = parts.filter((_, i) => i !== index);
-    updateParts(next);
+    updateParts(parts.filter((_, i) => i !== index));
   }
 
   return (
-    <div className="split-panel">
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
       {parts.map((part, i) => (
-        <div key={i} className="split-row" style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8 }}>
-          <select
-            className="split-method"
-            value={part.method}
-            onChange={e => {
-              const next = [...parts]; next[i] = { ...part, method: e.target.value }; updateParts(next);
-            }}
-            style={{ padding: '8px 10px', borderRadius: 8, background: 'var(--c-surface-2)', color: 'var(--c-text-primary)', border: '1px solid var(--c-border)' }}
-          >
-            <option value="cash">Cash</option>
-            <option value="card">Card</option>
-            <option value="jazzcash">JazzCash</option>
-            <option value="easypaisa">Easypaisa</option>
-            <option value="sadapay">SadaPay</option>
+        <div key={i} style={{ display: 'flex', gap: 'var(--space-2)', alignItems: 'center' }}>
+          <select value={part.method} onChange={e => { const next = [...parts]; next[i] = { ...part, method: e.target.value }; updateParts(next); }} style={{ padding: '6px', borderRadius: 'var(--radius-sm)', background: 'var(--c-surface-2)', color: 'var(--c-text-primary)', border: '1px solid var(--c-border)', fontSize: 'var(--fs-standard)' }}>
+            <option value="cash">Cash</option><option value="card">Card</option><option value="jazzcash">JazzCash</option>
           </select>
-          <input
-            type="number"
-            className="split-amount"
-            min={0}
-            step={0.01}
-            value={part.amount}
-            onChange={e => {
-              const next = [...parts]; next[i] = { ...part, amount: Number(e.target.value) }; updateParts(next);
-            }}
-            style={{ flex: 1, padding: '8px 10px', borderRadius: 8, background: 'var(--c-surface-2)', color: 'var(--c-text-primary)', border: '1px solid var(--c-border)', fontVariantNumeric: 'tabular-nums' }}
-          />
-          <button
-            type="button"
-            onClick={() => removePart(i)}
-            disabled={parts.length <= 1}
-            style={{ background: 'none', border: 'none', color: 'var(--c-status-error)', cursor: parts.length <= 1 ? 'not-allowed' : 'pointer', fontSize: 18, opacity: parts.length <= 1 ? 0.3 : 1 }}
-          >
-            ×
-          </button>
+          <input type="number" value={part.amount} onChange={e => { const next = [...parts]; next[i] = { ...part, amount: Number(e.target.value) }; updateParts(next); }} style={{ flex: 1, padding: '6px', borderRadius: 'var(--radius-sm)', background: 'var(--c-surface-2)', color: 'var(--c-text-primary)', border: '1px solid var(--c-border)', fontSize: 'var(--fs-standard)' }} />
+          <button onClick={() => removePart(i)} disabled={parts.length <= 1} className="btn-icon">×</button>
         </div>
       ))}
-      <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
-        <button
-          type="button"
-          className="btn btn-ghost add-split"
-          onClick={() => updateParts([...parts, { method: 'cash', amount: 0 }])}
-          style={{ padding: '8px 12px', borderRadius: 8, background: 'var(--c-surface-2)', border: '1px solid var(--c-border)', color: 'var(--c-text-secondary)', cursor: 'pointer', fontWeight: 600 }}
-        >
-          + Add Method
-        </button>
-        <button
-          type="button"
-          onClick={() => updateParts([{ method: 'cash', amount: total }])}
-          style={{ padding: '8px 12px', borderRadius: 8, background: 'var(--c-surface-2)', border: '1px solid var(--c-border)', color: 'var(--c-text-secondary)', cursor: 'pointer', fontWeight: 600 }}
-        >
-          Reset
-        </button>
+      <div style={{ display: 'flex', gap: 'var(--space-2)', marginTop: 'var(--space-2)' }}>
+        <button className="btn btn-secondary" onClick={() => updateParts([...parts, { method: 'cash', amount: 0 }])}>+ Add Method</button>
       </div>
-      <div
-        className={`split-balance ${!isBalanced ? 'mismatch' : 'ok'}`}
-        style={{
-          marginTop: 12,
-          padding: '10px 12px',
-          borderRadius: 8,
-          fontWeight: 700,
-          fontSize: 'var(--fs-sm)',
-          background: isBalanced ? 'rgba(34,197,94,0.1)' : 'rgba(220,38,38,0.1)',
-          color: isBalanced ? 'var(--c-status-open)' : 'var(--c-status-error)',
-          border: `1px solid ${isBalanced ? 'rgba(34,197,94,0.3)' : 'rgba(220,38,38,0.3)'}`,
-        }}
-      >
-        {isBalanced
-          ? `✓ Balanced: ${fmtPkr(partSum)}`
-          : `⚠ Mismatch: ${fmtPkr(partSum)} / ${fmtPkr(total)} (${partSum > total ? '+' : ''}${fmtPkr(partSum - total)})`}
+      <div style={{ padding: 'var(--space-2)', borderRadius: 'var(--radius-sm)', background: isBalanced ? 'var(--c-success-bg)' : 'var(--c-danger-bg)', color: isBalanced ? 'var(--c-success)' : 'var(--c-danger)', fontWeight: 500, fontSize: 'var(--fs-standard)', marginTop: 'var(--space-3)' }}>
+        {isBalanced ? `Balanced: ${fmtPkr(partSum)}` : `Mismatch: ${fmtPkr(partSum)} / ${fmtPkr(total)}`}
       </div>
     </div>
   );
-}
-
-function fmtPkr(n: number) {
-  return `PKR ${n.toLocaleString('en-PK', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }

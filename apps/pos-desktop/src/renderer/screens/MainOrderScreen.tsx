@@ -1,18 +1,27 @@
-/**
- * Screen 3 — Main Order Entry (Part 7.3 — the most critical screen)
- *
- * Layout (1280×800 baseline):
- * LEFT 340px — Cart panel
- * CENTER 760px — Menu items grid
- * RIGHT 180px — Order meta
- *
- * All interactions are optimistic (update store immediately, persist via IPC).
- */
 import React, { useState, useCallback, useEffect } from 'react';
 import { useActiveOrderStore } from '../stores/activeOrderStore.ts';
 import { useMenuStore, useTablesStore, useUIStore } from '../stores/index.ts';
 import { useAuthStore } from '../stores/authStore.ts';
 import { ulid } from '@pos/sync-protocol';
+import { 
+  ShoppingCart, 
+  Search, 
+  Plus, 
+  Minus, 
+  X, 
+  Save, 
+  PauseCircle, 
+  CreditCard, 
+  Percent, 
+  MessageSquare,
+  Clock,
+  RefreshCw,
+  UtensilsCrossed,
+  ShoppingBag,
+  Truck,
+  Calendar,
+  Briefcase
+} from 'lucide-react';
 
 const ORDER_TYPES = ['dine_in', 'takeaway', 'delivery', 'advance', 'catering'] as const;
 
@@ -23,18 +32,16 @@ export default function MainOrderScreen() {
   const { setOverlay } = useUIStore();
 
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
   const [showDiscountModal, setShowDiscountModal] = useState(false);
   const [showRemarksModal, setShowRemarksModal] = useState(false);
   const [startTime] = useState(Date.now());
-  const [seedCount, setSeedCount] = useState(0);
 
-  // Fetch menu on mount (Part 7.3)
+  // Fetch menu on mount
   useEffect(() => {
     const loadMenu = async () => {
       try {
-        console.log('[Menu] Fetching from main process...');
         const data = await window.pos.invoke('pos:menu:get_for_outlet', { outlet_id: 'OUTLET001' });
-        console.log('[Menu] Received data:', data);
         useMenuStore.getState().load(data);
       } catch (err) {
         console.error('[Menu] Failed to load:', err);
@@ -43,9 +50,14 @@ export default function MainOrderScreen() {
     loadMenu();
   }, []);
 
-  const filteredItems = selectedCategory
-    ? items.filter(i => i.category_id === selectedCategory)
-    : items;
+  let filteredItems = items;
+  if (selectedCategory) {
+    filteredItems = filteredItems.filter(i => i.category_id === selectedCategory);
+  }
+  if (searchQuery.trim() !== '') {
+    const q = searchQuery.toLowerCase();
+    filteredItems = filteredItems.filter(i => i.name.toLowerCase().includes(q));
+  }
 
   const availabilityMap = Object.fromEntries(
     availability.map(a => [a.item_id, a.is_available])
@@ -132,22 +144,26 @@ export default function MainOrderScreen() {
     setOverlay('hold_orders');
   };
 
-
   return (
-    <div className="main-order-screen">
-      {/* Offline Banner */}
-      <SyncStatusBanner />
+    <div className="app-root">
+      {/* Offline Banner could go here if needed, but keeping it clean for now */}
 
       <div className="order-layout">
-        {/* LEFT — Cart */}
-        <div className="cart-panel">
-          <CartHeader orderType={order.order_type} onTypeChange={setOrderType} />
+        {/* LEFT — Cart Panel */}
+        <div className="order-panel">
+          <div className="order-panel-header">
+            <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', fontWeight: 600 }}>
+              <ShoppingCart size={16} color="var(--c-primary)" />
+              Current Order
+            </div>
+            <OrderTypeSelector value={order.order_type} onChange={setOrderType} />
+          </div>
 
-          <div className="cart-items">
+          <div className="order-items-list">
             {order.items.length === 0 ? (
-              <div className="cart-empty">
-                <span>🛒</span>
-                <p>Add items to start</p>
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', color: 'var(--c-text-muted)', gap: 'var(--space-3)' }}>
+                <ShoppingCart size={48} opacity={0.2} />
+                <span className="text-secondary">Cart is empty</span>
               </div>
             ) : (
               order.items.map(item => (
@@ -161,60 +177,71 @@ export default function MainOrderScreen() {
             )}
           </div>
 
-          <div className="cart-totals">
-            <div className="total-row"><span>Subtotal</span><span>{fmt(order.subtotal)}</span></div>
+          <div className="order-summary">
+            <div className="summary-row"><span>Subtotal</span><span>{fmt(order.subtotal)}</span></div>
             {order.discount_pct > 0 && (
-              <div className="total-row discount"><span>Discount ({order.discount_pct}%)</span><span>-{fmt(order.discountAmount)}</span></div>
+              <div className="summary-row" style={{ color: 'var(--c-success)' }}>
+                <span>Discount ({order.discount_pct}%)</span>
+                <span>-{fmt(order.discountAmount)}</span>
+              </div>
             )}
-            <div className="total-row"><span>GST ({order.gst_pct}%)</span><span>{fmt(order.gstAmount)}</span></div>
+            <div className="summary-row"><span>GST ({order.gst_pct}%)</span><span>{fmt(order.gstAmount)}</span></div>
             {order.service_charge_pct > 0 && (
-              <div className="total-row"><span>Service ({order.service_charge_pct}%)</span><span>{fmt(order.serviceChargeAmount)}</span></div>
+              <div className="summary-row"><span>Service ({order.service_charge_pct}%)</span><span>{fmt(order.serviceChargeAmount)}</span></div>
             )}
-            <div className="total-row grand"><span>Grand Total</span><span>{fmt(order.total)}</span></div>
+            <div className="summary-row total"><span>Grand Total</span><span>{fmt(order.total)}</span></div>
           </div>
 
-          <div className="cart-actions">
-            <button className="btn btn-secondary" onClick={handleHold} disabled={!order.id}>HOLD</button>
-            <button className="btn btn-primary" onClick={handleSave} disabled={order.items.length === 0}>SAVE & PRINT</button>
-          </div>
-          <div className="cart-actions-row2">
-            <button className="btn btn-ghost" onClick={() => setShowDiscountModal(true)}>DISCOUNT</button>
-            <button className="btn btn-ghost" onClick={() => setShowRemarksModal(true)}>REMARKS</button>
-            <button className="btn btn-success" onClick={handlePay} disabled={order.items.length === 0}>PAY</button>
-            <button className="btn btn-ghost" style={{fontSize: '10px'}} onClick={() => window.location.reload()}>REFRESH APP</button>
+          <div className="order-actions" style={{ padding: 'var(--space-2)' }}>
+             <button className="btn btn-ghost" onClick={() => setShowDiscountModal(true)} title="Discount">
+              <Percent size={14} />
+            </button>
+            <button className="btn btn-ghost" onClick={() => setShowRemarksModal(true)} title="Remarks">
+              <MessageSquare size={14} />
+            </button>
+            
+            <button className="btn btn-secondary" onClick={handleHold} disabled={!order.id} style={{ gridColumn: 'span 2' }}>
+              <PauseCircle size={14} /> HOLD
+            </button>
+            <button className="btn btn-primary" onClick={handleSave} disabled={order.items.length === 0} style={{ gridColumn: 'span 2' }}>
+              <Save size={14} /> SAVE & PRINT
+            </button>
+            <button className="btn btn-success btn-pay" onClick={handlePay} disabled={order.items.length === 0} style={{ gridColumn: 'span 2', background: 'var(--c-success)', color: '#fff', height: '40px' }}>
+              <CreditCard size={18} /> PAY {fmt(order.total)}
+            </button>
           </div>
         </div>
 
         {/* CENTER — Menu Grid */}
-        <div className="menu-panel">
-          {/* Category tabs */}
-          <div className="category-tabs">
+        <div className="product-area">
+          <div className="category-tabs" style={{ display: 'flex', alignItems: 'center' }}>
+             <div className="header-search" style={{ width: '200px', marginRight: 'var(--space-3)' }}>
+              <Search className="header-search-icon" />
+              <input 
+                type="text" 
+                placeholder="Search items..." 
+                value={searchQuery}
+                onChange={e => setSearchQuery(e.target.value)}
+              />
+            </div>
             <button
-              className={`cat-tab ${!selectedCategory ? 'active' : ''}`}
+              className={`cat-pill ${!selectedCategory ? 'active' : ''}`}
               onClick={() => setSelectedCategory(null)}
-            >📋 All Items</button>
+            >All Items</button>
             {categories.filter(c => c.is_active).map(cat => (
               <button
                 key={cat.id}
-                className={`cat-tab ${selectedCategory === cat.id ? 'active' : ''}`}
+                className={`cat-pill ${selectedCategory === cat.id ? 'active' : ''}`}
                 onClick={() => setSelectedCategory(cat.id)}
               >{cat.name}</button>
             ))}
           </div>
 
-          {/* Current category label */}
-          {selectedCategory && categories.length > 0 && (
-            <div style={{padding: '8px 16px', background: 'rgba(79,110,247,0.08)', borderBottom: '1px solid var(--color-border)', fontSize: '12px', color: 'var(--color-text-muted)', fontWeight: 600}}>
-              Showing {filteredItems.length} item{filteredItems.length !== 1 ? 's' : ''} in {categories.find(c => c.id === selectedCategory)?.name || 'Selected'}
-            </div>
-          )}
-
-          {/* Item grid */}
-          <div className="item-grid">
+          <div className="product-grid">
             {filteredItems.length === 0 ? (
-              <div style={{gridColumn: '1/-1', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '40px', color: 'var(--color-text-muted)', textAlign: 'center'}}>
-                <div style={{fontSize: '48px', marginBottom: '16px'}}>🔍</div>
-                <p>No items in this category</p>
+              <div style={{ gridColumn: '1/-1', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 'var(--space-6)', color: 'var(--c-text-muted)' }}>
+                <Search size={48} opacity={0.2} style={{ marginBottom: 'var(--space-3)' }} />
+                <p>No items found</p>
               </div>
             ) : (
               filteredItems.map(item => {
@@ -232,17 +259,30 @@ export default function MainOrderScreen() {
           </div>
         </div>
 
-        {/* RIGHT — Order meta */}
-        <div className="order-meta-panel">
-          <div className="meta-field">
-            <label>Type</label>
-            <OrderTypeSelector value={order.order_type} onChange={setOrderType} />
-          </div>
-          <div className="meta-field">
-            <label>Platform</label>
-            <span className="meta-value">{order.platform_pricing}</span>
-          </div>
-          <SlaTimer startTime={startTime} orderType={order.order_type} />
+        {/* RIGHT — Order Meta (Optional, can be merged or simplified) */}
+        <div className="order-panel" style={{ width: '240px', borderLeft: '1px solid var(--c-border)', borderRight: 'none' }}>
+           <div className="order-panel-header">
+              <span style={{ fontWeight: 600 }}>Order Meta</span>
+           </div>
+           <div style={{ padding: 'var(--space-3)', display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
+              <div>
+                <label className="text-label" style={{ display: 'block', marginBottom: 'var(--space-1)' }}>Platform</label>
+                <div style={{ background: 'var(--c-surface-2)', padding: '6px 12px', borderRadius: 'var(--radius-md)', border: '1px solid var(--c-border)' }}>
+                  {order.platform_pricing}
+                </div>
+              </div>
+              
+              <SlaTimer startTime={startTime} orderType={order.order_type} />
+              
+              {order.remarks && (
+                <div>
+                  <label className="text-label" style={{ display: 'block', marginBottom: 'var(--space-1)' }}>Remarks</label>
+                  <div style={{ background: 'var(--c-warning-bg)', color: 'var(--c-warning)', padding: '8px', borderRadius: 'var(--radius-md)', fontSize: 'var(--fs-secondary)', border: '1px solid rgba(245, 158, 11, 0.2)' }}>
+                    {order.remarks}
+                  </div>
+                </div>
+              )}
+           </div>
         </div>
       </div>
 
@@ -261,11 +301,6 @@ export default function MainOrderScreen() {
           onClose={() => setShowRemarksModal(false)}
         />
       )}
-      
-      {/* Debug Info */}
-      <div style={{position: 'fixed', bottom: 5, right: 5, fontSize: '10px', opacity: 0.5}}>
-        Items: {items.length} | Cats: {categories.length}
-      </div>
     </div>
   );
 }
@@ -276,35 +311,26 @@ function fmt(n: number) {
   return `PKR ${n.toLocaleString('en-PK', { minimumFractionDigits: 2 })}`;
 }
 
-function SyncStatusBanner() {
-  return <div id="sync-status-banner" className="sync-banner" />;
-}
-
-function CartHeader({ orderType, onTypeChange }: { orderType: string; onTypeChange: (t: any) => void }) {
-  return (
-    <div className="cart-header">
-      <span className="cart-title">Current Order</span>
-    </div>
-  );
-}
-
 function CartLineItem({ item, onRemove, onQtyChange }: {
   item: { id: string; name: string; qty: number; unit_price: number; lineTotal: number };
   onRemove: () => void;
   onQtyChange: (qty: number) => void;
 }) {
   return (
-    <div className="cart-line">
-      <div className="cart-line-info">
-        <span className="cart-item-name">{item.name}</span>
-        <span className="cart-item-price">{fmt(item.unit_price)}</span>
+    <div className="order-line">
+      <div className="order-line-title">
+        <span>{item.name}</span>
+        <button onClick={onRemove} style={{ background: 'none', border: 'none', color: 'var(--c-text-muted)', cursor: 'pointer' }}>
+          <X size={14} />
+        </button>
       </div>
-      <div className="cart-line-controls">
-        <button className="qty-btn" onClick={() => onQtyChange(item.qty - 1)}>−</button>
-        <span className="qty-value">{item.qty}</span>
-        <button className="qty-btn" onClick={() => onQtyChange(item.qty + 1)}>+</button>
-        <span className="line-total">{fmt(item.lineTotal)}</span>
-        <button className="remove-btn" onClick={onRemove}>✕</button>
+      <div className="order-line-meta">
+        <div className="order-qty-control">
+          <button className="order-qty-btn" onClick={() => onQtyChange(item.qty - 1)}><Minus size={12} /></button>
+          <span style={{ fontSize: '13px', fontWeight: 500, minWidth: '16px', textAlign: 'center', color: 'var(--c-text-primary)' }}>{item.qty}</span>
+          <button className="order-qty-btn" onClick={() => onQtyChange(item.qty + 1)}><Plus size={12} /></button>
+        </div>
+        <span style={{ fontWeight: 500, color: 'var(--c-text-primary)' }}>{fmt(item.lineTotal)}</span>
       </div>
     </div>
   );
@@ -312,28 +338,60 @@ function CartLineItem({ item, onRemove, onQtyChange }: {
 
 function ProductTile({ item, isAvailable, onClick }: { item: any; isAvailable: boolean; onClick: () => void }) {
   return (
-    <button
-      className={`product-tile ${!isAvailable ? 'unavailable' : ''}`}
-      onClick={onClick}
-      disabled={!isAvailable}
+    <div
+      className="product-card"
+      onClick={isAvailable ? onClick : undefined}
+      style={{ opacity: isAvailable ? 1 : 0.5, cursor: isAvailable ? 'pointer' : 'not-allowed' }}
     >
-      {item.image_url && <img src={item.image_url} alt={item.name} className="tile-img" />}
-      {!isAvailable && <div className="tile-badge-86">86</div>}
-      <div className="tile-name">{item.name}</div>
-      <div className="tile-price">{fmt(item.base_price)}</div>
-    </button>
+      <div className="product-name">{item.name}</div>
+      <div className="product-price">{fmt(item.base_price)}</div>
+      {!isAvailable && (
+        <div style={{ position: 'absolute', top: 4, right: 4, background: 'var(--c-danger)', color: '#fff', fontSize: '10px', padding: '2px 4px', borderRadius: '4px', fontWeight: 600 }}>
+          86
+        </div>
+      )}
+    </div>
   );
 }
 
 function OrderTypeSelector({ value, onChange }: { value: string; onChange: (t: any) => void }) {
+  const typeIcons: Record<string, React.ReactNode> = {
+    dine_in: <UtensilsCrossed size={14} />,
+    takeaway: <ShoppingBag size={14} />,
+    delivery: <Truck size={14} />,
+    advance: <Calendar size={14} />,
+    catering: <Briefcase size={14} />
+  };
+
   const labels: Record<string, string> = {
     dine_in: 'Dine-In', takeaway: 'Takeaway', delivery: 'Delivery',
     advance: 'Advance', catering: 'Catering',
   };
+
   return (
-    <select className="meta-select" value={value} onChange={e => onChange(e.target.value)}>
-      {ORDER_TYPES.map(t => <option key={t} value={t}>{labels[t]}</option>)}
-    </select>
+    <div style={{ position: 'relative' }}>
+      <select 
+        value={value} 
+        onChange={e => onChange(e.target.value)}
+        style={{
+          appearance: 'none',
+          background: 'var(--c-surface)',
+          border: '1px solid var(--c-border)',
+          borderRadius: 'var(--radius-md)',
+          padding: '4px 24px 4px 28px',
+          color: 'var(--c-text-primary)',
+          fontSize: 'var(--fs-secondary)',
+          fontWeight: 500,
+          cursor: 'pointer',
+          outline: 'none'
+        }}
+      >
+        {ORDER_TYPES.map(t => <option key={t} value={t}>{labels[t]}</option>)}
+      </select>
+      <div style={{ position: 'absolute', left: '8px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none', color: 'var(--c-text-muted)', display: 'flex' }}>
+        {typeIcons[value] || <UtensilsCrossed size={14} />}
+      </div>
+    </div>
   );
 }
 
@@ -343,17 +401,28 @@ function SlaTimer({ startTime, orderType }: { startTime: number; orderType: stri
   const [elapsed, setElapsed] = useState(0);
 
   useEffect(() => {
-    const handle = setInterval(() => setElapsed(Math.floor((Date.now() - startTime) / 60000)), 10000);
+    const handle = setInterval(() => setElapsed(Math.floor((Date.now() - startTime) / 60000)), 1000);
     return () => clearInterval(handle);
   }, [startTime]);
 
   const pct = (elapsed / targetMin) * 100;
-  const color = pct >= 100 ? 'red' : pct >= 80 ? 'amber' : 'green';
+  let colorVar = 'var(--c-success)';
+  let bgVar = 'var(--c-success-bg)';
+  if (pct >= 100) { colorVar = 'var(--c-danger)'; bgVar = 'var(--c-danger-bg)'; }
+  else if (pct >= 80) { colorVar = 'var(--c-warning)'; bgVar = 'var(--c-warning-bg)'; }
 
   return (
-    <div className="meta-field">
-      <label>SLA</label>
-      <span className={`sla-timer sla-${color}`}>{elapsed}:{String(0).padStart(2,'0')} / {targetMin}:00</span>
+    <div>
+      <label className="text-label" style={{ display: 'block', marginBottom: 'var(--space-1)' }}>SLA Timer</label>
+      <div style={{ 
+        display: 'flex', alignItems: 'center', gap: 'var(--space-2)',
+        background: bgVar, color: colorVar, 
+        padding: '8px 12px', borderRadius: 'var(--radius-md)', 
+        fontWeight: 600, border: `1px solid ${colorVar}`, opacity: 0.8 
+      }}>
+        <Clock size={16} />
+        <span>{elapsed}:{String(0).padStart(2,'0')} / {targetMin}:00</span>
+      </div>
     </div>
   );
 }
@@ -364,10 +433,21 @@ function DiscountModal({ currentPct, onApply, onClose, requireManagerPin }: {
   const [pct, setPct] = useState(currentPct);
   return (
     <div className="modal-overlay">
-      <div className="modal-card">
-        <h3>Apply Discount</h3>
-        <input type="number" min={0} max={100} value={pct} onChange={e => setPct(Number(e.target.value))} className="modal-input" />
-        <div className="modal-actions">
+      <div className="modal-content">
+        <div className="modal-header">Apply Discount</div>
+        <div style={{ marginBottom: 'var(--space-4)' }}>
+          <label className="text-label" style={{ display: 'block', marginBottom: 'var(--space-1)' }}>Discount Percentage (%)</label>
+          <input 
+            type="number" min={0} max={100} 
+            value={pct} onChange={e => setPct(Number(e.target.value))} 
+            style={{
+              width: '100%', padding: '8px 12px', borderRadius: 'var(--radius-md)',
+              border: '1px solid var(--c-border)', background: 'var(--c-surface-2)',
+              color: 'var(--c-text-primary)', outline: 'none'
+            }}
+          />
+        </div>
+        <div style={{ display: 'flex', gap: 'var(--space-2)', justifyContent: 'flex-end' }}>
           <button onClick={onClose} className="btn btn-ghost">Cancel</button>
           <button onClick={() => onApply(pct)} className="btn btn-primary">Apply</button>
         </div>
@@ -380,12 +460,23 @@ function RemarksModal({ current, onApply, onClose }: { current: string; onApply:
   const [text, setText] = useState(current);
   return (
     <div className="modal-overlay">
-      <div className="modal-card">
-        <h3>Order Remarks</h3>
-        <textarea value={text} onChange={e => setText(e.target.value)} maxLength={2000} rows={5} className="modal-textarea" />
-        <div className="modal-actions">
+      <div className="modal-content">
+        <div className="modal-header">Order Remarks</div>
+        <div style={{ marginBottom: 'var(--space-4)' }}>
+          <textarea 
+            value={text} onChange={e => setText(e.target.value)} 
+            maxLength={2000} rows={5} 
+            placeholder="Add special instructions or remarks..."
+            style={{
+              width: '100%', padding: '8px 12px', borderRadius: 'var(--radius-md)',
+              border: '1px solid var(--c-border)', background: 'var(--c-surface-2)',
+              color: 'var(--c-text-primary)', outline: 'none', resize: 'vertical'
+            }}
+          />
+        </div>
+        <div style={{ display: 'flex', gap: 'var(--space-2)', justifyContent: 'flex-end' }}>
           <button onClick={onClose} className="btn btn-ghost">Cancel</button>
-          <button onClick={() => onApply(text)} className="btn btn-primary">Save</button>
+          <button onClick={() => onApply(text)} className="btn btn-primary">Save Remarks</button>
         </div>
       </div>
     </div>

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { KeyRound, Monitor, AlertCircle } from 'lucide-react';
 
 export default function ActivationScreen() {
   const [licenseKey, setLicenseKey] = useState('');
@@ -33,155 +34,93 @@ export default function ActivationScreen() {
   };
 
   return (
-    <div className="activation-screen">
-      <div className="activation-card">
-        <div className="activation-header">
-          <div className="logo-placeholder">D</div>
-          <h1>Dine-OS Activation</h1>
-          <p>Please enter your activation key to link this device to your outlet.</p>
+    <div className="app-root" style={{ background: 'var(--c-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      <div style={{
+        width: '420px', background: 'var(--c-surface)', borderRadius: 'var(--radius-lg)',
+        border: '1px solid var(--c-border)', boxShadow: 'var(--c-shadow-modal)', padding: 'var(--space-6)'
+      }}>
+        <div style={{ textAlign: 'center', marginBottom: 'var(--space-5)' }}>
+          <div style={{
+            width: '64px', height: '64px', background: 'var(--c-primary)', color: 'var(--c-primary-fg)',
+            borderRadius: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center',
+            margin: '0 auto var(--space-3)'
+          }}>
+            <KeyRound size={32} />
+          </div>
+          <h1 style={{ fontSize: 'var(--fs-page)', fontWeight: 700, margin: '0 0 var(--space-1)', color: 'var(--c-text-primary)' }}>
+            Dine-OS Activation
+          </h1>
+          <p style={{ color: 'var(--c-text-muted)', fontSize: 'var(--fs-secondary)' }}>
+            Please enter your activation key to link this device to your outlet.
+          </p>
         </div>
 
-        <form onSubmit={handleActivate} className="activation-form">
-          <div className="form-group">
-            <label>Activation Key</label>
-            <input
-              type="text"
-              placeholder="XXXX-XXXX-XXXX-XXXX"
-              value={licenseKey}
-              onChange={(e) => setLicenseKey(e.target.value.toUpperCase())}
-              disabled={isActivating}
-              autoFocus
-            />
+        <form onSubmit={handleActivate} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
+          <div>
+            <label className="text-label" style={{ display: 'block', marginBottom: 'var(--space-1)' }}>Activation Key</label>
+            <div style={{ position: 'relative' }}>
+              <KeyRound size={16} className="text-secondary" style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)' }} />
+              <input
+                type="text"
+                placeholder="XXXX-XXXX-XXXX-XXXX"
+                value={licenseKey}
+                onChange={(e) => setLicenseKey(e.target.value.toUpperCase())}
+                disabled={isActivating}
+                autoFocus
+                style={{
+                  width: '100%', padding: '10px 12px 10px 36px', background: 'var(--c-surface-2)',
+                  border: '1px solid var(--c-border)', borderRadius: 'var(--radius-md)',
+                  color: 'var(--c-text-primary)', fontSize: 'var(--fs-standard)', outline: 'none'
+                }}
+              />
+            </div>
           </div>
 
-          <div className="form-group">
-            <label>Device Label</label>
-            <input
-              type="text"
-              placeholder="e.g. Counter 1"
-              value={deviceLabel}
-              onChange={(e) => setDeviceLabel(e.target.value)}
-              disabled={isActivating}
-            />
+          <div>
+            <label className="text-label" style={{ display: 'block', marginBottom: 'var(--space-1)' }}>Device Label</label>
+            <div style={{ position: 'relative' }}>
+              <Monitor size={16} className="text-secondary" style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)' }} />
+              <input
+                type="text"
+                placeholder="e.g. Counter 1"
+                value={deviceLabel}
+                onChange={(e) => setDeviceLabel(e.target.value)}
+                disabled={isActivating}
+                style={{
+                  width: '100%', padding: '10px 12px 10px 36px', background: 'var(--c-surface-2)',
+                  border: '1px solid var(--c-border)', borderRadius: 'var(--radius-md)',
+                  color: 'var(--c-text-primary)', fontSize: 'var(--fs-standard)', outline: 'none'
+                }}
+              />
+            </div>
           </div>
 
-          {error && <div className="activation-error">{error}</div>}
+          {error && (
+            <div style={{
+              display: 'flex', alignItems: 'center', gap: 'var(--space-2)',
+              background: 'var(--c-danger-bg)', border: '1px solid rgba(239, 68, 68, 0.2)',
+              color: 'var(--c-danger)', padding: 'var(--space-3)', borderRadius: 'var(--radius-md)',
+              fontSize: 'var(--fs-secondary)'
+            }}>
+              <AlertCircle size={16} />
+              {error}
+            </div>
+          )}
 
           <button 
             type="submit" 
-            className={`btn btn-primary btn-block ${isActivating ? 'loading' : ''}`}
+            className="btn btn-primary"
             disabled={isActivating || !licenseKey}
+            style={{ height: '44px', fontSize: 'var(--fs-section)', marginTop: 'var(--space-2)' }}
           >
             {isActivating ? 'Activating...' : 'Activate Device'}
           </button>
         </form>
 
-        <div className="activation-footer">
+        <div style={{ marginTop: 'var(--space-5)', textAlign: 'center', color: 'var(--c-text-muted)', fontSize: 'var(--fs-label)' }}>
           <p>Need help? Contact support@dineos.pk</p>
         </div>
       </div>
-
-      <style dangerouslySetInnerHTML={{ __html: `
-        .activation-screen {
-          height: 100vh;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          background: #0f172a;
-          color: white;
-          font-family: system-ui, -apple-system, sans-serif;
-        }
-        .activation-card {
-          width: 400px;
-          padding: 40px;
-          background: #1e293b;
-          border-radius: 12px;
-          box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
-        }
-        .activation-header {
-          text-align: center;
-          margin-bottom: 32px;
-        }
-        .logo-placeholder {
-          width: 64px;
-          height: 64px;
-          background: #3b82f6;
-          border-radius: 16px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          font-size: 32px;
-          font-weight: bold;
-          margin: 0 auto 16px;
-        }
-        .activation-header h1 {
-          font-size: 24px;
-          margin: 0 0 8px;
-        }
-        .activation-header p {
-          color: #94a3b8;
-          font-size: 14px;
-        }
-        .form-group {
-          margin-bottom: 20px;
-        }
-        .form-group label {
-          display: block;
-          margin-bottom: 8px;
-          font-size: 14px;
-          color: #cbd5e1;
-        }
-        .form-group input {
-          width: 100%;
-          padding: 12px;
-          background: #0f172a;
-          border: 1px solid #334155;
-          border-radius: 6px;
-          color: white;
-          font-size: 16px;
-        }
-        .form-group input:focus {
-          outline: none;
-          border-color: #3b82f6;
-          ring: 2px solid #3b82f6;
-        }
-        .activation-error {
-          background: #450a0a;
-          color: #f87171;
-          padding: 12px;
-          border-radius: 6px;
-          font-size: 13px;
-          margin-bottom: 20px;
-          border: 1px solid #7f1d1d;
-        }
-        .btn-block {
-          width: 100%;
-          padding: 14px;
-          font-size: 16px;
-          font-weight: 600;
-          cursor: pointer;
-          border: none;
-          border-radius: 6px;
-          transition: background 0.2s;
-        }
-        .btn-primary {
-          background: #3b82f6;
-          color: white;
-        }
-        .btn-primary:hover:not(:disabled) {
-          background: #2563eb;
-        }
-        .btn-primary:disabled {
-          opacity: 0.5;
-          cursor: not-allowed;
-        }
-        .activation-footer {
-          margin-top: 32px;
-          text-align: center;
-          color: #64748b;
-          font-size: 12px;
-        }
-      `}} />
     </div>
   );
 }

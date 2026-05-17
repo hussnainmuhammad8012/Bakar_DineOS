@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { MessageSquare, X, Check } from 'lucide-react';
 
 export default function RemarksModal({
   current,
@@ -12,40 +13,37 @@ export default function RemarksModal({
   const [text, setText] = useState(current);
 
   return (
-    <div style={overlayStyle}>
-      <div style={modalStyle}>
-        <h3 style={{ marginTop: 0 }}>Order Remarks</h3>
+    <div className="modal-overlay">
+      <div className="modal-content" style={{ width: 380 }}>
+        <div className="modal-header" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
+            <MessageSquare size={16} className="text-secondary" />
+            Order Remarks
+          </div>
+          <button className="btn-icon" onClick={onClose}><X size={14} /></button>
+        </div>
+
         <textarea
+          autoFocus
           rows={4}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          style={{ width: '100%', padding: 8, marginBottom: 12, borderRadius: 6, border: '1px solid var(--c-border)', background: 'var(--c-surface-2)', color: 'var(--c-text-primary)', resize: 'none' }}
+          placeholder="e.g. No onions, extra spicy, allergens..."
+          style={{
+            width: '100%', padding: '8px 12px', marginBottom: 'var(--space-4)',
+            background: 'var(--c-surface-2)', border: '1px solid var(--c-border)',
+            borderRadius: 'var(--radius-md)', color: 'var(--c-text-primary)',
+            fontSize: 'var(--fs-standard)', resize: 'vertical', fontFamily: 'inherit',
+          }}
         />
-        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-          <button onClick={onClose} style={btnSecondary}>Cancel</button>
-          <button onClick={() => onApply(text)} style={btnPrimary}>Save</button>
+
+        <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
+          <button className="btn btn-secondary" onClick={onClose} style={{ flex: 1 }}>Cancel</button>
+          <button className="btn btn-primary" onClick={() => onApply(text)} style={{ flex: 1 }}>
+            <Check size={14} /> Save Remarks
+          </button>
         </div>
       </div>
     </div>
   );
 }
-
-const overlayStyle: React.CSSProperties = {
-  position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)',
-  display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000,
-};
-
-const modalStyle: React.CSSProperties = {
-  background: 'var(--c-surface)', color: 'var(--c-text-primary)',
-  borderRadius: 12, padding: 24, width: 360, border: '1px solid var(--c-border)',
-};
-
-const btnPrimary: React.CSSProperties = {
-  background: 'var(--c-action-primary)', color: '#fff', border: 'none',
-  borderRadius: 8, padding: '8px 16px', cursor: 'pointer', fontWeight: 700,
-};
-
-const btnSecondary: React.CSSProperties = {
-  background: 'var(--c-surface-2)', color: 'var(--c-text-secondary)', border: '1px solid var(--c-border)',
-  borderRadius: 8, padding: '8px 16px', cursor: 'pointer', fontWeight: 600,
-};

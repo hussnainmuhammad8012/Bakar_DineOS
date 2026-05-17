@@ -1,7 +1,3 @@
-/**
- * FooterBar — DESIGN_GUIDE §6.4
- * Date, time, shift label, cashier name, total bills count, online indicator
- */
 import React, { useEffect, useState } from "react";
 import { useSyncStore } from "../stores/index.ts";
 import { useAuthStore } from "../stores/authStore.ts";
@@ -11,24 +7,7 @@ interface FooterBarProps {
   totalBills?: number;
 }
 
-function formatDateTime(date: Date): { date: string; time: string } {
-  return {
-    date: date.toLocaleDateString("en-PK", {
-      weekday: "short",
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-    }),
-    time: date.toLocaleTimeString("en-PK", {
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-      hour12: true,
-    }),
-  };
-}
-
-export default function FooterBar({ shiftLabel = "Morning Shift", totalBills = 0 }: FooterBarProps) {
+export default function FooterBar({ shiftLabel = "Active Shift", totalBills = 0 }: FooterBarProps) {
   const { is_online } = useSyncStore();
   const { user } = useAuthStore();
   const [now, setNow] = useState(new Date());
@@ -38,40 +17,41 @@ export default function FooterBar({ shiftLabel = "Morning Shift", totalBills = 0
     return () => clearInterval(timer);
   }, []);
 
-  const { date, time } = formatDateTime(now);
-  const cashierName = user
-    ? (user.display_name ?? user.full_name?.split(" ")[0] ?? "Cashier")
-    : "—";
+  const date = now.toLocaleDateString("en-US", { weekday: "short", day: "2-digit", month: "short", year: "numeric" });
+  const time = now.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
+  const cashierName = user ? (user.display_name ?? user.full_name?.split(" ")[0] ?? "Cashier") : "—";
 
   return (
     <footer className="footer-bar">
       <div className="footer-left">
         <div className="footer-item">
-          <span>📅</span>
           <span>{date}</span>
         </div>
+        <div style={{ width: 1, height: 10, background: 'var(--c-border)', margin: '0 var(--space-2)' }} />
         <div className="footer-item">
-          <span>🕐</span>
           <strong>{time}</strong>
         </div>
+        <div style={{ width: 1, height: 10, background: 'var(--c-border)', margin: '0 var(--space-2)' }} />
         <div className="footer-item">
-          <span>🔄</span>
-          <span>Shift: <strong>{shiftLabel}</strong></span>
+          <span>Shift:</span>
+          <strong style={{ color: 'var(--c-primary)' }}>{shiftLabel}</strong>
         </div>
       </div>
 
       <div className="footer-right">
         <div className="footer-item">
-          <span>👤</span>
-          <span>Cashier: <strong>{cashierName}</strong></span>
+          <span>Cashier:</span>
+          <strong>{cashierName}</strong>
         </div>
+        <div style={{ width: 1, height: 10, background: 'var(--c-border)', margin: '0 var(--space-2)' }} />
         <div className="footer-item">
-          <span>🧾</span>
-          <span>Total Bills: <strong>{totalBills}</strong></span>
+          <span>Total Bills:</span>
+          <strong>{totalBills}</strong>
         </div>
-        <div className="footer-item">
-          <span className={is_online ? "footer-online-dot" : "footer-offline-dot"} />
-          <span>{is_online ? "Online" : "Offline"}</span>
+        <div style={{ width: 1, height: 10, background: 'var(--c-border)', margin: '0 var(--space-2)' }} />
+        <div className="footer-item" style={{ gap: 4 }}>
+          <div style={{ width: 6, height: 6, borderRadius: '50%', background: is_online ? 'var(--c-success)' : 'var(--c-danger)', boxShadow: is_online ? '0 0 4px var(--c-success)' : 'none' }} />
+          <strong style={{ color: is_online ? 'var(--c-success)' : 'var(--c-danger)' }}>{is_online ? "Online" : "Offline"}</strong>
         </div>
       </div>
     </footer>

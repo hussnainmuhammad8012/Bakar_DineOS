@@ -1,17 +1,8 @@
-/**
- * ShiftCloseScreen — POS-005
- *
- * Cash denomination counter at shift close.
- * - Denomination grid: 5000, 1000, 500, 100, 50, 20, 10, 5, 2, 1 PKR
- * - qty × value = subtotal, sum = counted cash
- * - System computes expected from cash_drawer_events + opening_float + cash payments – cash refunds
- * - Variance > threshold → reason required + manager PIN
- */
 import React, { useState, useEffect } from 'react';
 import { useUIStore } from '../stores/index.ts';
 import { useAuthStore } from '../stores/authStore.ts';
 import { useToast } from '../hooks/useToast.ts';
-import { Button } from '@pos/ui-pos';
+import { Lock, ArrowLeft, RefreshCw, Banknote, ShieldAlert, CheckCircle2 } from 'lucide-react';
 
 // Pakistani denominations in descending order
 const DENOMINATIONS = [5000, 1000, 500, 100, 50, 20, 10, 5, 2, 1] as const;
@@ -22,7 +13,7 @@ interface DenominationCounts {
 }
 
 function fmt(n: number) {
-  return `PKR\u00A0${n.toLocaleString('en-PK', { minimumFractionDigits: 0 })}`;
+  return `PKR ${n.toLocaleString('en-PK', { minimumFractionDigits: 0 })}`;
 }
 
 export default function ShiftCloseScreen() {
@@ -108,227 +99,109 @@ export default function ShiftCloseScreen() {
   }
 
   return (
-    <div
-      style={{
-        padding: '32px',
-        height: '100vh',
-        display: 'flex',
-        flexDirection: 'column',
-        background: 'var(--c-bg, #0F1117)',
-        fontFamily: 'var(--font-sans)',
-      }}
-    >
+    <div className="app-root" style={{ background: 'var(--c-bg)' }}>
       {/* Header */}
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          marginBottom: '24px',
-        }}
-      >
-        <div>
-          <h2
-            style={{
-              fontSize: 'var(--fs-2xl, 30px)',
-              fontWeight: 700,
-              color: 'var(--c-text-primary, #F0F2F8)',
-              margin: 0,
-            }}
-          >
-            🔒 Close Shift / Business Day
-          </h2>
-          <p
-            style={{
-              fontSize: 'var(--fs-sm, 13px)',
-              color: 'var(--c-text-muted, #8891AA)',
-              margin: '4px 0 0',
-            }}
-          >
-            Count cash denominations and reconcile drawer
-          </p>
+      <div className="header-bar" style={{ padding: '0 var(--space-4)', display: 'flex', alignItems: 'center' }}>
+        <div className="header-brand" style={{ marginRight: 'var(--space-4)' }}>
+          <Lock size={20} className="text-secondary" />
+          Close Shift / Business Day
         </div>
-        <Button variant="ghost" onClick={() => setOverlay('main_order')}>
-          ← Cancel
-        </Button>
+
+        <div style={{ flex: 1, color: 'var(--c-text-muted)', fontSize: 'var(--fs-secondary)' }}>
+          Count cash denominations and reconcile drawer
+        </div>
+
+        <button className="btn btn-ghost" onClick={() => setOverlay('main_order')}>
+          <ArrowLeft size={16} style={{ marginRight: 'var(--space-1)' }} />
+          Cancel
+        </button>
       </div>
 
       {isLoading ? (
-        <div
-          style={{
-            flex: 1,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: 'var(--c-text-muted, #8891AA)',
-          }}
-        >
-          <span style={{ fontSize: 48 }}>⏳</span>
-          <span style={{ marginLeft: 16 }}>Loading shift data…</span>
+        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: 'var(--c-text-muted)' }}>
+          <RefreshCw size={32} className="spin" style={{ marginBottom: 'var(--space-3)' }} />
+          <span>Loading shift data...</span>
         </div>
       ) : (
-        <div style={{ display: 'flex', gap: '32px', flex: 1 }}>
+        <div style={{ display: 'flex', gap: 'var(--space-5)', padding: 'var(--space-5)', flex: 1, overflow: 'hidden' }}>
           {/* Left: Denominations */}
-          <div
-            style={{
-              flex: 1,
-              background: 'var(--c-surface, #1A1D27)',
-              border: '1px solid var(--c-border, #2E3347)',
-              padding: '24px',
-              borderRadius: 'var(--radius-xl, 20px)',
-              display: 'flex',
-              flexDirection: 'column',
-            }}
-          >
-            <h3
-              style={{
-                fontSize: 'var(--fs-lg, 20px)',
-                fontWeight: 700,
-                color: 'var(--c-text-primary, #F0F2F8)',
-                margin: '0 0 20px',
-              }}
-            >
-              💵 Cash Count
-            </h3>
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(2, 1fr)',
-                gap: '16px',
-                flex: 1,
-              }}
-            >
-              {DENOMINATIONS.map((denom) => (
-                <DenominationRow
-                  key={denom}
-                  denom={denom}
-                  count={counts[denom] || 0}
-                  onChange={(val) => handleCountChange(denom, val)}
-                />
-              ))}
+          <div style={{
+            flex: 1, background: 'var(--c-surface)', border: '1px solid var(--c-border)',
+            borderRadius: 'var(--radius-lg)', display: 'flex', flexDirection: 'column', overflow: 'hidden'
+          }}>
+            <div style={{ padding: 'var(--space-3) var(--space-4)', borderBottom: '1px solid var(--c-border)', display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
+              <Banknote size={16} className="text-secondary" />
+              <h3 style={{ fontSize: 'var(--fs-section)', fontWeight: 600, margin: 0 }}>Cash Count</h3>
+            </div>
+            
+            <div style={{ flex: 1, overflowY: 'auto', padding: 'var(--space-4)' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 'var(--space-3)' }}>
+                {DENOMINATIONS.map((denom) => (
+                  <DenominationRow
+                    key={denom}
+                    denom={denom}
+                    count={counts[denom] || 0}
+                    onChange={(val) => handleCountChange(denom, val)}
+                  />
+                ))}
+              </div>
             </div>
           </div>
 
           {/* Right: Summary */}
-          <div
-            style={{
-              width: '420px',
-              background: 'var(--c-surface, #1A1D27)',
-              border: '1px solid var(--c-border, #2E3347)',
-              padding: '24px',
-              borderRadius: 'var(--radius-xl, 20px)',
-              display: 'flex',
-              flexDirection: 'column',
-            }}
-          >
-            <h3
-              style={{
-                fontSize: 'var(--fs-lg, 20px)',
-                fontWeight: 700,
-                color: 'var(--c-text-primary, #F0F2F8)',
-                margin: '0 0 20px',
-              }}
-            >
-              📊 Summary
-            </h3>
+          <div style={{
+            width: '400px', background: 'var(--c-surface)', border: '1px solid var(--c-border)',
+            borderRadius: 'var(--radius-lg)', display: 'flex', flexDirection: 'column', padding: 'var(--space-4)'
+          }}>
+            <h3 style={{ fontSize: 'var(--fs-section)', fontWeight: 600, marginBottom: 'var(--space-4)' }}>Summary</h3>
 
-            <div
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '16px',
-                marginBottom: '24px',
-              }}
-            >
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)', marginBottom: 'var(--space-5)' }}>
               <SummaryRow label="Opening Float" value={fmt(openingFloat)} />
-              <SummaryRow
-                label="Expected in Drawer"
-                value={fmt(expectedTotal)}
-                highlight
-              />
-              <SummaryRow
-                label="Actual Counted"
-                value={fmt(countedTotal)}
-                highlight
-              />
-              <div
-                style={{
-                  paddingTop: '16px',
-                  borderTop: '2px solid var(--c-border-strong, #3D4360)',
-                }}
-              >
+              <SummaryRow label="Expected in Drawer" value={fmt(expectedTotal)} highlight />
+              <SummaryRow label="Actual Counted" value={fmt(countedTotal)} highlight />
+              
+              <div style={{ paddingTop: 'var(--space-3)', borderTop: '1px solid var(--c-border)', marginTop: 'var(--space-2)' }}>
                 <SummaryRow
                   label="Variance"
                   value={fmt(variance)}
-                  color={
-                    variance === 0
-                      ? 'var(--c-status-open, #22C55E)'
-                      : Math.abs(variance) > VARIANCE_THRESHOLD
-                      ? 'var(--c-status-error, #DC2626)'
-                      : 'var(--c-status-busy, #F59E0B)'
-                  }
+                  color={variance === 0 ? 'var(--c-success)' : Math.abs(variance) > VARIANCE_THRESHOLD ? 'var(--c-danger)' : 'var(--c-warning)'}
                   large
                 />
               </div>
             </div>
 
             {requiresManagerApproval && (
-              <div
-                style={{
-                  padding: '16px',
-                  background: 'var(--c-status-error-bg, rgba(220,38,38,0.12))',
-                  border: '1px solid var(--c-status-error, #DC2626)',
-                  borderRadius: 'var(--radius-md, 12px)',
-                  marginBottom: '16px',
-                }}
-              >
-                <p
-                  style={{
-                    fontSize: 'var(--fs-sm, 13px)',
-                    fontWeight: 600,
-                    color: 'var(--c-status-error, #DC2626)',
-                    margin: '0 0 12px',
-                  }}
-                >
-                  ⚠ Variance &gt; {fmt(VARIANCE_THRESHOLD)} requires Manager
-                  approval
-                </p>
+              <div style={{
+                padding: 'var(--space-3)', background: 'var(--c-danger-bg)', border: '1px solid rgba(239, 68, 68, 0.2)',
+                borderRadius: 'var(--radius-md)', marginBottom: 'var(--space-4)'
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', color: 'var(--c-danger)', fontWeight: 600, fontSize: 'var(--fs-standard)', marginBottom: 'var(--space-3)' }}>
+                  <ShieldAlert size={16} />
+                  Variance &gt; {fmt(VARIANCE_THRESHOLD)} requires Manager
+                </div>
+                
                 <textarea
-                  className="modal-textarea"
                   placeholder="Reason for variance..."
                   value={varianceReason}
                   onChange={(e) => setVarianceReason(e.target.value)}
                   style={{
-                    width: '100%',
-                    minHeight: '60px',
-                    marginBottom: '8px',
-                    background: 'var(--c-surface-2, #22263A)',
-                    border: '1px solid var(--c-border, #2E3347)',
-                    borderRadius: 'var(--radius-sm, 8px)',
-                    padding: '8px 12px',
-                    color: 'var(--c-text-primary, #F0F2F8)',
-                    fontSize: 'var(--fs-sm, 13px)',
-                    fontFamily: 'inherit',
-                    resize: 'vertical',
+                    width: '100%', minHeight: '60px', marginBottom: 'var(--space-2)',
+                    background: 'var(--c-surface)', border: '1px solid var(--c-border)',
+                    borderRadius: 'var(--radius-sm)', padding: '8px 12px',
+                    color: 'var(--c-text-primary)', outline: 'none', resize: 'vertical'
                   }}
                 />
+                
                 <input
                   type="password"
-                  className="modal-input"
                   placeholder="Manager PIN"
                   value={managerPin}
                   onChange={(e) => setManagerPin(e.target.value)}
                   maxLength={6}
                   style={{
-                    width: '100%',
-                    marginBottom: 0,
-                    background: 'var(--c-surface-2, #22263A)',
-                    border: '1px solid var(--c-border, #2E3347)',
-                    borderRadius: 'var(--radius-sm, 8px)',
-                    padding: '10px 12px',
-                    color: 'var(--c-text-primary, #F0F2F8)',
-                    fontSize: 'var(--fs-base, 15px)',
-                    fontFamily: 'inherit',
+                    width: '100%', background: 'var(--c-surface)', border: '1px solid var(--c-border)',
+                    borderRadius: 'var(--radius-sm)', padding: '10px 12px',
+                    color: 'var(--c-text-primary)', outline: 'none'
                   }}
                 />
               </div>
@@ -336,22 +209,18 @@ export default function ShiftCloseScreen() {
 
             <div style={{ flex: 1 }} />
 
-            <Button
-              variant="primary"
+            <button
+              className="btn btn-primary"
               onClick={handleClose}
-              disabled={
-                isSubmitting ||
-                (requiresManagerApproval &&
-                  (!varianceReason.trim() || !managerPin.trim()))
-              }
-              style={{
-                minHeight: 'var(--touch-primary, 72px)',
-                fontSize: 'var(--fs-md, 17px)',
-                fontWeight: 700,
-              }}
+              disabled={isSubmitting || (requiresManagerApproval && (!varianceReason.trim() || !managerPin.trim()))}
+              style={{ height: '48px', fontSize: 'var(--fs-section)' }}
             >
-              {isSubmitting ? '⏳ Closing…' : '✓ CONFIRM & CLOSE SHIFT'}
-            </Button>
+              {isSubmitting ? (
+                <><RefreshCw size={18} className="spin" /> Closing...</>
+              ) : (
+                <><CheckCircle2 size={18} /> CONFIRM & CLOSE SHIFT</>
+              )}
+            </button>
           </div>
         </div>
       )}
@@ -359,120 +228,54 @@ export default function ShiftCloseScreen() {
   );
 }
 
-// ── DenominationRow ───────────────────────────────────────────────────────────
-function DenominationRow({
-  denom,
-  count,
-  onChange,
-}: {
-  denom: number;
-  count: number;
-  onChange: (val: string) => void;
-}) {
+// ── Sub-components ────────────────────────────────────────────────────────────
+
+function DenominationRow({ denom, count, onChange }: { denom: number; count: number; onChange: (val: string) => void }) {
   const subtotal = denom * count;
 
   return (
-    <div
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '8px',
-        padding: '12px',
-        background: 'var(--c-surface-2, #22263A)',
-        border: '1px solid var(--c-border, #2E3347)',
-        borderRadius: 'var(--radius-md, 12px)',
-      }}
-    >
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-        }}
-      >
-        <span
-          style={{
-            fontSize: 'var(--fs-lg, 20px)',
-            fontWeight: 900,
-            color: 'var(--c-action-money, #C49A2A)',
-            fontVariantNumeric: 'tabular-nums',
-          }}
-        >
+    <div style={{
+      display: 'flex', flexDirection: 'column', gap: 'var(--space-2)',
+      padding: 'var(--space-3)', background: 'var(--c-surface-2)',
+      border: '1px solid var(--c-border)', borderRadius: 'var(--radius-md)'
+    }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <span style={{ fontSize: 'var(--fs-page)', fontWeight: 700, color: 'var(--c-text-secondary)', fontVariantNumeric: 'tabular-nums' }}>
           {fmt(denom)}
         </span>
         <input
-          type="number"
-          min="0"
-          value={count}
+          type="number" min="0" value={count}
           onChange={(e) => onChange(e.target.value)}
           style={{
-            width: '80px',
-            padding: '6px 10px',
-            background: 'var(--c-surface-3, #2A2F45)',
-            border: '1px solid var(--c-border-strong, #3D4360)',
-            borderRadius: 'var(--radius-sm, 8px)',
-            color: 'var(--c-text-primary, #F0F2F8)',
-            fontSize: 'var(--fs-base, 15px)',
-            fontWeight: 600,
-            textAlign: 'right',
-            fontVariantNumeric: 'tabular-nums',
+            width: '80px', padding: '6px 10px', background: 'var(--c-surface)',
+            border: '1px solid var(--c-border)', borderRadius: 'var(--radius-sm)',
+            color: 'var(--c-text-primary)', fontWeight: 600, textAlign: 'right', outline: 'none'
           }}
         />
       </div>
-      <div
-        style={{
-          fontSize: 'var(--fs-sm, 13px)',
-          color: 'var(--c-text-muted, #8891AA)',
-          textAlign: 'right',
-          fontVariantNumeric: 'tabular-nums',
-        }}
-      >
+      <div style={{ fontSize: 'var(--fs-secondary)', color: 'var(--c-text-muted)', textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
         = {fmt(subtotal)}
       </div>
     </div>
   );
 }
 
-// ── SummaryRow ────────────────────────────────────────────────────────────────
-function SummaryRow({
-  label,
-  value,
-  color,
-  highlight,
-  large,
-}: {
-  label: string;
-  value: string;
-  color?: string;
-  highlight?: boolean;
-  large?: boolean;
-}) {
+function SummaryRow({ label, value, color, highlight, large }: { label: string; value: string; color?: string; highlight?: boolean; large?: boolean }) {
   return (
-    <div
-      style={{
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        padding: highlight ? '8px 0' : '4px 0',
-      }}
-    >
-      <span
-        style={{
-          fontSize: large ? 'var(--fs-md, 17px)' : 'var(--fs-base, 15px)',
-          fontWeight: large ? 700 : 500,
-          color: color || 'var(--c-text-secondary, #C5CAD8)',
-        }}
-      >
+    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: highlight ? '4px 0' : 0 }}>
+      <span style={{
+        fontSize: large ? 'var(--fs-section)' : 'var(--fs-standard)',
+        fontWeight: large ? 600 : 500,
+        color: color || 'var(--c-text-secondary)'
+      }}>
         {label}
       </span>
-      <strong
-        style={{
-          fontSize: large ? 'var(--fs-xl, 24px)' : 'var(--fs-md, 17px)',
-          fontWeight: 900,
-          color: color || 'var(--c-text-primary, #F0F2F8)',
-          fontVariantNumeric: 'tabular-nums',
-        }}
-      >
+      <strong style={{
+        fontSize: large ? 'var(--fs-large)' : 'var(--fs-section)',
+        fontWeight: large ? 700 : 600,
+        color: color || 'var(--c-text-primary)',
+        fontVariantNumeric: 'tabular-nums'
+      }}>
         {value}
       </strong>
     </div>

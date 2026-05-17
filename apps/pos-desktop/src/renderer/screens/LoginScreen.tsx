@@ -1,13 +1,8 @@
-/**
- * Screen 1 — Login (PIN) (Part 7.3)
- *
- * Layout: user photo grid left, PIN keypad right.
- * - Rate limiting: 5 failures → 15 min lockout (enforced in main)
- * - Outside-shift warning with manager override prompt
- */
-import React, { useState, useCallback } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useAuthStore } from "../stores/authStore.ts";
 import { useUIStore } from "../stores/index.ts";
+import { UserCircle, Sun, Moon } from "lucide-react";
+import LogoBrand from "../components/LogoBrand.tsx";
 
 interface LocalUser {
   id: string;
@@ -23,195 +18,167 @@ export default function LoginScreen() {
   const [pin, setPin] = useState("");
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  
   const { login } = useAuthStore();
-  const { setOverlay } = useUIStore();
+  const { setOverlay, theme, toggleTheme } = useUIStore();
+  const inputRef = useRef<HTMLInputElement>(null);
 
-  // Load real users from DB
-  React.useEffect(() => {
+  useEffect(() => {
     window.pos
       .invoke("pos:user:list", {})
       .then((result: any) => setUsers(result as LocalUser[]));
   }, []);
 
-  const handlePinKey = useCallback(
-    (key: string) => {
-      if (key === "backspace") {
-        setPin((p) => p.slice(0, -1));
-        return;
-      }
-      if (key === "clear") {
-        setPin("");
-        return;
-      }
-      if (pin.length >= 6) return;
-      setPin((p) => p + key);
-    },
-    [pin],
-  );
+  // Auto-focus input when user is selected
+  useEffect(() => {
+    if (selectedUser) {
+      inputRef.current?.focus();
+    }
+  }, [selectedUser]);
 
-  const handleLogin = useCallback(async () => {
-    if (!selectedUser || pin.length < 4) return;
+  const handleLogin = useCallback(async (currentPin: string) => {
+    if (!selectedUser || currentPin.length < 4) return;
     setIsLoading(true);
     setError("");
 
     try {
       const result = await window.pos.invoke("pos:auth:login", {
         user_id: selectedUser.id,
-        pin,
+        pin: currentPin,
       });
       login(result.user, result.shift_session_id, result.permissions);
-      // Signal App.tsx to route based on role + shift state
-      // The mock/main process emits pos:ui:post_login after this call.
-      // In real IPC the main process fires the event; in mock it happens in invoke.
-      // As a fallback, also set overlay directly if event doesn't fire:
       if (!result.shift_open) {
         setOverlay("outside_shift" as any);
       }
-      // App.tsx listens for pos:ui:post_login and will do the actual routing.
     } catch (err: any) {
       setError(err.message ?? "Login failed");
       setPin("");
+      inputRef.current?.focus();
     } finally {
       setIsLoading(false);
     }
-  }, [selectedUser, pin]);
+  }, [selectedUser, login, setOverlay]);
 
-  // Auto-login after 4+ digit pin entry
-  React.useEffect(() => {
-    if (pin.length >= 4 && selectedUser) {
-      handleLogin();
+  const handlePinChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const val = e.target.value.replace(/\D/g, '').slice(0, 6);
+    setPin(val);
+    if (val.length >= 4) {
+      // Small timeout to allow the dot to render before freezing UI
+      setTimeout(() => handleLogin(val), 50);
     }
-  }, [pin]);
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Escape') {
+      setSelectedUser(null);
+      setPin("");
+      setError("");
+    }
+  };
 
   return (
     <div className="login-screen">
-      {/* Offline banner — always visible */}
       <OfflineBanner />
 
-      <div className="login-layout">
-        {/* User grid */}
-        <div className="user-grid">
-          <h2 className="user-grid-title">Select User</h2>
-          <div className="user-cards">
+      {/* Logo centred above auth panel */}
+      <div style={{ position: 'absolute', top: 28, left: '50%', transform: 'translateX(-50%)' }}>
+        <LogoBrand height={90} />
+      </div>
+
+      {/* Theme toggle */}
+      <button
+        onClick={toggleTheme}
+        title="Toggle theme"
+        style={{ position: 'fixed', top: 10, right: 12, zIndex: 100, width: 30, height: 30, borderRadius: 'var(--radius-sm)', background: 'var(--c-surface-2)', border: '1px solid var(--c-border)', color: 'var(--c-text-secondary)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+      >
+        {theme === 'dark' ? <Sun size={13} /> : <Moon size={13} />}
+      </button>
+      
+      <div className="auth-panel">
+        <div className="auth-users">
+          <div className="auth-users-header">
+            <input type="text" className="auth-search" placeholder="Search user..." autoFocus={!selectedUser} />
+          </div>
+          <div className="auth-user-list">
             {users.map((user) => (
-              <UserCard
+              <div
                 key={user.id}
-                user={user}
-                isSelected={selectedUser?.id === user.id}
-                onSelect={() => {
+                className={`auth-user-item ${selectedUser?.id === user.id ? 'selected' : ''}`}
+                onClick={() => {
                   setSelectedUser(user);
                   setPin("");
                   setError("");
                 }}
-              />
+              >
+                <div className="auth-avatar">
+                  {user.avatar_url ? (
+                    <img src={user.avatar_url} alt="" style={{width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover'}} />
+                  ) : (
+                    user.full_name.charAt(0)
+                  )}
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column' }}>
+                  <span style={{ fontSize: 'var(--fs-standard)', fontWeight: 500, color: 'var(--c-text-primary)' }}>
+                    {user.display_name ?? user.full_name}
+                  </span>
+                  <span style={{ fontSize: 'var(--fs-label)', color: 'var(--c-text-muted)', textTransform: 'capitalize' }}>
+                    {user.role_keys[0]}
+                  </span>
+                </div>
+              </div>
             ))}
           </div>
         </div>
 
-        {/* PIN Pad */}
-        <div className="pin-section">
+        <div className="auth-pin-area">
           {selectedUser ? (
             <>
-              <div className="selected-user-info">
-                <div className="user-avatar">
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 'var(--space-2)', marginBottom: 'var(--space-5)' }}>
+                <div style={{ width: 64, height: 64, borderRadius: '50%', background: 'var(--c-surface-3)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 24, fontWeight: 600, color: 'var(--c-text-primary)', border: '1px solid var(--c-border)' }}>
                   {selectedUser.avatar_url ? (
-                    <img src={selectedUser.avatar_url} alt="" />
+                    <img src={selectedUser.avatar_url} alt="" style={{width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover'}} />
                   ) : (
-                    <span className="avatar-initial">
-                      {selectedUser.full_name[0]}
-                    </span>
+                    selectedUser.full_name.charAt(0)
                   )}
                 </div>
-                <h3>{selectedUser.display_name ?? selectedUser.full_name}</h3>
-                <span className="role-badge">{selectedUser.role_keys[0]}</span>
+                <h3 style={{ fontSize: 'var(--fs-section)', fontWeight: 500, color: 'var(--c-text-primary)', margin: 0 }}>
+                  Enter PIN
+                </h3>
               </div>
 
-              <div className="pin-dots">
+              <div className="pin-display" onClick={() => inputRef.current?.focus()}>
                 {[0, 1, 2, 3].map((i) => (
-                  <div
-                    key={i}
-                    className={`pin-dot ${i < pin.length ? "filled" : ""}`}
-                  />
+                  <div key={i} className={`pin-dot ${i < pin.length ? "filled" : ""}`} />
                 ))}
               </div>
 
-              {error && <div className="pin-error">{error}</div>}
+              <input
+                ref={inputRef}
+                type="password"
+                className="pin-input-hidden"
+                value={pin}
+                onChange={handlePinChange}
+                onKeyDown={handleKeyDown}
+                disabled={isLoading}
+                autoComplete="off"
+              />
 
-              <PinKeypad onKey={handlePinKey} disabled={isLoading} />
+              {error ? (
+                <div style={{ color: 'var(--c-danger)', fontSize: 'var(--fs-secondary)', marginTop: 'var(--space-2)' }}>{error}</div>
+              ) : (
+                <div style={{ color: 'var(--c-text-muted)', fontSize: 'var(--fs-label)', marginTop: 'var(--space-2)' }}>
+                  Press Esc to cancel
+                </div>
+              )}
             </>
           ) : (
-            <div className="select-user-prompt">
-              <div className="prompt-icon">👆</div>
-              <p>Select a user to continue</p>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', color: 'var(--c-text-muted)', gap: 'var(--space-3)' }}>
+              <UserCircle size={32} />
+              <span style={{ fontSize: 'var(--fs-standard)' }}>Select your profile to continue</span>
             </div>
           )}
         </div>
       </div>
-    </div>
-  );
-}
-
-function UserCard({
-  user,
-  isSelected,
-  onSelect,
-}: {
-  user: LocalUser;
-  isSelected: boolean;
-  onSelect: () => void;
-}) {
-  return (
-    <button
-      className={`user-card ${isSelected ? "selected" : ""}`}
-      onClick={onSelect}
-    >
-      <div className="user-card-avatar">
-        {user.avatar_url ? (
-          <img src={user.avatar_url} alt={user.full_name} />
-        ) : (
-          <span>{user.full_name[0]}</span>
-        )}
-      </div>
-      <span className="user-card-name">
-        {user.display_name ?? user.full_name.split(" ")[0]}
-      </span>
-    </button>
-  );
-}
-
-function PinKeypad({
-  onKey,
-  disabled,
-}: {
-  onKey: (key: string) => void;
-  disabled: boolean;
-}) {
-  const keys = [
-    "1",
-    "2",
-    "3",
-    "4",
-    "5",
-    "6",
-    "7",
-    "8",
-    "9",
-    "clear",
-    "0",
-    "backspace",
-  ];
-  return (
-    <div className="pin-keypad">
-      {keys.map((k) => (
-        <button
-          key={k}
-          className={`pin-key ${k === "backspace" || k === "clear" ? "pin-key-action" : ""}`}
-          onClick={() => onKey(k)}
-          disabled={disabled}
-        >
-          {k === "backspace" ? "⌫" : k === "clear" ? "C" : k}
-        </button>
-      ))}
     </div>
   );
 }
@@ -223,12 +190,9 @@ function OfflineBanner() {
   };
   if (is_online && outbox_depth === 0) return null;
   return (
-    <div className="offline-banner">
-      <span>⚠️</span>
-      <span>
-        {!is_online ? "Offline mode" : ""}
-        {outbox_depth > 0 ? ` — ${outbox_depth} records pending sync` : ""}
-      </span>
+    <div style={{ position: 'absolute', top: 0, left: 0, right: 0, background: 'var(--c-warning)', color: '#000', fontSize: 'var(--fs-label)', fontWeight: 600, padding: '4px', textAlign: 'center', zIndex: 1000 }}>
+      {!is_online ? "Offline Mode" : ""}
+      {outbox_depth > 0 ? ` • ${outbox_depth} pending` : ""}
     </div>
   );
 }

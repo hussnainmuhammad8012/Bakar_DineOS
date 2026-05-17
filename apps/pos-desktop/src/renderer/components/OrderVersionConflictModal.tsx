@@ -1,10 +1,5 @@
-/**
- * OrderVersionConflictModal — POS Operational Workflow §12.9
- *
- * Prompt displayed when another user updates an order while the current
- * cashier is editing it. Shows the remote changes and offers to resubmit.
- */
 import React from "react";
+import { AlertTriangle, FileDiff, DatabaseZap } from "lucide-react";
 
 interface ConflictItem {
   field: string;
@@ -20,140 +15,62 @@ interface OrderVersionConflictModalProps {
   onClose: () => void;
 }
 
-export default function OrderVersionConflictModal({
-  orderId,
-  conflicts,
-  onResubmit,
-  onDiscard,
-  onClose,
-}: OrderVersionConflictModalProps) {
+export default function OrderVersionConflictModal({ orderId, conflicts, onResubmit, onDiscard, onClose }: OrderVersionConflictModalProps) {
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Order Version Conflict"
-      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
-      style={{
-        position: "fixed", inset: 0,
-        background: "rgba(0,0,0,0.7)", zIndex: 650,
-        display: "flex", alignItems: "center", justifyContent: "center",
-        backdropFilter: "blur(2px)",
-      }}
-    >
-      <div
-        style={{
-          background: "var(--c-surface, #1A1D27)",
-          border: "1px solid var(--c-border-strong, #3D4360)",
-          borderRadius: "var(--radius-xl, 20px)",
-          boxShadow: "var(--shadow-modal, 0 24px 64px rgba(0,0,0,0.7))",
-          padding: 28,
-          width: 480,
-          maxWidth: "95vw",
-          maxHeight: "90vh",
-          overflowY: "auto",
-        }}
-        onClick={(e) => e.stopPropagation()}
-      >
+    <div className="modal-overlay" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }} style={{ zIndex: 650 }}>
+      <div style={{ background: "var(--c-surface)", border: "1px solid var(--c-border)", borderRadius: "var(--radius-lg)", boxShadow: "var(--c-shadow-modal)", padding: "var(--space-5)", width: 500, maxWidth: "95vw", maxHeight: "90vh", overflowY: "auto" }} onClick={(e) => e.stopPropagation()}>
+        
         {/* Header */}
-        <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 16 }}>
-          <span style={{ fontSize: 24 }}>⚠️</span>
+        <div style={{ display: "flex", alignItems: "flex-start", gap: "var(--space-3)", marginBottom: "var(--space-4)" }}>
+          <div style={{ width: 36, height: 36, borderRadius: "var(--radius-md)", background: "var(--c-warning-bg)", border: "1px solid rgba(245,158,11,0.2)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+            <AlertTriangle size={18} color="var(--c-warning)" />
+          </div>
           <div>
-            <h3 style={{ margin: 0, fontSize: "var(--fs-lg, 20px)", fontWeight: 700, color: "var(--c-text-primary, #F0F2F8)" }}>
-              Order Updated by Another User
-            </h3>
-            <p style={{ margin: "4px 0 0", fontSize: "var(--fs-sm, 13px)", color: "var(--c-text-muted, #8891AA)" }}>
-              Order {orderId.slice(-8)} was modified while you were editing.
-            </p>
+            <div style={{ fontSize: "var(--fs-section)", fontWeight: 700, color: "var(--c-text-primary)" }}>Order Updated Remotely</div>
+            <div style={{ fontSize: "var(--fs-secondary)", color: "var(--c-text-muted)", marginTop: 2 }}>Order #{orderId.slice(-8)} was modified while you were editing.</div>
           </div>
         </div>
 
-        {/* Warning box */}
-        <div style={{
-          padding: "12px 16px",
-          background: "rgba(245,158,11,0.1)",
-          border: "1px solid var(--c-status-busy, #F59E0B)",
-          borderRadius: "var(--radius-md, 12px)",
-          marginBottom: 20,
-        }}>
-          <p style={{ margin: 0, fontSize: "var(--fs-sm, 13px)", color: "var(--c-status-busy, #F59E0B)", fontWeight: 600 }}>
-            Review the changes below and choose whether to keep your edits or accept the remote version.
-          </p>
+        {/* Warning */}
+        <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", padding: "var(--space-2) var(--space-3)", background: "var(--c-warning-bg)", border: "1px solid rgba(245,158,11,0.2)", borderRadius: "var(--radius-md)", marginBottom: "var(--space-4)" }}>
+          <AlertTriangle size={14} color="var(--c-warning)" style={{ flexShrink: 0 }} />
+          <span style={{ fontSize: "var(--fs-secondary)", color: "var(--c-warning)", fontWeight: 500 }}>Review the changes below and choose how to proceed.</span>
         </div>
 
-        {/* Conflicts table */}
-        {conflicts.length > 0 && (
-          <div style={{ marginBottom: 20 }}>
-            <label style={{ fontSize: 11, fontWeight: 700, color: "var(--c-text-disabled, #5A6175)", textTransform: "uppercase", letterSpacing: "0.05em", display: "block", marginBottom: 10 }}>
-              Changed Fields
-            </label>
-            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        {/* Conflicts */}
+        {conflicts.length > 0 ? (
+          <div style={{ marginBottom: "var(--space-4)" }}>
+            <div className="text-label" style={{ marginBottom: "var(--space-2)" }}>Changed Fields</div>
+            <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)" }}>
               {conflicts.map((c, i) => (
-                <div key={i} style={{
-                  padding: "10px 12px",
-                  borderRadius: 10,
-                  background: "var(--c-surface-2, #22263A)",
-                  border: "1px solid var(--c-border, #2E3347)",
-                }}>
-                  <div style={{ fontSize: "var(--fs-xs, 11px)", fontWeight: 700, color: "var(--c-text-disabled, #5A6175)", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 6 }}>
-                    {c.field}
-                  </div>
-                  <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
+                <div key={i} style={{ padding: "var(--space-2) var(--space-3)", borderRadius: "var(--radius-md)", background: "var(--c-surface-2)", border: "1px solid var(--c-border)" }}>
+                  <div style={{ fontSize: "10px", fontWeight: 700, color: "var(--c-text-muted)", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: "var(--space-2)" }}>{c.field}</div>
+                  <div style={{ display: "flex", gap: "var(--space-3)", alignItems: "center" }}>
                     <div style={{ flex: 1 }}>
-                      <div style={{ fontSize: "var(--fs-xs, 11px)", color: "var(--c-text-muted, #8891AA)", marginBottom: 2 }}>Your version</div>
-                      <div style={{ fontSize: "var(--fs-sm, 13px)", color: "var(--c-status-error, #DC2626)", fontWeight: 600, wordBreak: "break-word" }}>{c.localValue}</div>
+                      <div style={{ fontSize: "var(--fs-label)", color: "var(--c-text-muted)", marginBottom: 2 }}>Your version</div>
+                      <div style={{ fontSize: "var(--fs-standard)", color: "var(--c-danger)", fontWeight: 600, wordBreak: "break-word" }}>{c.localValue}</div>
                     </div>
-                    <span style={{ fontSize: 16, color: "var(--c-text-muted, #8891AA)" }}>→</span>
+                    <FileDiff size={14} color="var(--c-text-muted)" />
                     <div style={{ flex: 1 }}>
-                      <div style={{ fontSize: "var(--fs-xs, 11px)", color: "var(--c-text-muted, #8891AA)", marginBottom: 2 }}>Remote version</div>
-                      <div style={{ fontSize: "var(--fs-sm, 13px)", color: "var(--c-status-open, #22C55E)", fontWeight: 600, wordBreak: "break-word" }}>{c.remoteValue}</div>
+                      <div style={{ fontSize: "var(--fs-label)", color: "var(--c-text-muted)", marginBottom: 2 }}>Remote version</div>
+                      <div style={{ fontSize: "var(--fs-standard)", color: "var(--c-success)", fontWeight: 600, wordBreak: "break-word" }}>{c.remoteValue}</div>
                     </div>
                   </div>
                 </div>
               ))}
             </div>
           </div>
-        )}
-
-        {conflicts.length === 0 && (
-          <div style={{
-            padding: "12px 16px",
-            background: "var(--c-surface-2, #22263A)",
-            borderRadius: "var(--radius-md, 12px)",
-            marginBottom: 20,
-            fontSize: "var(--fs-sm, 13px)",
-            color: "var(--c-text-muted, #8891AA)",
-          }}>
+        ) : (
+          <div style={{ padding: "var(--space-3)", background: "var(--c-surface-2)", borderRadius: "var(--radius-md)", marginBottom: "var(--space-4)", fontSize: "var(--fs-standard)", color: "var(--c-text-muted)", textAlign: "center" }}>
             No detailed diff available. The order was updated on the server.
           </div>
         )}
 
         {/* Actions */}
-        <div style={{ display: "flex", gap: 8 }}>
-          <button
-            type="button"
-            onClick={() => { onDiscard(); onClose(); }}
-            style={{
-              flex: 1, minHeight: 48, borderRadius: 10,
-              background: "var(--c-surface-2, #22263A)",
-              border: "1px solid var(--c-border, #2E3347)",
-              color: "var(--c-text-secondary, #C5CAD8)",
-              fontSize: "var(--fs-sm, 13px)", fontWeight: 600, cursor: "pointer",
-            }}
-          >
-            Discard My Changes
-          </button>
-          <button
-            type="button"
-            onClick={() => { onResubmit(); onClose(); }}
-            style={{
-              flex: 2, minHeight: 48, borderRadius: 10,
-              background: "var(--c-action-primary, #1F7A4D)",
-              border: "none", color: "#fff",
-              fontSize: "var(--fs-sm, 13px)", fontWeight: 700,
-              cursor: "pointer",
-            }}
-          >
-            Keep My Changes & Resubmit
+        <div style={{ display: "flex", gap: "var(--space-2)" }}>
+          <button className="btn btn-secondary" onClick={() => { onDiscard(); onClose(); }} style={{ flex: 1 }}>Discard My Changes</button>
+          <button className="btn btn-primary" onClick={() => { onResubmit(); onClose(); }} style={{ flex: 2 }}>
+            <DatabaseZap size={14} /> Force Resubmit
           </button>
         </div>
       </div>

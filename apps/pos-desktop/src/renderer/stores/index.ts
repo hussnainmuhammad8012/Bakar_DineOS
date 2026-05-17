@@ -122,7 +122,7 @@ function getInitialTheme(): "dark" | "light" {
     const stored = localStorage.getItem("pos_theme");
     if (stored === "light" || stored === "dark") return stored;
   } catch {}
-  return "light";
+  return "dark";
 }
 
 function applyThemeToDOM(theme: "dark" | "light") {

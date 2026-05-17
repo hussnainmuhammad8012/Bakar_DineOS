@@ -6,150 +6,51 @@
  * Errors require manual dismiss. All others auto-dismiss after 3 s.
  */
 import React, { useEffect, useRef } from 'react';
+import { CheckCircle, AlertTriangle, XCircle, Info, X, type LucideIcon } from 'lucide-react';
 import { useToastStore, type Toast } from '../hooks/useToast.ts';
 
-// ── Variant styles ──────────────────────────────────────────────────────────
-const VARIANT_STYLES: Record<Toast['variant'], React.CSSProperties & { icon: string }> = {
-  success: {
-    background: 'var(--c-status-open-bg, rgba(34,197,94,0.15))',
-    borderLeft: '4px solid var(--c-status-open, #22C55E)',
-    color: 'var(--c-text-primary, #F0F2F8)',
-    icon: '✓',
-  },
-  warning: {
-    background: 'var(--c-status-busy-bg, rgba(245,158,11,0.15))',
-    borderLeft: '4px solid var(--c-status-busy, #F59E0B)',
-    color: 'var(--c-text-primary, #F0F2F8)',
-    icon: '⚠',
-  },
-  error: {
-    background: 'var(--c-status-error-bg, rgba(220,38,38,0.15))',
-    borderLeft: '4px solid var(--c-status-error, #DC2626)',
-    color: 'var(--c-text-primary, #F0F2F8)',
-    icon: '✕',
-  },
-  info: {
-    background: 'var(--c-status-print-bg, rgba(14,165,233,0.15))',
-    borderLeft: '4px solid var(--c-status-print, #0EA5E9)',
-    color: 'var(--c-text-primary, #F0F2F8)',
-    icon: 'ℹ',
-  },
-};
-
-const ICON_COLORS: Record<Toast['variant'], string> = {
-  success: 'var(--c-status-open, #22C55E)',
-  warning: 'var(--c-status-busy, #F59E0B)',
-  error: 'var(--c-status-error, #DC2626)',
-  info: 'var(--c-status-print, #0EA5E9)',
+const VARIANT_CONFIG: Record<Toast['variant'], { bg: string; accent: string; Icon: LucideIcon }> = {
+  success: { bg: 'var(--c-success-bg)', accent: 'var(--c-success)', Icon: CheckCircle },
+  warning: { bg: 'var(--c-warning-bg)', accent: 'var(--c-warning)', Icon: AlertTriangle },
+  error:   { bg: 'var(--c-danger-bg)',  accent: 'var(--c-danger)',  Icon: XCircle },
+  info:    { bg: 'var(--c-info-bg)',    accent: 'var(--c-info)',    Icon: Info },
 };
 
 // ── ToastItem ───────────────────────────────────────────────────────────────
 function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: (id: string) => void }) {
-  const { icon, ...styles } = VARIANT_STYLES[toast.variant];
-  const iconColor = ICON_COLORS[toast.variant];
+  const cfg = VARIANT_CONFIG[toast.variant];
   const timerBarRef = useRef<HTMLDivElement>(null);
 
-  // Animate the progress bar for non-error toasts
   useEffect(() => {
     if (toast.variant === 'error') return;
     const bar = timerBarRef.current;
     if (!bar) return;
-    // Start animation next frame so browser paints the bar at 100% first
-    const raf = requestAnimationFrame(() => {
-      bar.style.transition = 'width 3000ms linear';
-      bar.style.width = '0%';
-    });
+    const raf = requestAnimationFrame(() => { bar.style.transition = 'width 3000ms linear'; bar.style.width = '0%'; });
     return () => cancelAnimationFrame(raf);
   }, [toast.variant]);
 
   return (
-    <div
-      role="alert"
-      aria-live="assertive"
-      style={{
-        position: 'relative',
-        overflow: 'hidden',
-        display: 'flex',
-        alignItems: 'flex-start',
-        gap: 10,
-        padding: '12px 14px',
-        borderRadius: 'var(--radius-md, 12px)',
-        boxShadow: 'var(--shadow-lg, 0 8px 32px rgba(0,0,0,0.55))',
-        backdropFilter: 'blur(8px)',
-        minWidth: 280,
-        maxWidth: 380,
-        pointerEvents: 'all',
-        animation: 'toast-slide-in var(--motion-slow, 300ms) var(--easing-emphasized, cubic-bezier(0.2,0,0,1)) forwards',
-        ...styles,
-      }}
-    >
-      {/* Icon */}
-      <span
-        style={{
-          fontSize: 16,
-          fontWeight: 700,
-          color: iconColor,
-          lineHeight: 1,
-          flexShrink: 0,
-          paddingTop: 1,
-        }}
-      >
-        {icon}
-      </span>
-
-      {/* Message */}
-      <span
-        style={{
-          flex: 1,
-          fontSize: 'var(--fs-sm, 13px)',
-          fontWeight: 'var(--fw-medium, 500)',
-          lineHeight: 'var(--lh-normal, 1.5)',
-          wordBreak: 'break-word',
-        }}
-      >
+    <div role="alert" aria-live="assertive" style={{
+      position: 'relative', overflow: 'hidden', display: 'flex', alignItems: 'flex-start', gap: 10,
+      padding: '10px 12px', borderRadius: 'var(--radius-md)',
+      background: cfg.bg, borderLeft: `3px solid ${cfg.accent}`,
+      minWidth: 260, maxWidth: 360, pointerEvents: 'all',
+      animation: 'toast-slide-in var(--motion-slow, 300ms) forwards',
+    }}>
+      <cfg.Icon size={15} color={cfg.accent} style={{ flexShrink: 0, marginTop: 1 }} />
+      <span style={{ flex: 1, fontSize: 'var(--fs-secondary)', fontWeight: 500, color: 'var(--c-text-primary)', lineHeight: 1.5, wordBreak: 'break-word' }}>
         {toast.message}
       </span>
-
-      {/* Dismiss button */}
-      <button
-        aria-label="Dismiss notification"
-        onClick={() => onDismiss(toast.id)}
-        style={{
-          background: 'none',
-          border: 'none',
-          cursor: 'pointer',
-          color: 'var(--c-text-muted, #8891AA)',
-          fontSize: 14,
-          lineHeight: 1,
-          padding: '2px 4px',
-          flexShrink: 0,
-          borderRadius: 4,
-          transition: 'color var(--motion-fast, 100ms)',
-        }}
-        onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--c-text-primary, #F0F2F8)')}
-        onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--c-text-muted, #8891AA)')}
-      >
-        ×
+      <button aria-label="Dismiss" onClick={() => onDismiss(toast.id)} className="btn-icon" style={{ flexShrink: 0 }}>
+        <X size={12} />
       </button>
-
-      {/* Auto-dismiss progress bar (non-errors only) */}
       {toast.variant !== 'error' && (
-        <div
-          ref={timerBarRef}
-          style={{
-            position: 'absolute',
-            bottom: 0,
-            left: 0,
-            height: 2,
-            width: '100%',
-            background: iconColor,
-            opacity: 0.6,
-          }}
-        />
+        <div ref={timerBarRef} style={{ position: 'absolute', bottom: 0, left: 0, height: 2, width: '100%', background: cfg.accent, opacity: 0.5 }} />
       )}
     </div>
   );
 }
+
 
 // ── ToastStack ───────────────────────────────────────────────────────────────
 export default function ToastStack() {

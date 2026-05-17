@@ -28,6 +28,8 @@ import React, { useEffect, useState } from "react";
 import { useUIStore, useSyncStore } from "./stores/index.ts";
 import { useAuthStore } from "./stores/authStore.ts";
 import type { Overlay } from "./stores/index.ts";
+import { Utensils } from "lucide-react";
+import LogoBrand from "./components/LogoBrand.tsx";
 
 // ── Screens ───────────────────────────────────────────────────────────────────
 import LoginScreen from "./screens/LoginScreen.tsx";
@@ -50,34 +52,19 @@ import ToastStack from "./components/ToastStack.tsx";
 
 import "./app.css";
 
-// Secondary window placeholders
+// Secondary window stubs
 const KdsScreen = () => (
-  <div
-    style={{
-      padding: 32,
-      color: "var(--c-text-primary, #F0F2F8)",
-      fontFamily: "var(--font-sans)",
-    }}
-  >
-    <h2>Kitchen Display System</h2>
-    <p style={{ color: "var(--c-text-muted, #8891AA)", marginTop: 8 }}>
-      Waiting for kitchen tickets…
-    </p>
+  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh', background: 'var(--c-bg)', color: 'var(--c-text-muted)', fontFamily: 'var(--font-sans)', flexDirection: 'column', gap: 12 }}>
+    <Utensils size={32} />
+    <span style={{ fontSize: 'var(--fs-section)' }}>Kitchen Display System</span>
+    <span style={{ fontSize: 'var(--fs-secondary)' }}>Waiting for kitchen tickets…</span>
   </div>
 );
 const CustomerDisplayScreen = () => (
-  <div
-    style={{
-      padding: 32,
-      color: "var(--c-text-primary, #F0F2F8)",
-      fontFamily: "var(--font-sans)",
-      textAlign: "center",
-    }}
-  >
-    <h2>Welcome to Dine-OS</h2>
-    <p style={{ color: "var(--c-text-muted, #8891AA)", marginTop: 8 }}>
-      Please wait…
-    </p>
+  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh', background: '#0B0E14', color: '#F3F4F6', fontFamily: 'var(--font-sans)', flexDirection: 'column', gap: 12 }}>
+    <Utensils size={32} color="#3B82F6" />
+    <span style={{ fontSize: 22, fontWeight: 700 }}>Dine-OS</span>
+    <span style={{ fontSize: 14, color: '#6B7280' }}>Welcome — please wait…</span>
   </div>
 );
 
@@ -239,9 +226,9 @@ export default function App() {
       {activeOverlay === "cashier_counter" && <CashierCounterScreen />}
       {/* Legacy alias — MainOrderScreen → CashierCounterScreen */}
       {activeOverlay === "main_order" && <CashierCounterScreen />}
+      {activeOverlay === "payment" && <><CashierCounterScreen /><PaymentScreen /></>}
       {activeOverlay === "waiter_floor" && <WaiterFloorScreen />}
       {activeOverlay === "manager_snap" && <ManagerSnapshotScreen />}
-      {activeOverlay === "payment" && <PaymentScreen />}
       {activeOverlay === "business_day_open" && <BusinessDayScreen />}
       {activeOverlay === "hold_orders" && <HoldOrdersScreen />}
       {activeOverlay === "shift_close" && <ShiftCloseScreen />}
@@ -261,52 +248,9 @@ export default function App() {
 // ── AppLoadingScreen ──────────────────────────────────────────────────────────
 function AppLoadingScreen() {
   return (
-    <div
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        justifyContent: "center",
-        height: "100vh",
-        background: "var(--c-bg, #0F1117)",
-        gap: 16,
-        fontFamily: "var(--font-sans)",
-      }}
-    >
-      <div
-        style={{
-          width: 56,
-          height: 56,
-          borderRadius: "50%",
-          background: "var(--c-action-primary, #1F7A4D)",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          fontSize: 28,
-        }}
-      >
-        🍽️
-      </div>
-      <div style={{ textAlign: "center" }}>
-        <div
-          style={{
-            fontSize: "var(--fs-xl, 24px)",
-            fontWeight: 900,
-            color: "var(--c-text-primary, #F0F2F8)",
-          }}
-        >
-          Dine-OS POS
-        </div>
-        <div
-          style={{
-            fontSize: "var(--fs-sm, 13px)",
-            color: "var(--c-text-muted, #8891AA)",
-            marginTop: 4,
-          }}
-        >
-          Starting up…
-        </div>
-      </div>
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100vh', background: 'var(--c-bg)', gap: 'var(--space-4)', fontFamily: 'var(--font-sans)' }}>
+      <LogoBrand height={130} />
+      <div style={{ fontSize: 'var(--fs-secondary)', color: 'var(--c-text-muted)', marginTop: 4 }}>Starting up…</div>
     </div>
   );
 }
