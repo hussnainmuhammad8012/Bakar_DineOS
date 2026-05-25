@@ -1,160 +1,127 @@
 'use client';
-/**
- * D-011 — Physical Stock-take Interface
- *
- * Used for periodic inventory audits. Displays theoretical system stock
- * vs actual counted stock. Calculates variance and generates adjustment logs.
- */
-import React, { useState, useEffect } from 'react';
 
-interface StockItem {
-  id: string;
-  name: string;
-  category: string;
-  unit: string;
-  theoretical_qty: number;
-  counted_qty: number | null;
-  variance?: number;
-}
+import { useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { apiClient } from '@/lib/api-client';
+import { useOutletStore } from '@/store/outletStore';
+import { ClipboardList, CheckCircle2 } from 'lucide-react';
+import Link from 'next/link';
 
 export default function StockTakePage() {
-  const [items, setItems] = useState<StockItem[]>([]);
-  const [filter, setFilter] = useState('all');
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const qc = useQueryClient();
+  const { scope, getSelectedOutlet } = useOutletStore();
+  const outletId = scope === 'all' ? '' : scope;
 
-  useEffect(() => {
-    // Mock Data Fetch
-    setItems([
-      { id: '1', name: 'Chicken Breast (Boneless)', category: 'Meat', unit: 'kg', theoretical_qty: 45.5, counted_qty: null },
-      { id: '2', name: 'Basmati Rice', category: 'Dry Goods', unit: 'kg', theoretical_qty: 120, counted_qty: null },
-      { id: '3', name: 'Cooking Oil', category: 'Dry Goods', unit: 'liters', theoretical_qty: 85, counted_qty: null },
-      { id: '4', name: 'Coca Cola 1.5L', category: 'Beverages', unit: 'bottles', theoretical_qty: 60, counted_qty: null },
-      { id: '5', name: 'Tomato Paste', category: 'Canned Goods', unit: 'cans', theoretical_qty: 24, counted_qty: null },
-    ]);
-  }, []);
+  const [countId, setCountId] = useState<string | null>(null);
+  const [lines, setLines] = useState<{ inventory_item_id: string; counted_qty: number }[]>([]);
+  const [itemId, setItemId] = useState('');
+  const [countedQty, setCountedQty] = useState(0);
 
-  const handleCountChange = (id: string, value: string) => {
-    const val = value === '' ? null : parseFloat(value);
-    setItems(prev => prev.map(item => {
-      if (item.id === id) {
-        const updated: StockItem = { ...item, counted_qty: val };
-        if (val !== null) {
-          updated.variance = val - item.theoretical_qty;
-        } else {
-          delete updated.variance;
-        }
-        return updated;
-      }
-      return item;
-    }));
-  };
-
-  const submitStockTake = () => {
-    setIsSubmitting(true);
-    // Submit logic here
-    setTimeout(() => {
-      setIsSubmitting(false);
-      alert('Stock take submitted successfully. Adjustments generated.');
-    }, 1000);
-  };
-
-  const filteredItems = items.filter(i => {
-    if (filter === 'uncounted') return i.counted_qty === null;
-    if (filter === 'variance') return i.variance !== undefined && i.variance !== 0;
-    return true;
+  const startMutation = useMutation({
+    mutationFn: () =>
+      apiClient.post<{ id: string }>('/inventory/stock-counts', { outlet_id: outletId }),
+    onSuccess: (data) => {
+      setCountId(data.id);
+      setLines([]);
+    },
   });
 
-  const progress = Math.round((items.filter(i => i.counted_qty !== null).length / (items.length || 1)) * 100);
+  const addLine = () => {
+    if (!itemId || countedQty < 0) return;
+    setLines((prev) => [
+      ...prev.filter((l) => l.inventory_item_id !== itemId),
+      { inventory_item_id: itemId, counted_qty: countedQty },
+    ]);
+    setItemId('');
+    setCountedQty(0);
+  };
+
+  const submitMutation = useMutation({
+    mutationFn: async () => {
+      if (!countId) throw new Error('No count');
+      if (lines.length > 0) {
+        await apiClient.post(`/inventory/stock-counts/${countId}/lines`, { lines });
+      }
+      await apiClient.post(`/inventory/stock-counts/${countId}/submit`, {});
+      await apiClient.post(`/inventory/stock-counts/${countId}/approve`, {});
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['inventory', 'stock'] });
+      setCountId(null);
+      setLines([]);
+    },
+  });
+
+  if (scope === 'all') {
+    return (
+      <div className="space-y-4">
+        <h1 className="text-2xl font-bold text-white">Stock Take</h1>
+        <p className="text-slate-400">Select a single outlet to run a blind stock count.</p>
+        <Link href="/inventory" className="btn btn-outline text-slate-300">
+          Back
+        </Link>
+      </div>
+    );
+  }
 
   return (
-    <div style={{ padding: '24px' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
-        <div>
-          <h1 style={{ color: '#fff', fontSize: '24px', margin: '0 0 8px' }}>📋 Physical Stock-take</h1>
-          <p style={{ color: '#888', margin: 0, fontSize: '14px' }}>Audit physical inventory against theoretical system stock.</p>
-        </div>
-        <div style={{ textAlign: 'right' }}>
-          <p style={{ color: '#888', margin: '0 0 4px', fontSize: '12px', textTransform: 'uppercase' }}>Progress</p>
-          <p style={{ color: progress === 100 ? '#22c55e' : '#3b82f6', margin: 0, fontSize: '24px', fontWeight: 'bold' }}>{progress}%</p>
-        </div>
+    <div className="space-y-6 max-w-2xl">
+      <div>
+        <h1 className="text-2xl font-bold text-white">Stock Take</h1>
+        <p className="text-sm text-slate-500">
+          Blind count at {getSelectedOutlet()?.name} — variances adjust branch stock on approval
+        </p>
       </div>
 
-      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '16px' }}>
-        <div style={{ display: 'flex', gap: '8px' }}>
-          {['all', 'uncounted', 'variance'].map(f => (
-            <button key={f} onClick={() => setFilter(f)} style={{
-              padding: '6px 14px', borderRadius: '6px', border: '1px solid #333',
-              background: filter === f ? '#1a1a2e' : 'transparent',
-              color: filter === f ? '#fff' : '#888', cursor: 'pointer', fontSize: '13px', textTransform: 'capitalize'
-            }}>
-              {f} ({items.filter(i => {
-                if (f === 'uncounted') return i.counted_qty === null;
-                if (f === 'variance') return i.variance !== undefined && i.variance !== 0;
-                return true;
-              }).length})
-            </button>
-          ))}
-        </div>
-        <button onClick={submitStockTake} disabled={isSubmitting || progress === 0} style={{
-          padding: '8px 20px', borderRadius: '6px', border: 'none',
-          background: progress === 100 ? '#22c55e' : '#3b82f6',
-          color: '#fff', fontWeight: 'bold', cursor: 'pointer', opacity: isSubmitting ? 0.7 : 1
-        }}>
-          {isSubmitting ? 'Submitting...' : 'Complete Stock-take'}
+      {!countId ? (
+        <button
+          className="btn btn-primary"
+          disabled={startMutation.isPending}
+          onClick={() => startMutation.mutate()}
+        >
+          <ClipboardList className="h-4 w-4" />
+          {startMutation.isPending ? 'Starting...' : 'Start New Count'}
         </button>
-      </div>
-
-      <div style={{ backgroundColor: '#1a1a2e', borderRadius: '12px', border: '1px solid #2a2a4a', overflow: 'hidden' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
-          <thead style={{ backgroundColor: '#0f0f23' }}>
-            <tr>
-              <th style={thStyle}>Item Name</th>
-              <th style={thStyle}>Category</th>
-              <th style={thStyle}>System Qty</th>
-              <th style={thStyle}>Physical Count</th>
-              <th style={thStyle}>Variance</th>
-            </tr>
-          </thead>
-          <tbody>
-            {filteredItems.map(item => (
-              <tr key={item.id} style={{ borderBottom: '1px solid #2a2a4a' }}>
-                <td style={{...tdStyle, fontWeight: 'bold'}}>{item.name}</td>
-                <td style={tdStyle}>
-                  <span style={{ padding: '2px 8px', backgroundColor: '#222', borderRadius: '4px', fontSize: '12px' }}>{item.category}</span>
-                </td>
-                <td style={tdStyle}>{item.theoretical_qty} {item.unit}</td>
-                <td style={tdStyle}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <input 
-                      type="number" 
-                      value={item.counted_qty === null ? '' : item.counted_qty}
-                      onChange={e => handleCountChange(item.id, e.target.value)}
-                      placeholder="Count"
-                      style={{ 
-                        width: '80px', padding: '8px', backgroundColor: '#0f0f23', border: '1px solid #444', 
-                        borderRadius: '6px', color: '#fff', textAlign: 'right' 
-                      }}
-                    />
-                    <span style={{ color: '#888', fontSize: '12px' }}>{item.unit}</span>
-                  </div>
-                </td>
-                <td style={tdStyle}>
-                  {item.variance !== undefined ? (
-                    <span style={{ color: item.variance === 0 ? '#22c55e' : '#ef4444', fontWeight: 'bold' }}>
-                      {item.variance > 0 ? '+' : ''}{item.variance} {item.unit}
-                    </span>
-                  ) : (
-                    <span style={{ color: '#555' }}>-</span>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      ) : (
+        <div className="card border-slate-700/60 p-5 space-y-4">
+          <p className="text-xs text-slate-500 font-mono">Count ID: {countId}</p>
+          <div className="flex gap-2">
+            <input
+              className="input flex-1"
+              placeholder="Inventory item UUID"
+              value={itemId}
+              onChange={(e) => setItemId(e.target.value)}
+            />
+            <input
+              type="number"
+              className="input w-28"
+              placeholder="Qty"
+              value={countedQty || ''}
+              onChange={(e) => setCountedQty(Number(e.target.value))}
+            />
+            <button type="button" className="btn btn-outline" onClick={addLine}>
+              Add
+            </button>
+          </div>
+          {lines.length > 0 && (
+            <ul className="text-sm text-slate-400 space-y-1">
+              {lines.map((l) => (
+                <li key={l.inventory_item_id}>
+                  {l.inventory_item_id.slice(0, 8)}… → {l.counted_qty}
+                </li>
+              ))}
+            </ul>
+          )}
+          <button
+            className="btn btn-primary w-full"
+            disabled={submitMutation.isPending || lines.length === 0}
+            onClick={() => submitMutation.mutate()}
+          >
+            <CheckCircle2 className="h-4 w-4" />
+            {submitMutation.isPending ? 'Submitting...' : 'Submit & Approve Count'}
+          </button>
+        </div>
+      )}
     </div>
   );
 }
-
-const thStyle: React.CSSProperties = { padding: '12px 16px', color: '#888', fontSize: '12px', textTransform: 'uppercase', borderBottom: '1px solid #333' };
-const tdStyle: React.CSSProperties = { padding: '16px', color: '#fff', fontSize: '14px' };

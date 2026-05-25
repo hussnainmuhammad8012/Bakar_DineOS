@@ -22,7 +22,17 @@ export default function PlansPage() {
   });
 
   const createMutation = useMutation({
-    mutationFn: () => api.post('/plans', { ...form, basePricePkr: parseFloat(form.basePricePkr) }),
+    mutationFn: () => {
+      const payload = {
+        ...form,
+        basePricePkr: parseFloat(form.basePricePkr),
+        perBranchPricePkr: form.perBranchPricePkr === '' ? 0 : parseFloat(form.perBranchPricePkr),
+        perDevicePricePkr: form.perDevicePricePkr === '' ? 0 : parseFloat(form.perDevicePricePkr),
+        maxBranches: form.maxBranches === '' ? null : parseInt(form.maxBranches, 10),
+        maxDevicesPerBranch: form.maxDevicesPerBranch === '' ? null : parseInt(form.maxDevicesPerBranch, 10),
+      };
+      return api.post('/plans', payload);
+    },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['plans'] }); setShowCreate(false); resetForm(); },
   });
 

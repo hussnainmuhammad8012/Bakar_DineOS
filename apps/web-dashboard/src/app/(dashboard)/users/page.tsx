@@ -1,12 +1,13 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api-client';
 import { Plus, Search, Key, Lock, Unlock } from 'lucide-react';
 import { useReactTable, getCoreRowModel, flexRender, type ColumnDef } from '@tanstack/react-table';
 import { clsx } from 'clsx';
-import StaffModal from '@/components/manager/StaffModal';
+import Select, { type StylesConfig } from 'react-select';
+import StaffModal from '@/components/manager/StaffModal.tsx';
 
 interface User {
   id: string;
@@ -20,17 +21,129 @@ interface User {
   on_shift: boolean;
 }
 
+type OutletOption = { value: string; label: string };
+
+const selectStyles: StylesConfig<OutletOption, false> = {
+  control: (base, state) => ({
+    ...base,
+    minHeight: '2.25rem',
+    height: '2.25rem',
+    backgroundColor: 'var(--color-surface-muted)',
+    borderColor: state.isFocused ? 'var(--color-primary)' : 'var(--color-border)',
+    borderRadius: '0.5rem',
+    boxShadow: state.isFocused ? '0 0 0 1px var(--color-primary)' : 'none',
+    '&:hover': { borderColor: 'var(--color-primary)' },
+    cursor: 'pointer',
+    transition: 'all 150ms ease-in-out',
+  }),
+  valueContainer: (base) => ({
+    ...base,
+    padding: '0 0.75rem',
+    height: '2.25rem',
+  }),
+  input: (base) => ({
+    ...base,
+    color: 'var(--color-text)',
+    margin: 0,
+    padding: 0,
+  }),
+  singleValue: (base) => ({
+    ...base,
+    color: 'var(--color-text)',
+    fontSize: '0.875rem',
+    fontWeight: 500,
+  }),
+  placeholder: (base) => ({
+    ...base,
+    color: 'var(--color-text-muted)',
+    fontSize: '0.875rem',
+  }),
+  indicatorsContainer: (base) => ({
+    ...base,
+    height: '2.25rem',
+  }),
+  dropdownIndicator: (base, state) => ({
+    ...base,
+    color: state.isFocused ? 'var(--color-primary)' : 'var(--color-text-muted)',
+    padding: '0 8px',
+    transition: 'color 150ms ease-in-out',
+    '&:hover': { color: 'var(--color-primary)' },
+  }),
+  indicatorSeparator: () => ({ display: 'none' }),
+  menu: (base) => ({
+    ...base,
+    backgroundColor: 'var(--color-surface)',
+    border: '1px solid var(--color-border)',
+    borderRadius: '0.5rem',
+    boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.3), 0 8px 10px -6px rgba(0, 0, 0, 0.3)',
+    zIndex: 50,
+    overflow: 'hidden',
+    marginTop: '6px',
+  }),
+  menuList: (base) => ({
+    ...base,
+    padding: '6px',
+  }),
+  option: (base, state) => ({
+    ...base,
+    backgroundColor: state.isSelected
+      ? 'color-mix(in srgb, var(--color-primary) 18%, transparent)'
+      : state.isFocused
+        ? 'color-mix(in srgb, var(--color-primary) 8%, transparent)'
+        : 'transparent',
+    color: state.isSelected ? 'var(--color-primary)' : 'var(--color-text)',
+    fontSize: '0.875rem',
+    fontWeight: state.isSelected ? 600 : 400,
+    borderRadius: '0.375rem',
+    padding: '8px 12px',
+    cursor: 'pointer',
+    transition: 'all 100ms ease-in-out',
+    '&:active': { backgroundColor: 'color-mix(in srgb, var(--color-primary) 25%, transparent)' },
+  }),
+  noOptionsMessage: (base) => ({
+    ...base,
+    color: 'var(--color-text-muted)',
+    fontSize: '0.875rem',
+  }),
+  loadingMessage: (base) => ({
+    ...base,
+    color: 'var(--color-text-muted)',
+    fontSize: '0.875rem',
+  }),
+};
+
 export default function UsersPage() {
   const qc = useQueryClient();
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('');
   const [isStaffModalOpen, setIsStaffModalOpen] = useState(false);
+  const [selectedOutlet, setSelectedOutlet] = useState<string>('');
+
+  // Load outlets for the current tenant
+  const { data: outletsData, isLoading: outletsLoading } = useQuery({
+    queryKey: ['outlets'],
+    queryFn: () => apiClient.get<{ data: Array<{ id: string; name: string; code: string }> }>(`/outlets`),
+  });
+
+  const outlets = outletsData?.data ?? [];
+  const outletOptions: OutletOption[] = useMemo(
+    () => outlets.map(o => ({ value: o.id, label: o.name })),
+    [outlets],
+  );
+
+  // Default to the first outlet (tenant's default outlet, sorted by name from API)
+  useEffect(() => {
+    if (selectedOutlet || !outlets[0]) return;
+    setSelectedOutlet(outlets[0].id);
+  }, [outlets, selectedOutlet]);
 
   const { data, isLoading } = useQuery({
-    queryKey: ['users', search, roleFilter],
-    queryFn: () => apiClient.get<{ users: User[] }>(
-      `/users?search=${encodeURIComponent(search)}&role=${roleFilter}`
-    ),
+    queryKey: ['users', search, roleFilter, selectedOutlet],
+    queryFn: () =>
+      apiClient.get<{ data: User[] }>(
+        `/users?search=${encodeURIComponent(search)}&role=${roleFilter}&outlet_id=${selectedOutlet}`
+      ),
+    enabled: !!selectedOutlet,
   });
 
   const block = useMutation({
@@ -112,13 +225,15 @@ export default function UsersPage() {
     },
   ], [block, resetPin]);
 
-  const tableData = useMemo(() => data?.users ?? [], [data?.users]);
+  const tableData = useMemo(() => data?.data ?? [], [data?.data]);
 
   const table = useReactTable({
     data: tableData,
     columns,
     getCoreRowModel: getCoreRowModel(),
   });
+
+  const selectedOption = outletOptions.find(opt => opt.value === selectedOutlet) || null;
 
   return (
     <div className="space-y-6">
@@ -146,6 +261,22 @@ export default function UsersPage() {
             onChange={e => setSearch(e.target.value)}
           />
         </div>
+        {/* Outlet selector */}
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-semibold uppercase tracking-widest text-slate-500">Outlet</span>
+          <Select<OutletOption, false>
+            options={outletOptions}
+            value={selectedOption}
+            onChange={opt => setSelectedOutlet(opt?.value || '')}
+            isLoading={outletsLoading}
+            className="w-48"
+            placeholder="Select outlet"
+            isClearable={false}
+            isSearchable={false}
+            styles={selectStyles}
+          />
+        </div>
+        {/* Role filter */}
         <div className="flex items-center gap-2">
           <span className="text-xs font-semibold uppercase tracking-widest text-slate-500">Filter By Role</span>
           <select
@@ -160,6 +291,7 @@ export default function UsersPage() {
           </select>
         </div>
       </div>
+
 
       <div className="card overflow-hidden">
         <div className="overflow-x-auto">

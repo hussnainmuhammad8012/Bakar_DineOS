@@ -1,10 +1,11 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient, useQuery } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api-client';
-import { X, Save, Trash2, Camera } from 'lucide-react';
+import { X, Save, Trash2, Camera, ChefHat } from 'lucide-react';
 import { clsx } from 'clsx';
+import Link from 'next/link';
 
 interface MenuItem {
   id: string;
@@ -15,6 +16,7 @@ interface MenuItem {
   tax_rate: number;
   image_url: string | null;
   is_active: boolean;
+  sort_order?: number;
 }
 
 interface MenuItemEditorProps {
@@ -27,30 +29,58 @@ export default function MenuItemEditor({ item, categories, onClose }: MenuItemEd
   const qc = useQueryClient();
   const [formData, setFormData] = useState<Partial<MenuItem>>({});
 
+  const { data: recipesData, isLoading: recipesLoading } = useQuery({
+    queryKey: ['recipe-status', item?.id],
+    queryFn: () => apiClient.get(`/recipes?menu_item_id=${item?.id}`),
+    enabled: !!item?.id,
+  });
+  const recipe = (recipesData as any)?.data?.[0];
+  const hasRecipe = !!recipe;
+
   useEffect(() => {
     if (item) {
-      setFormData(item);
+      // Only copy the fields we actually edit — ignore raw DB columns like
+      // status, base_price_pkr, tenant_id, etc.
+      setFormData({
+        id:          item.id,
+        name:        item.name,
+        description: item.description ?? '',
+        base_price:  Number(item.base_price ?? 0),
+        category_id: item.category_id,
+        tax_rate:    Number((item as any).tax_rate ?? 0),
+        image_url:   item.image_url ?? null,
+        is_active:   item.is_active ?? true,
+        sort_order:  (item as any).sort_order ?? 0,
+      });
     } else {
       setFormData({
-        name: '',
+        name:        '',
         description: '',
-        base_price: 0,
+        base_price:  0,
         category_id: categories[0]?.id ?? '',
-        tax_rate: 0,
-        is_active: true,
+        tax_rate:    0,
+        is_active:   true,
+        sort_order:  0,
       });
     }
   }, [item, categories]);
 
   const saveMutation = useMutation({
     mutationFn: (data: Partial<MenuItem>) => {
-      // Clean up data for API
-      const payload = {
-        ...data,
-        base_price: Number(data.base_price),
-        tax_rate: Number(data.tax_rate),
+      // Whitelist only the fields the API schema accepts.
+      // Never forward raw DB columns (status, base_price_pkr, tenant_id,
+      // tax_rate:null, etc.) — Zod will reject them and return INTERNAL_ERROR.
+      const payload: Record<string, unknown> = {
+        name:        data.name,
+        category_id: data.category_id,
+        base_price:  Number(data.base_price ?? 0),
+        tax_rate:    Number(data.tax_rate ?? 0),
+        is_active:   data.is_active ?? true,
+        sort_order:  data.sort_order ?? 0,
+        description: data.description || null,
+        image_url:   data.image_url   || null,
       };
-      
+
       if (item) {
         return apiClient.patch(`/menu/items/${item.id}`, payload);
       } else {
@@ -60,6 +90,9 @@ export default function MenuItemEditor({ item, categories, onClose }: MenuItemEd
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['menu-items'] });
       onClose();
+    },
+    onError: (err: any) => {
+      console.error('Save menu item failed:', err?.message ?? err);
     },
   });
 
@@ -126,8 +159,10 @@ export default function MenuItemEditor({ item, categories, onClose }: MenuItemEd
             <label className="mb-1 block text-xs font-medium text-slate-400">Base Price (PKR)</label>
             <input
               type="number"
+              min="0"
+              step="0.01"
               className="input w-full"
-              value={formData.base_price || 0}
+              value={formData.base_price ?? 0}
               onChange={e => setFormData({ ...formData, base_price: Number(e.target.value) })}
             />
           </div>
@@ -135,8 +170,11 @@ export default function MenuItemEditor({ item, categories, onClose }: MenuItemEd
             <label className="mb-1 block text-xs font-medium text-slate-400">Tax Rate (%)</label>
             <input
               type="number"
+              min="0"
+              max="50"
+              step="0.1"
               className="input w-full"
-              value={formData.tax_rate || 0}
+              value={formData.tax_rate ?? 0}
               onChange={e => setFormData({ ...formData, tax_rate: Number(e.target.value) })}
             />
           </div>
@@ -152,12 +190,56 @@ export default function MenuItemEditor({ item, categories, onClose }: MenuItemEd
           />
         </div>
 
+        {item && (
+          <div className="rounded-brand border border-slate-700/40 bg-slate-800/40 p-3 space-y-2">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <ChefHat className="h-4 w-4 text-slate-400" />
+                <span className="text-sm font-medium text-slate-200">Recipe Association</span>
+              </div>
+              {recipesLoading ? (
+                <span className="text-xs text-slate-500">Checking...</span>
+              ) : hasRecipe ? (
+                <span className="inline-flex items-center gap-1 rounded bg-emerald-500/10 px-1.5 py-0.5 text-xs font-medium text-emerald-400">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                  Recipe Configured
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 rounded bg-rose-500/10 px-1.5 py-0.5 text-xs font-medium text-rose-400">
+                  <span className="h-1.5 w-1.5 rounded-full bg-rose-400" />
+                  No Recipe Linked
+                </span>
+              )}
+            </div>
+            {!recipesLoading && (
+              <div className="pt-1">
+                {hasRecipe ? (
+                  <Link
+                    href={`/recipes?recipe_id=${recipe.id}`}
+                    className="text-xs font-semibold text-brand-400 hover:text-brand-300 hover:underline"
+                  >
+                    Manage Recipe: {recipe.name} →
+                  </Link>
+                ) : (
+                  <Link
+                    href={`/recipes?action=new&menu_item_id=${item.id}`}
+                    className="text-xs font-semibold text-brand-400 hover:text-brand-300 hover:underline"
+                  >
+                    + Create & Link Recipe Now
+                  </Link>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
         <div className="flex items-center justify-between rounded-brand border border-slate-700/40 bg-slate-800/40 p-3">
           <div>
             <p className="text-sm font-medium text-slate-200">Active</p>
             <p className="text-xs text-slate-500">Visible in menu</p>
           </div>
           <button
+            type="button"
             onClick={() => setFormData({ ...formData, is_active: !formData.is_active })}
             className={clsx(
               'relative h-6 w-11 rounded-full transition-colors',
@@ -170,6 +252,12 @@ export default function MenuItemEditor({ item, categories, onClose }: MenuItemEd
             )} />
           </button>
         </div>
+
+        {saveMutation.isError && (
+          <p className="rounded border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-400">
+            Failed to save — please try again.
+          </p>
+        )}
       </div>
 
       <div className="flex items-center gap-3 border-t border-slate-700/60 pt-4">

@@ -1,5 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { getDb, sql } from '@pos/db/client';
+import bcrypt from 'bcrypt';
+import { randomUUID } from 'crypto';
 
 export default async function clientsRoutesV2(fastify: FastifyInstance) {
   // GET /api/superadmin/v1/clients — list with pagination + filters
@@ -139,16 +141,20 @@ export default async function clientsRoutesV2(fastify: FastifyInstance) {
 
     const db = getDb();
 
+    // Generate tenant ID upfront to link user & settings
+    const tenantId = randomUUID();
+
     // 1. Create the client row
-    const clientResult = await db.execute(sql`
+    await db.execute(sql`
       INSERT INTO clients (
-        legal_name, display_name, primary_contact_name, primary_contact_email,
+        id, legal_name, display_name, primary_contact_name, primary_contact_email,
         primary_contact_phone, billing_email, ntn, ownership_arch,
         subscription_plan_id, status, subscription_status, is_demo,
         created_at, updated_at
       ) VALUES (
+        ${tenantId},
         ${legalName},
-        ${legalName},
+        ${displayName || legalName},
         ${legalName},
         ${contactEmail},
         ${contactPhone || ''},
@@ -162,44 +168,183 @@ export default async function clientsRoutesV2(fastify: FastifyInstance) {
         now(),
         now()
       )
-      RETURNING id
     `);
 
-    const tenantId = (clientResult.rows[0] as any)?.id;
-    if (!tenantId) {
-      return reply.code(500).send({ error: 'server_error', message: 'Failed to create client.' });
-    }
+    // 2. Create default client settings
+    await db.execute(sql`
+      INSERT INTO client_settings (
+        client_id, default_gst_pct, default_service_charge_pct, rounding_strategy,
+        business_day_cutover_hour, enforce_shift_hour_login, pin_lockout_threshold,
+        pin_lockout_minutes, cash_variance_alert_threshold_pkr, high_void_alert_pct,
+        large_discount_alert_threshold_pkr, receipt_show_qr, whatsapp_enabled,
+        loyalty_enabled, reviews_enabled, fbr_enabled, pra_enabled,
+        default_kitchen_routing, raw_settings, updated_at
+      ) VALUES (
+        ${tenantId}, '0.00', '0.00', 'nearest_1',
+        4, true, 5,
+        15, '200.00', '5.00',
+        '500.00', true, false,
+        false, false, false, false,
+        'printer', '{}'::jsonb, now()
+      )
+    `);
 
-    // 2. Create a default brand for this tenant
+    // 3. Create a default brand for this tenant
+    const brandId = randomUUID();
     const brandSlug = (brandName || legalName).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-    const brandResult = await db.execute(sql`
-      INSERT INTO brands (tenant_id, name, slug, is_active, created_at, updated_at)
-      VALUES (${tenantId}, ${brandName || legalName}, ${brandSlug}, true, now(), now())
-      RETURNING id
+    await db.execute(sql`
+      INSERT INTO brands (id, tenant_id, name, slug, is_active, created_at, updated_at)
+      VALUES (${brandId}, ${tenantId}, ${brandName || legalName}, ${brandSlug}, true, now(), now())
     `);
-    const brandId = (brandResult.rows[0] as any)?.id;
 
-    // 3. Provision a default outlet
+    // 4. Create default brand settings
+    await db.execute(sql`
+      INSERT INTO brand_settings (brand_id, tenant_id, social_links, updated_at)
+      VALUES (${brandId}, ${tenantId}, '{}'::jsonb, now())
+    `);
+
+    // 5. Provision a default outlet
+    const outletId = randomUUID();
     const outletCode = 'MAIN-001';
     await db.execute(sql`
       INSERT INTO outlets (
-        tenant_id, brand_id, name, code, address_line1, city, province,
+        id, tenant_id, brand_id, name, code, address_line1, city, province,
         status, created_at, updated_at
       ) VALUES (
-        ${tenantId}, ${brandId}, 'Main Outlet', ${outletCode},
+        ${outletId}, ${tenantId}, ${brandId}, 'Main Outlet', ${outletCode},
         'TBD', 'TBD', ${province || 'punjab'},
         'active', now(), now()
       )
     `);
 
-    // 4. Generate a license key
-    const licenseKey = `LK-${tenantId.toString().substring(0, 8).toUpperCase()}-${Date.now().toString(36).toUpperCase()}`;
+    // 6. Generate default role permission sets
+    const allPermissions = [
+      'order:create', 'order:view', 'order:update', 'order:void', 'order:refund', 
+      'order:hold', 'order:discount', 'order:transfer_table', 'order:change_waiter', 
+      'order:print_receipt', 'order:print_kitchen', 'order:return', 'menu:view', 
+      'menu:edit', 'menu:delete', 'menu:availability_toggle', 'menu:push_to_branches', 
+      'menu:pricing', 'payment:collect', 'payment:void', 'payment:due_settle', 
+      'cash:drawer_open', 'cash:drawer_close', 'cash:pay_in', 'cash:pay_out', 
+      'cash:bank_deposit', 'cash:petty_cash', 'inventory:view', 'inventory:adjust', 
+      'inventory:purchase_order', 'inventory:receive', 'inventory:waste_log', 
+      'inventory:recipe', 'reports:view:sales', 'reports:view:financial', 
+      'reports:view:inventory', 'reports:view:staff', 'reports:export', 
+      'reports:schedule', 'user:create', 'user:edit', 'user:block', 'user:delete', 
+      'user:reset_pin', 'user:reset_password', 'user:manage_roles', 
+      'user:manage_restrictions', 'settings:view', 'settings:edit', 
+      'settings:feature_flags', 'settings:outlets', 'settings:brands', 
+      'business_day:open', 'business_day:close', 'kitchen:view_tickets', 
+      'kitchen:bump', 'kitchen:recall', 'kitchen:manage_stations', 
+      'delivery:dispatch', 'delivery:manage_riders', 'delivery:cod_reconcile', 
+      'compliance:view', 'compliance:manage', 'compliance:audit_export', 
+      'audit:flag:write'
+    ];
 
-    // Get the outlet we just created
-    const outletResult = await db.execute(sql`
-      SELECT id FROM outlets WHERE tenant_id = ${tenantId} LIMIT 1
+    const defaultRoles = [
+      {
+        key: 'admin',
+        name: 'Tenant Administrator',
+        perms: allPermissions,
+        isSystem: true
+      },
+      {
+        key: 'branch_manager',
+        name: 'Branch Manager',
+        perms: ['order:create', 'order:view', 'order:update', 'order:void', 'order:refund', 'order:discount', 'menu:view', 'menu:availability_toggle', 'inventory:view', 'inventory:adjust', 'user:create', 'user:edit', 'reports:view:sales'],
+        isSystem: false
+      },
+      {
+        key: 'cashier',
+        name: 'Cashier',
+        perms: ['order:create', 'order:view', 'order:hold', 'payment:collect', 'cash:drawer_open', 'cash:drawer_close', 'order:print_receipt'],
+        isSystem: false
+      },
+      {
+        key: 'waiter',
+        name: 'Waiter',
+        perms: ['order:create', 'order:view', 'order:transfer_table', 'order:print_kitchen', 'kitchen:view_tickets'],
+        isSystem: false
+      },
+      {
+        key: 'kitchen_staff',
+        name: 'Kitchen Staff',
+        perms: ['kitchen:view_tickets', 'kitchen:bump', 'menu:availability_toggle'],
+        isSystem: false
+      },
+      {
+        key: 'rider',
+        name: 'Rider',
+        perms: ['delivery:dispatch', 'order:view'],
+        isSystem: false
+      },
+      {
+        key: 'inventory_staff',
+        name: 'Inventory Staff',
+        perms: ['inventory:view', 'inventory:adjust', 'inventory:receive', 'inventory:waste_log'],
+        isSystem: false
+      },
+      {
+        key: 'accountant',
+        name: 'Accountant',
+        perms: ['reports:view:sales', 'reports:view:financial', 'reports:export', 'cash:petty_cash'],
+        isSystem: false
+      },
+      {
+        key: 'auditor',
+        name: 'Auditor',
+        perms: ['reports:view:sales', 'reports:view:financial', 'reports:view:inventory', 'reports:view:staff', 'compliance:view', 'compliance:audit_export'],
+        isSystem: false
+      }
+    ];
+
+    for (const r of defaultRoles) {
+      const permsString = `{${r.perms.join(',')}}`;
+      await db.execute(sql`
+        INSERT INTO role_permission_sets (id, tenant_id, role_key, display_name, permission_keys, is_system, is_enabled)
+        VALUES (${randomUUID()}, ${tenantId}, ${r.key}, ${r.name}, ${permsString}::text[], ${r.isSystem}, true)
+      `);
+    }
+
+    // 7. Create the first user (Tenant Admin)
+    const ownerUserId = randomUUID();
+    const tempPassword = 'password123';
+    const passwordHash = await bcrypt.hash(tempPassword, 12);
+    await db.execute(sql`
+      INSERT INTO users (id, tenant_id, email, full_name, password_hash, is_active, preferred_locale)
+      VALUES (${ownerUserId}, ${tenantId}, ${contactEmail}, ${legalName + ' Owner'}, ${passwordHash}, true, 'en-PK')
     `);
-    const outletId = (outletResult.rows[0] as any)?.id;
+
+    // 8. Assign user role
+    await db.execute(sql`
+      INSERT INTO user_role_assignments (id, tenant_id, user_id, role_key)
+      VALUES (${randomUUID()}, ${tenantId}, ${ownerUserId}, 'admin')
+    `);
+
+    // 9. Create architecture-specific entry
+    if (ownershipArch === 'A_single_owner') {
+      await db.execute(sql`
+        INSERT INTO owners (id, tenant_id, user_id, ownership_pct, is_primary)
+        VALUES (${randomUUID()}, ${tenantId}, ${ownerUserId}, 100.00, true)
+      `);
+    } else if (ownershipArch === 'B_partnership') {
+      const partnershipId = randomUUID();
+      await db.execute(sql`
+        INSERT INTO business_partnerships (id, tenant_id, name, profit_distribution_method, is_active)
+        VALUES (${partnershipId}, ${tenantId}, ${legalName + ' Partnership'}, 'equal', true)
+      `);
+      await db.execute(sql`
+        INSERT INTO partners (id, tenant_id, partnership_id, user_id, partner_name, share_pct, joined_at, is_active)
+        VALUES (${randomUUID()}, ${tenantId}, ${partnershipId}, ${ownerUserId}, ${legalName + ' Owner'}, 100.00, CURRENT_DATE, true)
+      `);
+    } else if (ownershipArch === 'C_franchise') {
+      await db.execute(sql`
+        INSERT INTO brand_hq (id, tenant_id, brand_id, hq_name, hq_owner_user_id)
+        VALUES (${randomUUID()}, ${tenantId}, ${brandId}, ${legalName + ' HQ'}, ${ownerUserId})
+      `);
+    }
+
+    // 10. Generate a license key
+    const licenseKey = `LK-${tenantId.toString().substring(0, 8).toUpperCase()}-${Date.now().toString(36).toUpperCase()}`;
 
     await db.execute(sql`
       INSERT INTO license_keys (tenant_id, outlet_id, key_value, key_signature, status, issued_at, expires_at)
@@ -214,7 +359,7 @@ export default async function clientsRoutesV2(fastify: FastifyInstance) {
       )
     `);
 
-    // 5. Audit log
+    // 11. Audit log
     await db.execute(sql`
       INSERT INTO platform_audit_logs (actor_type, actor_id, client_id, module, action, metadata)
       VALUES (

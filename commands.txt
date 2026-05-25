@@ -1,0 +1,21 @@
+# Start dev dependencies (DB + Redis)
+docker compose -f docker-compose.dev.yml up -d
+
+# Stop dev dependencies
+docker compose -f docker-compose.dev.yml down
+
+# One-time: create .env from example, then set DB URLs for local Postgres
+copy .env.example .env
+# Edit .env — for local dev uncomment:
+#   DATABASE_URL=postgres://pos:dev@localhost:5432/pos
+#   DATABASE_DIRECT_URL=postgres://pos:dev@localhost:5432/pos
+
+# Run migrations (use this — NOT drizzle-kit directly)
+pnpm db:migrate
+# or: pnpm --filter @pos/db migrate
+
+# Start API + dashboard (required for login)
+pnpm dev
+# Login: admin@dine-os.com / admin  (see packages/db/seed-requested-user.cjs)
+
+# If migrate still says DATABASE_DIRECT_URL missing, ensure D:\Bakar_DineOS\.env exists

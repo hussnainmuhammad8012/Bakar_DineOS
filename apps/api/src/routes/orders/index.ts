@@ -389,6 +389,65 @@ export default async function ordersRoutes(fastify: FastifyInstance) {
     );
   });
 
+  // ── POST /api/v1/orders/voids/:id/approve ────────────────────────────────
+  fastify.post("/voids/:id/approve", async (request: FastifyRequest, reply) => {
+    const { tenantId, id: userId, roleKeys, outletScope } = request.authUser;
+    const { id } = (request as any).params;
+    
+    return withTenant(tenantId, userId, roleKeys[0] ?? "manager", outletScope, async (db) => {
+      // Find the void request
+      const voidReq = await db.execute(sql`SELECT * FROM voids WHERE id = ${id} AND tenant_id = ${tenantId} AND status = 'pending' LIMIT 1`);
+      if (voidReq.rows.length === 0) return reply.code(404).send({ error: "Pending void request not found" });
+      const reqRow = voidReq.rows[0] as any;
+
+      // Update order to voided
+      const voidResult = await db.execute(sql`
+        UPDATE orders SET status = 'voided', updated_at = now(), deleted_at = now(), deleted_by = ${userId}, deleted_reason = ${reqRow.reason}
+        WHERE id = ${reqRow.order_id} AND tenant_id = ${tenantId}
+      `);
+      if ((voidResult as any).rowCount !== 1) return reply.code(404).send({ error: "Order not found" });
+
+      // Update voids status
+      await db.execute(sql`UPDATE voids SET status = 'approved', approved_by = ${userId} WHERE id = ${id} AND tenant_id = ${tenantId}`);
+
+      // Reverse payments
+      const payments = await db.execute(sql`SELECT * FROM payments WHERE order_id = ${reqRow.order_id} AND tenant_id = ${tenantId} AND is_voided = FALSE`);
+      for (const p of payments.rows) {
+        await db.execute(sql`
+          INSERT INTO payments (id, tenant_id, outlet_id, business_day_id, register_id, order_id, payment_method, amount_pkr, status, is_voided, is_reversal, reversal_of_payment_id)
+          VALUES (${randomUUID()}, ${tenantId}, ${p.outlet_id}, ${p.business_day_id}, ${p.register_id}, ${reqRow.order_id}, ${p.payment_method}, -${p.amount_pkr}, 'completed', FALSE, TRUE, ${p.id})
+        `);
+        await db.execute(sql`UPDATE payments SET is_voided = TRUE, voided_at = now(), voided_by = ${userId}, void_reason = 'order void approved' WHERE id = ${p.id} AND tenant_id = ${tenantId}`);
+      }
+
+      const io = (fastify as any).io;
+      if (io) {
+        io.to(`ns:tenant:${tenantId}`).emit("order:voided", {
+          order_id: reqRow.order_id,
+          tenant_id: tenantId,
+          voided_by: userId,
+          void_reason: reqRow.reason,
+        });
+      }
+
+      return { success: true };
+    });
+  });
+
+  // ── POST /api/v1/orders/voids/:id/reject ─────────────────────────────────
+  fastify.post("/voids/:id/reject", async (request: FastifyRequest, reply) => {
+    const { tenantId, id: userId, roleKeys, outletScope } = request.authUser;
+    const { id } = (request as any).params;
+    
+    return withTenant(tenantId, userId, roleKeys[0] ?? "manager", outletScope, async (db) => {
+      const res = await db.execute(sql`
+        UPDATE voids SET status = 'rejected', approved_by = ${userId} WHERE id = ${id} AND tenant_id = ${tenantId} AND status = 'pending'
+      `);
+      if ((res as any).rowCount !== 1) return reply.code(404).send({ error: "Pending void request not found" });
+      return { success: true };
+    });
+  });
+
   // ── GET /api/v1/orders/:id ──────────────────────────────────────────────────
   fastify.get("/:id", async (request: FastifyRequest) => {
     const { tenantId, id: userId, roleKeys, outletScope } = request.authUser;

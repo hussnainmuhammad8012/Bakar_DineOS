@@ -57,6 +57,34 @@
       "when": 1778600000000,
       "tag": "0009_phase7_offline_sync",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1778700000000,
+      "tag": "0010_phase8_aggregator_item86",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1778800000000,
+      "tag": "0011_add_missing_rls_policies",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1778900000000,
+      "tag": "0012_add_item_id_aliases",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1779000000000,
+      "tag": "0013_outlet_inventory_balances",
+      "breakpoints": true
     }
   ]
 }

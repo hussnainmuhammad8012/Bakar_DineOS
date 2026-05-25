@@ -40,7 +40,7 @@ export default function PinOverrideModal({ permission, actionLabel = "Perform Ac
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!selectedManagerId) { toast("Select a manager", "warning"); return; }
-    if (pin.length < 4) { toast("PIN must be 4–6 digits", "warning"); return; }
+    if (pin.length !== 4 || !/^[0-9]+$/.test(pin)) { toast("Manager PIN must be exactly 4 digits", "warning"); return; }
     if (reason.trim().length < 5) { toast("Reason must be at least 5 characters", "warning"); return; }
 
     setIsLoading(true);
@@ -111,7 +111,7 @@ export default function PinOverrideModal({ permission, actionLabel = "Perform Ac
             <div className="text-label" style={{ marginBottom: "var(--space-2)" }}>Manager PIN</div>
             <div style={{ position: "relative" }}>
               <Lock size={13} style={{ position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)", color: "var(--c-text-muted)" }} />
-              <input ref={pinRef} type="password" inputMode="numeric" maxLength={6} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} placeholder="Enter 4–6 digit PIN" disabled={!selectedManagerId}
+              <input ref={pinRef} type="password" inputMode="numeric" maxLength={4} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 4))} placeholder="Enter 4-digit PIN" disabled={!selectedManagerId}
                 style={{ width: "100%", padding: "8px 12px 8px 32px", background: "var(--c-surface-2)", border: "1px solid var(--c-border)", borderRadius: "var(--radius-md)", color: "var(--c-text-primary)", fontSize: "var(--fs-section)", letterSpacing: pin ? "0.3em" : "normal", opacity: !selectedManagerId ? 0.5 : 1 }}
               />
             </div>
@@ -128,7 +128,7 @@ export default function PinOverrideModal({ permission, actionLabel = "Perform Ac
           {/* Actions */}
           <div style={{ display: "flex", gap: "var(--space-2)" }}>
             <button type="button" className="btn btn-secondary" onClick={onClose} style={{ flex: 1 }}>Cancel</button>
-            <button type="submit" className="btn btn-primary" disabled={isLoading || !selectedManagerId || pin.length < 4 || reason.trim().length < 5} style={{ flex: 2 }}>
+            <button type="submit" className="btn btn-primary" disabled={isLoading || !selectedManagerId || pin.length !== 4 || !/^[0-9]+$/.test(pin) || reason.trim().length < 5} style={{ flex: 2 }}>
               <ShieldAlert size={14} />
               {isLoading ? "Verifying…" : "Authorize"}
             </button>

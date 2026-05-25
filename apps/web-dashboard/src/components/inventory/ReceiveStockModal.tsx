@@ -7,10 +7,11 @@ import { X, PackagePlus, Info } from 'lucide-react';
 
 interface ReceiveStockModalProps {
   item: any;
+  outletId: string;
   onClose: () => void;
 }
 
-export default function ReceiveStockModal({ item, onClose }: ReceiveStockModalProps) {
+export default function ReceiveStockModal({ item, outletId, onClose }: ReceiveStockModalProps) {
   const qc = useQueryClient();
   const [qty, setQty] = useState(0);
   const [unitCost, setUnitCost] = useState(item.wavg_cost_per_base_unit || 0);
@@ -18,9 +19,10 @@ export default function ReceiveStockModal({ item, onClose }: ReceiveStockModalPr
 
   const mutation = useMutation({
     mutationFn: () => apiClient.post(`/inventory/items/${item.id}/receive`, {
+      outlet_id: outletId,
       qty,
       unit_cost: unitCost,
-      notes
+      notes,
     }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['inventory', 'stock'] });

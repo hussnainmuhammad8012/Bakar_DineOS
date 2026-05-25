@@ -157,11 +157,15 @@ const stockCountRoutes: FastifyPluginAsync = async (fastify) => {
 
       const lines = await client.query(
         `
-        SELECT l.inventory_item_id, l.counted_qty, i.current_stock, i.wavg_cost_per_base_unit
+        SELECT l.inventory_item_id, l.counted_qty,
+               COALESCE(io.current_stock, 0) AS current_stock,
+               COALESCE(io.wavg_cost_per_base_unit, 0) AS wavg_cost_per_base_unit
           FROM stock_count_lines l
-          JOIN inventory_items i
-            ON i.id = l.inventory_item_id
-           AND i.tenant_id = l.tenant_id
+          JOIN stock_counts sc ON sc.id = l.stock_count_id AND sc.tenant_id = l.tenant_id
+          LEFT JOIN inventory_item_outlets io
+            ON io.inventory_item_id = l.inventory_item_id
+           AND io.tenant_id = l.tenant_id
+           AND io.outlet_id = sc.outlet_id
          WHERE l.stock_count_id = $1
            AND l.tenant_id = $2
         `,
@@ -279,12 +283,12 @@ const stockCountRoutes: FastifyPluginAsync = async (fastify) => {
 
         await client.query(
           `
-          UPDATE inventory_items
+          UPDATE inventory_item_outlets
              SET current_stock = $1,
                  updated_at = now()
-           WHERE id = $2 AND tenant_id = $3
+           WHERE inventory_item_id = $2 AND outlet_id = $3 AND tenant_id = $4
           `,
-          [countedQty, v["inventory_item_id"], tenantId],
+          [countedQty, v["inventory_item_id"], count.outlet_id, tenantId],
         );
 
         if (movementQty > 0) {
@@ -292,11 +296,11 @@ const stockCountRoutes: FastifyPluginAsync = async (fastify) => {
           const itemCost = await client.query(
             `
             SELECT wavg_cost_per_base_unit
-              FROM inventory_items
-             WHERE id = $1 AND tenant_id = $2
+              FROM inventory_item_outlets
+             WHERE inventory_item_id = $1 AND outlet_id = $2 AND tenant_id = $3
              LIMIT 1
             `,
-            [v["inventory_item_id"], tenantId],
+            [v["inventory_item_id"], count.outlet_id, tenantId],
           );
           const movementCost = Number(
             itemCost.rows[0]?.wavg_cost_per_base_unit ?? 0,
@@ -305,7 +309,7 @@ const stockCountRoutes: FastifyPluginAsync = async (fastify) => {
             `
             INSERT INTO inventory_movements (
               id, tenant_id, outlet_id, inventory_item_id,
-              occurred_at, kind, direction, qty, cost_at_movement, reason
+              occurred_at, movement_type, direction, qty, cost_at_movement, reason
             ) VALUES ($1, $2, $3, $4, now(), 'stock_count', $5, $6, $7, 'Stock count variance approval')
             `,
             [

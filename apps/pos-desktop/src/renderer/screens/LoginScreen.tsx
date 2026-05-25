@@ -37,7 +37,7 @@ export default function LoginScreen() {
   }, [selectedUser]);
 
   const handleLogin = useCallback(async (currentPin: string) => {
-    if (!selectedUser || currentPin.length < 4) return;
+    if (!selectedUser || currentPin.length !== 4) return;
     setIsLoading(true);
     setError("");
 
@@ -60,9 +60,9 @@ export default function LoginScreen() {
   }, [selectedUser, login, setOverlay]);
 
   const handlePinChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const val = e.target.value.replace(/\D/g, '').slice(0, 6);
+    const val = e.target.value.replace(/\D/g, '').slice(0, 4);
     setPin(val);
-    if (val.length >= 4) {
+    if (val.length === 4) {
       // Small timeout to allow the dot to render before freezing UI
       setTimeout(() => handleLogin(val), 50);
     }
@@ -148,13 +148,15 @@ export default function LoginScreen() {
 
               <div className="pin-display" onClick={() => inputRef.current?.focus()}>
                 {[0, 1, 2, 3].map((i) => (
-                  <div key={i} className={`pin-dot ${i < pin.length ? "filled" : ""}`} />
+                  <div key={i} className={`pin-dot ${i < pin.length ? 'filled' : ''}`} />
                 ))}
               </div>
 
               <input
                 ref={inputRef}
                 type="password"
+                inputMode="numeric"
+                maxLength={4}
                 className="pin-input-hidden"
                 value={pin}
                 onChange={handlePinChange}

@@ -8,10 +8,11 @@ import { clsx } from 'clsx';
 
 interface StockAdjustmentModalProps {
   item: any;
+  outletId: string;
   onClose: () => void;
 }
 
-export default function StockAdjustmentModal({ item, onClose }: StockAdjustmentModalProps) {
+export default function StockAdjustmentModal({ item, outletId, onClose }: StockAdjustmentModalProps) {
   const qc = useQueryClient();
   const [qty, setQty] = useState(0);
   const [kind, setKind] = useState('adjustment');
@@ -19,9 +20,10 @@ export default function StockAdjustmentModal({ item, onClose }: StockAdjustmentM
 
   const mutation = useMutation({
     mutationFn: () => apiClient.post(`/inventory/items/${item.id}/adjust`, {
+      outlet_id: outletId,
       qty,
-      kind,
-      reason
+      kind: kind === 'recount' ? 'adjustment' : kind,
+      reason,
     }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['inventory', 'stock'] });

@@ -24,12 +24,15 @@ import {
   signOverrideToken,
   signElevationToken,
   verifyPin,
+  hashPin,
+  hashPassword,
   writeAuditLog,
   isElevationTokenV2Enabled,
 } from "@pos/auth";
 import type { DrizzleDb } from "@pos/auth";
 import { randomUUID } from "crypto";
 import bcrypt from "bcrypt";
+
 
 /** Throw a 404 with no information about whether the resource exists in another tenant. */
 function notFoundOrForbidden(): never {
@@ -91,11 +94,31 @@ export default async function usersRoutes(fastify: FastifyInstance) {
       async (db) => {
         const rows = await db.execute(sql`
         SELECT u.id, u.full_name, u.email, u.phone, u.is_active, u.is_blocked, u.created_at,
-               array_agg(ur.role_key) FILTER (WHERE ur.role_key IS NOT NULL) as role_keys
+               COALESCE(array_agg(ur.role_key) FILTER (WHERE ur.role_key IS NOT NULL), '{}') as role_keys
         FROM users u
-        LEFT JOIN user_role_assignments ur ON u.id = ur.user_id AND ur.tenant_id = u.tenant_id
+        LEFT JOIN user_role_assignments ur ON u.id = ur.user_id 
+          AND ur.tenant_id = u.tenant_id 
+          AND ur.revoked_at IS NULL
+          ${q.outlet_id ? sql`AND (ur.outlet_id = ${q.outlet_id}::uuid OR ur.outlet_id IS NULL)` : sql``}
         WHERE u.tenant_id = ${tenantId}
+          AND u.deleted_at IS NULL
           ${q.is_active !== undefined ? sql`AND u.is_active = ${q.is_active}` : sql``}
+          ${q.search ? sql`AND (u.full_name ILIKE ${`%${q.search}%`} OR u.email ILIKE ${`%${q.search}%`} OR u.phone ILIKE ${`%${q.search}%`})` : sql``}
+          ${q.outlet_id ? sql`AND EXISTS (
+            SELECT 1 FROM user_role_assignments ur2
+            WHERE ur2.user_id = u.id
+              AND ur2.tenant_id = ${tenantId}
+              AND ur2.revoked_at IS NULL
+              AND (ur2.outlet_id = ${q.outlet_id}::uuid OR ur2.outlet_id IS NULL)
+          )` : sql``}
+          ${(q.role || q.role_key) ? sql`AND EXISTS (
+            SELECT 1 FROM user_role_assignments ur3
+            WHERE ur3.user_id = u.id
+              AND ur3.tenant_id = ${tenantId}
+              AND ur3.revoked_at IS NULL
+              AND ur3.role_key = ${q.role || q.role_key}
+              ${q.outlet_id ? sql`AND (ur3.outlet_id = ${q.outlet_id}::uuid OR ur3.outlet_id IS NULL)` : sql``}
+          )` : sql``}
         GROUP BY u.id
         ORDER BY u.full_name
         LIMIT ${q.limit}
@@ -116,17 +139,53 @@ export default async function usersRoutes(fastify: FastifyInstance) {
       outletScope,
       async (db) => {
         const newId = randomUUID();
-        const pinHash = body.pin ? await bcrypt.hash(body.pin, 12) : null;
+        const pinHash = body.pin ? await hashPin(body.pin) : null;
+        // Hash the dashboard/mobile login password (separate from POS PIN).
+        const passwordHash = body.password
+          ? await hashPassword(body.password)
+          : null;
+
+
         await db.execute(sql`
-        INSERT INTO users (id, tenant_id, full_name, email, phone, pin_hash, preferred_locale, is_active)
-        VALUES (${newId}, ${tenantId}, ${body.full_name}, ${body.email ?? null}, ${body.phone ?? null}, ${pinHash}, ${body.preferred_locale}, true)
-      `);
-        for (const roleKey of body.role_keys) {
-          await db.execute(sql`
-          INSERT INTO user_role_assignments (id, user_id, role_key, tenant_id)
-          VALUES (${randomUUID()}, ${newId}, ${roleKey}, ${tenantId})
+          INSERT INTO users (
+            id, tenant_id, full_name, display_name,
+            email, phone, password_hash, pin_hash,
+            preferred_locale, is_active
+          )
+          VALUES (
+            ${newId}, ${tenantId}, ${body.full_name}, ${body.display_name ?? null},
+            ${body.email ?? null}, ${body.phone ?? null}, ${passwordHash}, ${pinHash},
+            ${body.preferred_locale}, true
+          )
         `);
+
+        // Insert role assignments.
+        // When outlet_scope is a specific list of outlet UUIDs we create one
+        // assignment per role × outlet so per-outlet RLS can be applied later.
+        // When outlet_scope is "all" we omit outlet_id (NULL = no restriction).
+        const outletIds = Array.isArray(body.outlet_scope)
+          ? body.outlet_scope
+          : [];
+
+        if (outletIds.length > 0) {
+          for (const roleKey of body.role_keys) {
+            for (const outletId of outletIds) {
+              await db.execute(sql`
+                INSERT INTO user_role_assignments (id, user_id, role_key, tenant_id, outlet_id)
+                VALUES (${randomUUID()}, ${newId}, ${roleKey}, ${tenantId}, ${outletId})
+              `);
+            }
+          }
+        } else {
+          // outlet_scope = "all" — single assignment without outlet constraint
+          for (const roleKey of body.role_keys) {
+            await db.execute(sql`
+              INSERT INTO user_role_assignments (id, user_id, role_key, tenant_id)
+              VALUES (${randomUUID()}, ${newId}, ${roleKey}, ${tenantId})
+            `);
+          }
         }
+
         await audit(db, {
           tenantId,
           actorId: userId,
@@ -134,7 +193,12 @@ export default async function usersRoutes(fastify: FastifyInstance) {
           action: "user:create",
           resourceType: "user",
           resourceId: newId,
-          after: { full_name: body.full_name, role_keys: body.role_keys },
+          after: {
+            full_name: body.full_name,
+            display_name: body.display_name,
+            role_keys: body.role_keys,
+            outlet_scope: body.outlet_scope,
+          },
         });
         reply.code(201);
         return { id: newId };
@@ -209,7 +273,8 @@ export default async function usersRoutes(fastify: FastifyInstance) {
     const { tenantId, id: userId, roleKeys, outletScope } = request.authUser;
     const { id } = (request as any).params;
     const body = ResetPinSchema.parse(request.body);
-    const pinHash = await bcrypt.hash(body.new_pin, 12);
+    const pinHash = await hashPin(body.new_pin);
+
     return withTenant(
       tenantId,
       userId,

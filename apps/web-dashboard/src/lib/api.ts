@@ -68,8 +68,18 @@ export class DashboardApi {
   }
 
   // ── Inventory ──
-  getInventory(outletId: string) { return this.get('/inventory', { outlet_id: outletId }); }
-  getStockCounts(outletId: string) { return this.get('/inventory/stock-counts', { outlet_id: outletId }); }
+  getInventory(outletId: string) {
+    return this.get('/inventory/items', { outlet_id: outletId });
+  }
+  getAssignments(outletId: string) {
+    return this.get('/inventory/assignments', { outlet_id: outletId });
+  }
+  getStockCounts(outletId: string) {
+    return this.get('/inventory/stock-counts', { outlet_id: outletId });
+  }
+  getWasteLogs(outletId: string) {
+    return this.get('/inventory/waste', { outlet_id: outletId });
+  }
 
   // ── Audit ──
   getAuditEvents(params?: Record<string, unknown>) { return this.get('/compliance/audit', params); }

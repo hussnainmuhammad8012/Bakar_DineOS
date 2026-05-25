@@ -22,7 +22,7 @@ export default function AuditPage() {
     queryKey: ['audit-logs', page, moduleFilter, clientId],
     queryFn: () =>
       api.get<{ data: any[]; total: number; page: number }>(
-        `/audit?page=${page}&limit=50${moduleFilter ? `&module=${moduleFilter}` : ''}${clientId ? `&clientId=${clientId}` : ''}`
+        `/audit-logs?page=${page}&limit=50${moduleFilter ? `&module=${moduleFilter}` : ''}${clientId ? `&client_id=${clientId}` : ''}`
       ),
     placeholderData: (prev) => prev,
   });
@@ -94,7 +94,7 @@ export default function AuditPage() {
                       {new Date(log.occurred_at).toLocaleString('en-PK')}
                     </td>
                     <td className="px-5 py-2.5 text-xs text-slate-400 max-w-[140px] truncate">
-                      {log.client_name || log.client_id?.slice(0, 8) || '—'}
+                      {log.client_name || log.tenant_id?.slice(0, 8) || '—'}
                     </td>
                     <td className="px-5 py-2.5">
                       <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${MODULE_COLORS[log.module] ?? 'bg-slate-700 text-slate-400'}`}>

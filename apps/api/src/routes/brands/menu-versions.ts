@@ -42,6 +42,13 @@ export default async function menuVersionsRoutes(fastify: FastifyInstance) {
     const { brandId } = (request as any).params;
 
     return withTenant(tenantId, userId, roleKeys[0]!, outletScope, async (db) => {
+      const brandCheck = await db.execute(sql`
+        SELECT id FROM brands WHERE id = ${brandId} AND tenant_id = ${tenantId}
+      `);
+      if (brandCheck.rows.length === 0) {
+        throw { statusCode: 404, message: 'Brand not found' };
+      }
+
       const result = await db.execute(sql`
         SELECT 
           id,
@@ -56,7 +63,7 @@ export default async function menuVersionsRoutes(fastify: FastifyInstance) {
           created_at,
           updated_at
         FROM menu_versions
-        WHERE brand_id = ${brandId}
+        WHERE brand_id = ${brandId} AND tenant_id = ${tenantId}
         ORDER BY version_number DESC
       `);
 
@@ -70,6 +77,13 @@ export default async function menuVersionsRoutes(fastify: FastifyInstance) {
     const { brandId, versionId } = (request as any).params;
 
     return withTenant(tenantId, userId, roleKeys[0]!, outletScope, async (db) => {
+      const brandCheck = await db.execute(sql`
+        SELECT id FROM brands WHERE id = ${brandId} AND tenant_id = ${tenantId}
+      `);
+      if (brandCheck.rows.length === 0) {
+        throw { statusCode: 404, message: 'Brand not found' };
+      }
+
       const result = await db.execute(sql`
         SELECT 
           id,
@@ -85,7 +99,7 @@ export default async function menuVersionsRoutes(fastify: FastifyInstance) {
           created_at,
           updated_at
         FROM menu_versions
-        WHERE id = ${versionId} AND brand_id = ${brandId}
+        WHERE id = ${versionId} AND brand_id = ${brandId} AND tenant_id = ${tenantId}
       `);
 
       if (result.rows.length === 0) {
@@ -102,6 +116,13 @@ export default async function menuVersionsRoutes(fastify: FastifyInstance) {
     const { brandId } = (request as any).params;
 
     return withTenant(tenantId, userId, roleKeys[0]!, outletScope, async (db) => {
+      const brandCheck = await db.execute(sql`
+        SELECT id FROM brands WHERE id = ${brandId} AND tenant_id = ${tenantId}
+      `);
+      if (brandCheck.rows.length === 0) {
+        throw { statusCode: 404, message: 'Brand not found' };
+      }
+
       const result = await db.execute(sql`
         SELECT 
           id,
@@ -113,7 +134,7 @@ export default async function menuVersionsRoutes(fastify: FastifyInstance) {
           created_at,
           updated_at
         FROM menu_versions
-        WHERE brand_id = ${brandId} AND status = 'draft'
+        WHERE brand_id = ${brandId} AND status = 'draft' AND tenant_id = ${tenantId}
         LIMIT 1
       `);
 
@@ -148,7 +169,7 @@ export default async function menuVersionsRoutes(fastify: FastifyInstance) {
             created_at,
             updated_at
           FROM menu_versions
-          WHERE id = ${draftId}
+          WHERE id = ${draftId} AND tenant_id = ${tenantId}
         `);
 
         return { data: newDraft.rows[0] };
@@ -170,11 +191,18 @@ export default async function menuVersionsRoutes(fastify: FastifyInstance) {
     }
 
     return withTenant(tenantId, userId, roleKeys[0]!, outletScope, async (db) => {
+      const brandCheck = await db.execute(sql`
+        SELECT id FROM brands WHERE id = ${brandId} AND tenant_id = ${tenantId}
+      `);
+      if (brandCheck.rows.length === 0) {
+        throw { statusCode: 404, message: 'Brand not found' };
+      }
+
       // Get current draft
       const draftResult = await db.execute(sql`
         SELECT id, snapshot_json
         FROM menu_versions
-        WHERE brand_id = ${brandId} AND status = 'draft'
+        WHERE brand_id = ${brandId} AND status = 'draft' AND tenant_id = ${tenantId}
         LIMIT 1
       `);
 
@@ -201,7 +229,7 @@ export default async function menuVersionsRoutes(fastify: FastifyInstance) {
         SET 
           snapshot_json = ${JSON.stringify(updatedSnapshot)}::jsonb,
           updated_at = now()
-        WHERE id = ${draft.id}
+        WHERE id = ${draft.id} AND tenant_id = ${tenantId}
       `);
 
       return { success: true, draftId: draft.id };
@@ -220,11 +248,18 @@ export default async function menuVersionsRoutes(fastify: FastifyInstance) {
     }
 
     return withTenant(tenantId, userId, roleKeys[0]!, outletScope, async (db) => {
+      const brandCheck = await db.execute(sql`
+        SELECT id FROM brands WHERE id = ${brandId} AND tenant_id = ${tenantId}
+      `);
+      if (brandCheck.rows.length === 0) {
+        throw { statusCode: 404, message: 'Brand not found' };
+      }
+
       // Get current draft
       const draftResult = await db.execute(sql`
         SELECT id, snapshot_json, version_number
         FROM menu_versions
-        WHERE brand_id = ${brandId} AND status = 'draft'
+        WHERE brand_id = ${brandId} AND status = 'draft' AND tenant_id = ${tenantId}
         LIMIT 1
       `);
 
@@ -252,7 +287,7 @@ export default async function menuVersionsRoutes(fastify: FastifyInstance) {
       const maxVersionResult = await db.execute(sql`
         SELECT COALESCE(MAX(version_number), 0) as max_version
         FROM menu_versions
-        WHERE brand_id = ${brandId} AND status = 'published'
+        WHERE brand_id = ${brandId} AND status = 'published' AND tenant_id = ${tenantId}
       `);
       const nextVersion = ((maxVersionResult.rows[0] as any).max_version || 0) + 1;
 
@@ -260,7 +295,7 @@ export default async function menuVersionsRoutes(fastify: FastifyInstance) {
       await db.execute(sql`
         UPDATE menu_versions
         SET is_active = false
-        WHERE brand_id = ${brandId} AND status = 'published'
+        WHERE brand_id = ${brandId} AND status = 'published' AND tenant_id = ${tenantId}
       `);
 
       // Update draft to published
@@ -275,7 +310,7 @@ export default async function menuVersionsRoutes(fastify: FastifyInstance) {
           published_by = ${userId},
           is_active = true,
           updated_at = now()
-        WHERE id = ${draft.id}
+        WHERE id = ${draft.id} AND tenant_id = ${tenantId}
       `);
 
       // Audit log
@@ -331,11 +366,18 @@ export default async function menuVersionsRoutes(fastify: FastifyInstance) {
     }
 
     return withTenant(tenantId, userId, roleKeys[0]!, outletScope, async (db) => {
+      const brandCheck = await db.execute(sql`
+        SELECT id FROM brands WHERE id = ${brandId} AND tenant_id = ${tenantId}
+      `);
+      if (brandCheck.rows.length === 0) {
+        throw { statusCode: 404, message: 'Brand not found' };
+      }
+
       // Verify version exists and belongs to brand
       const versionResult = await db.execute(sql`
         SELECT id, version_number, label
         FROM menu_versions
-        WHERE id = ${versionId} AND brand_id = ${brandId} AND status = 'published'
+        WHERE id = ${versionId} AND brand_id = ${brandId} AND status = 'published' AND tenant_id = ${tenantId}
       `);
 
       if (versionResult.rows.length === 0) {
@@ -348,7 +390,7 @@ export default async function menuVersionsRoutes(fastify: FastifyInstance) {
       const outletsResult = await db.execute(sql`
         SELECT id, brand_id
         FROM outlets
-        WHERE id = ANY(${body.outletIds}::uuid[])
+        WHERE id = ANY(${body.outletIds}::uuid[]) AND tenant_id = ${tenantId}
       `);
 
       const invalidOutlets = (outletsResult.rows as any[]).filter(
@@ -434,6 +476,13 @@ export default async function menuVersionsRoutes(fastify: FastifyInstance) {
     if (cached) return { data: cached };
 
     return withTenant(tenantId, userId, roleKeys[0]!, outletScope, async (db) => {
+      const brandCheck = await db.execute(sql`
+        SELECT id FROM brands WHERE id = ${brandId} AND tenant_id = ${tenantId}
+      `);
+      if (brandCheck.rows.length === 0) {
+        throw { statusCode: 404, message: 'Brand not found' };
+      }
+
       const result = await db.execute(sql`
         SELECT 
           mv.id,
@@ -446,9 +495,9 @@ export default async function menuVersionsRoutes(fastify: FastifyInstance) {
           u.name as published_by_name,
           COUNT(DISTINCT o.id) as outlet_count
         FROM menu_versions mv
-        LEFT JOIN users u ON mv.published_by = u.id
-        LEFT JOIN outlets o ON o.current_menu_version_id = mv.id
-        WHERE mv.brand_id = ${brandId} AND mv.status = 'published'
+        LEFT JOIN users u ON mv.published_by = u.id AND u.tenant_id = ${tenantId}
+        LEFT JOIN outlets o ON o.current_menu_version_id = mv.id AND o.tenant_id = ${tenantId}
+        WHERE mv.brand_id = ${brandId} AND mv.status = 'published' AND mv.tenant_id = ${tenantId}
         GROUP BY mv.id, mv.version_number, mv.label, mv.status, mv.published_at, mv.published_by, mv.is_active, u.name
         ORDER BY mv.version_number DESC
       `);
@@ -472,11 +521,18 @@ export default async function menuVersionsRoutes(fastify: FastifyInstance) {
     }
 
     return withTenant(tenantId, userId, roleKeys[0]!, outletScope, async (db) => {
+      const brandCheck = await db.execute(sql`
+        SELECT id FROM brands WHERE id = ${brandId} AND tenant_id = ${tenantId}
+      `);
+      if (brandCheck.rows.length === 0) {
+        throw { statusCode: 404, message: 'Brand not found' };
+      }
+
       // Get the version to rollback to
       const versionResult = await db.execute(sql`
         SELECT id, version_number, label, snapshot_json, snapshot_hash
         FROM menu_versions
-        WHERE id = ${versionId} AND brand_id = ${brandId} AND status = 'published'
+        WHERE id = ${versionId} AND brand_id = ${brandId} AND status = 'published' AND tenant_id = ${tenantId}
       `);
 
       if (versionResult.rows.length === 0) {
@@ -489,14 +545,15 @@ export default async function menuVersionsRoutes(fastify: FastifyInstance) {
       const activeOrdersResult = await db.execute(sql`
         SELECT COUNT(*) as count
         FROM orders o
-        JOIN outlets out ON o.outlet_id = out.id
+        JOIN outlets out ON o.outlet_id = out.id AND out.tenant_id = ${tenantId}
         WHERE out.brand_id = ${brandId}
           AND o.status IN ('pending', 'confirmed', 'preparing')
           AND o.menu_version_id = (
             SELECT id FROM menu_versions 
-            WHERE brand_id = ${brandId} AND is_active = true 
+            WHERE brand_id = ${brandId} AND is_active = true AND tenant_id = ${tenantId}
             LIMIT 1
           )
+          AND o.tenant_id = ${tenantId}
       `);
 
       const activeOrderCount = (activeOrdersResult.rows[0] as any).count;
@@ -513,7 +570,7 @@ export default async function menuVersionsRoutes(fastify: FastifyInstance) {
       const maxVersionResult = await db.execute(sql`
         SELECT COALESCE(MAX(version_number), 0) as max_version
         FROM menu_versions
-        WHERE brand_id = ${brandId} AND status = 'published'
+        WHERE brand_id = ${brandId} AND status = 'published' AND tenant_id = ${tenantId}
       `);
       const nextVersion = ((maxVersionResult.rows[0] as any).max_version || 0) + 1;
 
@@ -521,7 +578,7 @@ export default async function menuVersionsRoutes(fastify: FastifyInstance) {
       await db.execute(sql`
         UPDATE menu_versions
         SET is_active = false
-        WHERE brand_id = ${brandId} AND status = 'published'
+        WHERE brand_id = ${brandId} AND status = 'published' AND tenant_id = ${tenantId}
       `);
 
       // Create new version with same content

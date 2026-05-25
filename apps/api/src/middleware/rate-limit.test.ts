@@ -53,7 +53,7 @@ describe('Rate Limit Middleware', () => {
     expect(response.headers['x-ratelimit-limit']).toBe('100'); // read limit
     expect(response.headers['x-ratelimit-remaining']).toBe('99');
     expect(mockEval).toHaveBeenCalledTimes(1);
-    expect(mockEval.mock.calls[0][2]).toBe('rlflx:read:192.168.1.1');
+    expect(mockEval.mock.calls[0]?.[2]).toBe('rlflx:read:192.168.1.1');
   });
 
   it('blocks request when over the auth limit', async () => {
@@ -69,7 +69,7 @@ describe('Rate Limit Middleware', () => {
     expect(response.statusCode).toBe(429);
     expect(response.headers['retry-after']).toBe('30');
     expect(JSON.parse(response.payload).error).toBe('rate_limit_exceeded');
-    expect(mockEval.mock.calls[0][2]).toBe('rlflx:auth:192.168.1.1');
+    expect(mockEval.mock.calls[0]?.[2]).toBe('rlflx:auth:192.168.1.1');
   });
 
   it('differentiates between read and write limits', async () => {
@@ -105,8 +105,8 @@ describe('Rate Limit Middleware', () => {
     expect(JSON.parse(response.payload).error).toBe('tenant_rate_limit_exceeded');
     
     expect(mockEval).toHaveBeenCalledTimes(2);
-    expect(mockEval.mock.calls[0][2]).toBe('rlflx:read:192.168.1.1');
-    expect(mockEval.mock.calls[1][2]).toBe('rlflx:tenant:tenant-123');
+    expect(mockEval.mock.calls[0]?.[2]).toBe('rlflx:read:192.168.1.1');
+    expect(mockEval.mock.calls[1]?.[2]).toBe('rlflx:tenant:tenant-123');
   });
 
   it('uses x-device-id for sync push rate limit', async () => {
@@ -121,6 +121,6 @@ describe('Rate Limit Middleware', () => {
 
     expect(response.statusCode).toBe(200);
     expect(response.headers['x-ratelimit-limit']).toBe('60');
-    expect(mockEval.mock.calls[0][2]).toBe('rlflx:sync:device-abc');
+    expect(mockEval.mock.calls[0]?.[2]).toBe('rlflx:sync:device-abc');
   });
 });

@@ -84,7 +84,10 @@ import {
 
 // ── Inventory ───────────────────────────────────────────────────────────────
 import {
-  inventoryItems, inventoryBatches, inventoryMovements,
+  inventoryItems,
+  inventoryItemOutlets,
+  inventoryBatches,
+  inventoryMovements,
   recipes, recipeIngredients, suppliers, supplierStalls,
   purchaseOrders, purchaseOrderItems, vendorPayments,
   stockAdjustments, wasteLogs,
@@ -413,8 +416,16 @@ export const ridersRelations = relations(riders, ({ many }) => ({
 // ── inventory ───────────────────────────────────────────────────────────────
 export const inventoryItemsRelations = relations(inventoryItems, ({ one, many }) => ({
   supplier: one(suppliers, { fields: [inventoryItems.supplierId], references: [suppliers.id] }),
+  outletBalances: many(inventoryItemOutlets),
   batches: many(inventoryBatches),
   movements: many(inventoryMovements),
+}));
+
+export const inventoryItemOutletsRelations = relations(inventoryItemOutlets, ({ one }) => ({
+  inventoryItem: one(inventoryItems, {
+    fields: [inventoryItemOutlets.inventoryItemId],
+    references: [inventoryItems.id],
+  }),
 }));
 
 export const recipesRelations = relations(recipes, ({ one, many }) => ({

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { signAccessToken, verifyAccessToken, signOverrideToken, JwtContext } from './jwt.ts';
+import { signAccessToken, verifyAccessToken, signOverrideToken } from './jwt.ts';
 import jwt from 'jsonwebtoken';
 
 describe('JWT Utils', () => {

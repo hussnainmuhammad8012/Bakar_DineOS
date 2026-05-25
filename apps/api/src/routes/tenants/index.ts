@@ -8,14 +8,14 @@ export default async function tenantsRoutes(fastify: FastifyInstance) {
   });
 
   // GET /api/v1/tenants/settings
-  fastify.get("/settings", async (request: FastifyRequest) => {
+  fastify.get("/settings", async (request: FastifyRequest, reply) => {
     const tenantId: string | undefined =
       (request as any).authUser?.tenantId ??
       (request as any).user?.tenant_id ??
       (request as any).user?.tenantId;
 
     if (!tenantId) {
-      return { error: "UNAUTHORIZED", message: "No tenant context" };
+      return reply.code(401).send({ error: "UNAUTHORIZED", message: "No tenant context" });
     }
 
     const pool = getPool();
@@ -37,14 +37,14 @@ export default async function tenantsRoutes(fastify: FastifyInstance) {
   });
 
   // PATCH /api/v1/tenants/settings
-  fastify.patch("/settings", async (request: FastifyRequest) => {
+  fastify.patch("/settings", async (request: FastifyRequest, reply) => {
     const tenantId: string | undefined =
       (request as any).authUser?.tenantId ??
       (request as any).user?.tenant_id ??
       (request as any).user?.tenantId;
 
     if (!tenantId) {
-      throw new Error("Unauthorized: No tenant context found in request");
+      return reply.code(401).send({ error: "UNAUTHORIZED", message: "No tenant context" });
     }
 
     const body = request.body as any;

@@ -36,8 +36,9 @@ export const registerTransferRoutes: FastifyPluginAsync = async (fastify) => {
       for (const item of body.items) {
         // Snapshot sender WAC at creation time
         const wacRes = await client.query(
-          `SELECT wavg_cost_per_base_unit FROM inventory_items WHERE id = $1 AND tenant_id = $2 LIMIT 1`,
-          [item.inventory_item_id, tenantId],
+          `SELECT wavg_cost_per_base_unit FROM inventory_item_outlets
+           WHERE inventory_item_id = $1 AND outlet_id = $2 AND tenant_id = $3 AND is_active = true LIMIT 1`,
+          [item.inventory_item_id, body.from_outlet_id, tenantId],
         );
         const wac = Number((wacRes.rows[0] as any)?.wavg_cost_per_base_unit ?? 0);
 
@@ -110,11 +111,10 @@ export const registerTransferRoutes: FastifyPluginAsync = async (fastify) => {
         const wac = Number(line.dispatched_wac);
         wacSnapshot[itemId] = wac;
 
-        // Duct sender stock
         await client.query(
-          `UPDATE inventory_items SET current_stock = current_stock - $1, updated_at = now()
-           WHERE id = $2 AND tenant_id = $3`,
-          [qty, itemId, tenantId],
+          `UPDATE inventory_item_outlets SET current_stock = current_stock - $1, updated_at = now()
+           WHERE inventory_item_id = $2 AND outlet_id = $3 AND tenant_id = $4 AND is_active = true`,
+          [qty, itemId, transfer.from_outlet_id, tenantId],
         );
 
         await client.query(
@@ -214,7 +214,7 @@ export const registerTransferRoutes: FastifyPluginAsync = async (fastify) => {
 
         await client.query(
           `UPDATE stock_transfer_lines
-           SET received_qty = $1, discrepancy_qty = $2, updated_at = now()
+           SET received_qty = $1, discrepancy_qty = $2
            WHERE id = $3 AND tenant_id = $4`,
           [receivedQty, discrepancy, rl.line_id, tenantId],
         );
@@ -233,9 +233,9 @@ export const registerTransferRoutes: FastifyPluginAsync = async (fastify) => {
         // Ingest into receiver at sender WAC
         if (receivedQty > 0) {
           await client.query(
-            `UPDATE inventory_items SET current_stock = current_stock + $1, updated_at = now()
-             WHERE id = $2 AND tenant_id = $3`,
-            [receivedQty, itemId, tenantId],
+            `UPDATE inventory_item_outlets SET current_stock = current_stock + $1, updated_at = now()
+             WHERE inventory_item_id = $2 AND outlet_id = $3 AND tenant_id = $4 AND is_active = true`,
+            [receivedQty, itemId, transfer.to_outlet_id, tenantId],
           );
 
           await client.query(

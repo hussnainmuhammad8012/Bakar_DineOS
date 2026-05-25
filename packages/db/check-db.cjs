@@ -1,8 +1,10 @@
 const { Client } = require('pg');
 const client = new Client('postgres://pos:dev@localhost:5432/pos');
 client.connect().then(async () => {
-  const res = await client.query(`SELECT proname FROM pg_proc WHERE proname = '_apply_tenant_rls'`);
-  console.log('Functions:', res.rows);
-  const mig = await client.query(`SELECT * FROM drizzle.__drizzle_migrations`);
-  console.log('Migrations:', mig.rows.map(r => r.file));
+  const columns = await client.query(`
+    SELECT column_name, data_type
+    FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'theme_configs'
+  `);
+  console.log('Columns of theme_configs:', columns.rows);
 }).finally(() => client.end());

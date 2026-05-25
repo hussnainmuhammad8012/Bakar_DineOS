@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import {
   LayoutDashboard, ShoppingCart, UtensilsCrossed, Users,
   BarChart3, Settings, PackageSearch, Shield, Star, MessageSquare,
-  ChevronLeft,
+  ChevronLeft, ChefHat,
 } from 'lucide-react';
 import { clsx } from 'clsx';
 import { useState } from 'react';
@@ -24,6 +24,7 @@ const navItems: NavItem[] = [
   { href: '/',           icon: LayoutDashboard, label: 'Dashboard',    roles: ['owner','admin','outlet_manager','manager','accountant','auditor','store_keeper','inventory','brand_hq','brand_manager'] },
   { href: '/orders',     icon: ShoppingCart,     label: 'Orders',       roles: ['owner','admin','outlet_manager','manager','brand_hq','brand_manager'] },
   { href: '/menu',       icon: UtensilsCrossed,  label: 'Menu',         roles: ['owner','admin','outlet_manager','manager','brand_hq','brand_manager'] },
+  { href: '/recipes',    icon: ChefHat,          label: 'Recipes',      roles: ['owner','admin','outlet_manager','manager','brand_hq','brand_manager'] },
   { href: '/users',      icon: Users,            label: 'Users',        roles: ['owner','admin','outlet_manager','manager'] },
   { href: '/reports',    icon: BarChart3,        label: 'Reports',      roles: ['owner','admin','outlet_manager','manager','accountant','auditor','brand_hq','brand_manager'] },
   { href: '/inventory',  icon: PackageSearch,    label: 'Inventory',    roles: ['owner','admin','outlet_manager','manager','store_keeper','inventory','brand_hq','brand_manager'] },

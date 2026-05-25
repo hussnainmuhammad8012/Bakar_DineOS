@@ -8,7 +8,7 @@
  * Lockout:   5 consecutive failures → pin_locked_until = now() + lockout_minutes.
  * Verification always uses crypto.timingSafeEqual after bcrypt compare.
  */
-import { hash, compare } from 'bcrypt';
+import { hash, compare } from 'bcryptjs';
 import { timingSafeEqual, createHash } from 'crypto';
 
 const PASSWORD_COST = 12;
@@ -39,16 +39,24 @@ export async function hashPassword(plaintext: string): Promise<string> {
 /**
  * Verify a password against a stored hash.
  * Constant-time comparison to prevent timing attacks.
+ * Supports fallback to unpeppered verification for legacy/seed hashes.
  */
 export async function verifyPassword(plaintext: string, storedHash: string): Promise<boolean> {
   const pepper = getPepper();
 
   // Extract key_id prefix if present
   const colonIndex = storedHash.indexOf(':');
-  const actualHash = colonIndex > -1 ? storedHash.slice(colonIndex + 1) : storedHash;
+  const hasPrefix = colonIndex > -1;
+  const actualHash = hasPrefix ? storedHash.slice(colonIndex + 1) : storedHash;
 
-  const peppered = plaintext + pepper;
-  const isMatch = await compare(peppered, actualHash);
+  let isMatch = false;
+  if (hasPrefix) {
+    const peppered = plaintext + pepper;
+    isMatch = await compare(peppered, actualHash);
+  } else {
+    // Legacy / unpeppered hash
+    isMatch = await compare(plaintext, actualHash);
+  }
 
   // Extra timing-safe check on the boolean result
   // This prevents any micro-timing leak from the bcrypt compare itself
@@ -58,7 +66,7 @@ export async function verifyPassword(plaintext: string, storedHash: string): Pro
 }
 
 /**
- * Hash a POS user PIN (4-6 digit).
+ * Hash a POS user PIN (exactly 4 digits).
  */
 export async function hashPin(pin: string): Promise<string> {
   const pepper = getPepper();
@@ -70,14 +78,22 @@ export async function hashPin(pin: string): Promise<string> {
 
 /**
  * Verify a POS user PIN against a stored hash.
+ * Supports fallback to unpeppered verification for legacy/seed hashes.
  */
 export async function verifyPin(pin: string, storedHash: string): Promise<boolean> {
   const pepper = getPepper();
   const colonIndex = storedHash.indexOf(':');
-  const actualHash = colonIndex > -1 ? storedHash.slice(colonIndex + 1) : storedHash;
+  const hasPrefix = colonIndex > -1;
+  const actualHash = hasPrefix ? storedHash.slice(colonIndex + 1) : storedHash;
 
-  const peppered = pin + pepper;
-  const isMatch = await compare(peppered, actualHash);
+  let isMatch = false;
+  if (hasPrefix) {
+    const peppered = pin + pepper;
+    isMatch = await compare(peppered, actualHash);
+  } else {
+    // Legacy / unpeppered hash
+    isMatch = await compare(pin, actualHash);
+  }
 
   const a = Buffer.alloc(1, isMatch ? 1 : 0);
   const b = Buffer.alloc(1, 1);

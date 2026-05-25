@@ -44,18 +44,20 @@ export const inventoryStock: Report<ItemFilters, Row> = {
     // Current stock is an absolute state, filter by outlet if applicable
     const { rows } = await ctx.pool.query<Row>(`
       SELECT
-        sku,
-        name AS display_name,
-        'raw' AS kind,
-        current_stock::numeric,
-        unit AS base_unit,
-        cost_per_unit::numeric AS wavg_cost,
-        (current_stock * cost_per_unit)::numeric AS stock_value,
-        reorder_point::numeric
-      FROM inventory_items
-      WHERE tenant_id = $1
-        AND (outlet_id IS NULL OR outlet_id = ANY($2))
-      ORDER BY name ASC
+        ii.sku,
+        ii.display_name,
+        ii.kind,
+        io.current_stock::numeric AS current_stock,
+        ii.base_unit,
+        io.wavg_cost_per_base_unit::numeric AS wavg_cost,
+        (io.current_stock * io.wavg_cost_per_base_unit)::numeric AS stock_value,
+        io.reorder_point::numeric AS reorder_point
+      FROM inventory_item_outlets io
+      JOIN inventory_items ii ON ii.id = io.inventory_item_id AND ii.tenant_id = io.tenant_id
+      WHERE io.tenant_id = $1
+        AND io.outlet_id = ANY($2)
+        AND io.is_active = true
+      ORDER BY ii.display_name ASC
     `, [ctx.tenant_id, outlets]);
 
     const numericRows = rows.map(r => ({

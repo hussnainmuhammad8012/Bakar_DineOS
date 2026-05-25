@@ -1,0 +1,6 @@
+Our multi-tenant architecture enforces strict data isolation through a combination of identity-scoped requests, database transaction wrappers, and PostgreSQL Row-Level Security (RLS):
+
+1. **JWT Auth Boundary**: The authentication middleware ([auth.ts](file:///d:/Bakar_DineOS/apps/api/src/middleware/auth.ts)) extracts the `tenantId` and `outletScope` from incoming request JWTs.
+2. **PostgreSQL Session Context**: Every tenant query runs inside the `withTenant()` transaction wrapper defined in [client.ts](file:///d:/Bakar_DineOS/packages/db/src/client.ts), setting session parameters like `app.current_tenant_id` and switching the role to `pos_app`.
+3. **Database RLS Policies**: Database-level policies (managed via [policies.ts](file:///d:/Bakar_DineOS/packages/db/src/rls/policies.ts)) automatically filter and restrict SELECT, INSERT, UPDATE, and DELETE actions to only rows matching the active `app.current_tenant_id` value.
+4. **Explicit Route Filtering**: As a defense-in-depth practice, route handlers (e.g., [brands/index.ts](file:///d:/Bakar_DineOS/apps/api/src/routes/brands/index.ts) and [outlets/index.ts](file:///d:/Bakar_DineOS/apps/api/src/routes/outlets/index.ts)) explicitly include `tenant_id = ${tenantId}` in all SQL where-clauses.

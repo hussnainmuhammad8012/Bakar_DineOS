@@ -32,7 +32,7 @@ export default function BusinessDayScreen() {
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && managerPin.length >= 4) handleStart();
+    if (e.key === 'Enter' && managerPin.length === 4) handleStart();
   };
 
   return (
@@ -89,9 +89,9 @@ export default function BusinessDayScreen() {
             <input
               type="password"
               value={managerPin}
-              onChange={e => setManagerPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
+              onChange={e => setManagerPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
               onKeyDown={handleKeyDown}
-              maxLength={6}
+              maxLength={4}
               autoFocus
               placeholder="••••"
               style={{

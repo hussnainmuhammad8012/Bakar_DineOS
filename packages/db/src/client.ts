@@ -112,6 +112,7 @@ export async function withTenant<T>(
     await client.query('BEGIN');
 
     // SET LOCAL is transaction-scoped — safe under PgBouncer transaction mode.
+    await client.query(`SET LOCAL ROLE pos_app`);
     await client.query(`SET LOCAL app.current_tenant_id = '${tenantId}'`);
     await client.query(`SET LOCAL app.current_user_id   = '${userId}'`);
     await client.query(`SET LOCAL "app.current_role" = '${role}'`);
@@ -170,6 +171,7 @@ export async function withSuperadmin<T>(
 
   try {
     await client.query('BEGIN');
+    await client.query(`SET LOCAL ROLE pos_superadmin`);
     await client.query(`SET LOCAL app.current_user_id   = '${superadminId}'`);
     await client.query(`SET LOCAL app.is_superadmin     = 'true'`);
     await client.query(`SET LOCAL app.current_tenant_id = ''`);

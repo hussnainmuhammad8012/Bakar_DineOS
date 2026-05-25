@@ -28,6 +28,12 @@ vi.mock('./redis.ts', () => ({
     setex: vi.fn(),
     on: vi.fn(),
     defineCommand: vi.fn(),
+    rateLimit: vi.fn().mockImplementation((...args) => {
+      const cb = args[args.length - 1];
+      if (typeof cb === 'function') {
+        cb(null, [1, 60000, false]);
+      }
+    }),
   }),
   closeRedis: vi.fn().mockResolvedValue(undefined)
 }));

@@ -44,7 +44,7 @@ export default async function outletMenuVersionsRoutes(fastify: FastifyInstance)
       const outletResult = await db.execute(sql`
         SELECT brand_id, current_menu_version_id
         FROM outlets
-        WHERE id = ${outletId}
+        WHERE id = ${outletId} AND tenant_id = ${tenantId}
       `);
 
       if (outletResult.rows.length === 0) {
@@ -64,9 +64,10 @@ export default async function outletMenuVersionsRoutes(fastify: FastifyInstance)
           is_active,
           u.name as published_by_name
         FROM menu_versions mv
-        LEFT JOIN users u ON mv.published_by = u.id
+        LEFT JOIN users u ON mv.published_by = u.id AND u.tenant_id = ${tenantId}
         WHERE mv.brand_id = ${outlet.brand_id} 
           AND mv.status = 'published'
+          AND mv.tenant_id = ${tenantId}
         ORDER BY mv.version_number DESC
       `);
 
@@ -95,7 +96,7 @@ export default async function outletMenuVersionsRoutes(fastify: FastifyInstance)
       const outletResult = await db.execute(sql`
         SELECT brand_id, current_menu_version_id
         FROM outlets
-        WHERE id = ${outletId}
+        WHERE id = ${outletId} AND tenant_id = ${tenantId}
       `);
 
       if (outletResult.rows.length === 0) {
@@ -108,7 +109,7 @@ export default async function outletMenuVersionsRoutes(fastify: FastifyInstance)
       const versionResult = await db.execute(sql`
         SELECT id, brand_id, version_number, label, snapshot_json
         FROM menu_versions
-        WHERE id = ${body.versionId} AND status = 'published'
+        WHERE id = ${body.versionId} AND status = 'published' AND tenant_id = ${tenantId}
       `);
 
       if (versionResult.rows.length === 0) {
@@ -128,7 +129,7 @@ export default async function outletMenuVersionsRoutes(fastify: FastifyInstance)
         const currentVersionResult = await db.execute(sql`
           SELECT snapshot_json
           FROM menu_versions
-          WHERE id = ${outlet.current_menu_version_id}
+          WHERE id = ${outlet.current_menu_version_id} AND tenant_id = ${tenantId}
         `);
         if (currentVersionResult.rows.length > 0) {
           currentSnapshot = (currentVersionResult.rows[0] as any).snapshot_json;
@@ -146,7 +147,7 @@ export default async function outletMenuVersionsRoutes(fastify: FastifyInstance)
           override_price_pkr,
           is_available
         FROM outlet_menu_overrides
-        WHERE outlet_id = ${outletId}
+        WHERE outlet_id = ${outletId} AND tenant_id = ${tenantId}
       `);
 
       const existingOverrides = overridesResult.rows as any[];
@@ -163,7 +164,7 @@ export default async function outletMenuVersionsRoutes(fastify: FastifyInstance)
         const orphanedIds = orphanedOverrides.map((o) => o.overrideId);
         await db.execute(sql`
           DELETE FROM outlet_menu_overrides
-          WHERE id = ANY(${orphanedIds}::uuid[])
+          WHERE id = ANY(${orphanedIds}::uuid[]) AND tenant_id = ${tenantId}
         `);
       }
 
@@ -171,7 +172,7 @@ export default async function outletMenuVersionsRoutes(fastify: FastifyInstance)
       await db.execute(sql`
         UPDATE outlets
         SET current_menu_version_id = ${body.versionId}, updated_at = now()
-        WHERE id = ${outletId}
+        WHERE id = ${outletId} AND tenant_id = ${tenantId}
       `);
 
       // Mark notification as read if exists
@@ -181,6 +182,7 @@ export default async function outletMenuVersionsRoutes(fastify: FastifyInstance)
         WHERE outlet_id = ${outletId}
           AND type = 'menu_version_available'
           AND data->>'versionId' = ${body.versionId}
+          AND tenant_id = ${tenantId}
       `);
 
       // Audit log
@@ -244,6 +246,14 @@ export default async function outletMenuVersionsRoutes(fastify: FastifyInstance)
     const { outletId } = (request as any).params;
 
     return withTenant(tenantId, userId, roleKeys[0]!, outletScope, async (db) => {
+      // Verify outlet belongs to tenant
+      const outletCheck = await db.execute(sql`
+        SELECT id FROM outlets WHERE id = ${outletId} AND tenant_id = ${tenantId}
+      `);
+      if (outletCheck.rows.length === 0) {
+        throw { statusCode: 404, message: 'Outlet not found' };
+      }
+
       const result = await db.execute(sql`
         SELECT 
           omo.id,
@@ -255,9 +265,9 @@ export default async function outletMenuVersionsRoutes(fastify: FastifyInstance)
           mi.name as item_name,
           iv.name as variant_name
         FROM outlet_menu_overrides omo
-        JOIN menu_items mi ON omo.menu_item_id = mi.id
-        LEFT JOIN item_variants iv ON omo.variant_id = iv.id
-        WHERE omo.outlet_id = ${outletId}
+        JOIN menu_items mi ON omo.menu_item_id = mi.id AND mi.tenant_id = ${tenantId}
+        LEFT JOIN item_variants iv ON omo.variant_id = iv.id AND iv.tenant_id = ${tenantId}
+        WHERE omo.outlet_id = ${outletId} AND omo.tenant_id = ${tenantId}
         ORDER BY mi.name, iv.name
       `);
 
@@ -277,6 +287,14 @@ export default async function outletMenuVersionsRoutes(fastify: FastifyInstance)
     }
 
     return withTenant(tenantId, userId, roleKeys[0]!, outletScope, async (db) => {
+      // Verify outlet belongs to tenant
+      const outletCheck = await db.execute(sql`
+        SELECT id FROM outlets WHERE id = ${outletId} AND tenant_id = ${tenantId}
+      `);
+      if (outletCheck.rows.length === 0) {
+        throw { statusCode: 404, message: 'Outlet not found' };
+      }
+
       // Check if override already exists
       const existingResult = await db.execute(sql`
         SELECT id
@@ -284,6 +302,7 @@ export default async function outletMenuVersionsRoutes(fastify: FastifyInstance)
         WHERE outlet_id = ${outletId}
           AND menu_item_id = ${body.menuItemId}
           AND (variant_id = ${body.variantId ?? null} OR (variant_id IS NULL AND ${body.variantId ?? null} IS NULL))
+          AND tenant_id = ${tenantId}
       `);
 
       let overrideId: string;
@@ -297,7 +316,7 @@ export default async function outletMenuVersionsRoutes(fastify: FastifyInstance)
             override_price_pkr = ${body.overridePricePkr ?? null},
             is_available = ${body.isAvailable ?? null},
             updated_at = now()
-          WHERE id = ${overrideId}
+          WHERE id = ${overrideId} AND tenant_id = ${tenantId}
         `);
       } else {
         // Create new override
@@ -327,6 +346,7 @@ export default async function outletMenuVersionsRoutes(fastify: FastifyInstance)
             WHERE menu_item_id = ${body.menuItemId}
               AND (variant_id = ${body.variantId ?? null} OR (variant_id IS NULL AND ${body.variantId ?? null} IS NULL))
               AND platform = ${platform}
+              AND tenant_id = ${tenantId}
           `);
 
           if (existingPlatformResult.rows.length > 0) {
@@ -335,7 +355,7 @@ export default async function outletMenuVersionsRoutes(fastify: FastifyInstance)
             await db.execute(sql`
               UPDATE product_platform_prices
               SET price_pkr = ${price}, updated_at = now()
-              WHERE id = ${platformPriceId}
+              WHERE id = ${platformPriceId} AND tenant_id = ${tenantId}
             `);
           } else {
             // Create new platform price
@@ -413,7 +433,7 @@ export default async function outletMenuVersionsRoutes(fastify: FastifyInstance)
       const overrideResult = await db.execute(sql`
         SELECT menu_item_id, variant_id
         FROM outlet_menu_overrides
-        WHERE id = ${overrideId} AND outlet_id = ${outletId}
+        WHERE id = ${overrideId} AND outlet_id = ${outletId} AND tenant_id = ${tenantId}
       `);
 
       if (overrideResult.rows.length === 0) {
@@ -425,7 +445,7 @@ export default async function outletMenuVersionsRoutes(fastify: FastifyInstance)
       // Delete override
       await db.execute(sql`
         DELETE FROM outlet_menu_overrides
-        WHERE id = ${overrideId}
+        WHERE id = ${overrideId} AND tenant_id = ${tenantId}
       `);
 
       // Audit log

@@ -13,7 +13,7 @@ export default async function brandsRoutes(fastify: FastifyInstance) {
     return withTenant(tenantId, userId, roleKeys[0]!, outletScope, async (db) => {
       const rows = await db.execute(sql`
         SELECT * FROM brands 
-        WHERE is_active = true
+        WHERE tenant_id = ${tenantId} AND is_active = true
         ORDER BY name
       `);
       return { data: rows.rows };
@@ -39,15 +39,21 @@ export default async function brandsRoutes(fastify: FastifyInstance) {
     const { id } = (request as any).params;
     const body = UpdateBrandSchema.parse(request.body);
     return withTenant(tenantId, userId, roleKeys[0]!, outletScope, async (db) => {
-      await db.execute(sql`
+      const result = await db.execute(sql`
         UPDATE brands SET
           name = COALESCE(${body.name ?? null}, name),
           slug = COALESCE(${body.slug ?? null}, slug),
           logo_url = COALESCE(${body.logo_url ?? null}, logo_url),
           is_active = COALESCE(${body.is_active ?? null}, is_active),
           updated_at = now()
-        WHERE id = ${id}
+        WHERE id = ${id} AND tenant_id = ${tenantId}
       `);
+      if ((result as any).rowCount !== 1) {
+        const err = new Error("Not found") as any;
+        err.statusCode = 404;
+        err.code = "NOT_FOUND";
+        throw err;
+      }
       return { success: true };
     });
   });

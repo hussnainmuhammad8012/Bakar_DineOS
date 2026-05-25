@@ -83,5 +83,5 @@ ALTER TABLE orders
 
 -- 8. Index on aggregator orders
 CREATE INDEX IF NOT EXISTS idx_orders_aggregator
-  ON orders (tenant_id, outlet_id, type, aggregator_platform)
-  WHERE type = 'aggregator';
+  ON orders (tenant_id, outlet_id, order_type, aggregator_platform)
+  WHERE order_type = 'aggregator';

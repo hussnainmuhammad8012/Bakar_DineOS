@@ -34,7 +34,7 @@ export async function executeDeduction(
 
   // 1. Resolve recipes for all items
   for (const item of orderItems) {
-    await resolveAndAccumulate(tx, tenantId, item, deductions);
+    await resolveAndAccumulate(tx, tenantId, outletId, item, deductions);
   }
 
   // 2. Execute deductions for each ingredient
@@ -45,7 +45,7 @@ export async function executeDeduction(
     let totalCost = 0;
 
     if (deduction.costing_method === 'fifo') {
-      // Pull from ingredient_batches (FIFO)
+      // Pull from inventory_batches (FIFO)
       const allocations = await deductFifoBatches(tx, tenantId, outletId, inventoryItemId, qty);
       for (const alloc of allocations) {
         totalCost += alloc.qty_deducted * alloc.unit_cost;
@@ -58,17 +58,17 @@ export async function executeDeduction(
     // 3. Insert inventory_movement
     await tx.query(`
       INSERT INTO inventory_movements (
-        tenant_id, outlet_id, inventory_item_id, occurred_at, kind, direction, qty, cost_at_movement, source_order_id, reason
-      ) VALUES ($1, $2, $3, $4, 'consumed', 'out', $5, $6, $7, 'Order deduction')
-    `, [tenantId, outletId, inventoryItemId, occurredAt, qty, totalCost, orderId]);
+        tenant_id, outlet_id, inventory_item_id, occurred_at, movement_type, direction, qty, cost_at_movement, reason
+      ) VALUES ($1, $2, $3, $4, 'consumed', 'out', $5, $6, $8)
+    `, [tenantId, outletId, inventoryItemId, occurredAt, qty, totalCost, orderId, `Order deduction for order #${orderId}`]);
 
     // 4. Atomic decrement of current_stock
     const stockRes = await tx.query(`
-      UPDATE inventory_items
+      UPDATE inventory_item_outlets
       SET current_stock = current_stock - $1, updated_at = now()
-      WHERE id = $2 AND tenant_id = $3
+      WHERE inventory_item_id = $2 AND outlet_id = $3 AND tenant_id = $4 AND is_active = true
       RETURNING current_stock
-    `, [qty, inventoryItemId, tenantId]);
+    `, [qty, inventoryItemId, outletId, tenantId]);
 
     const currentStock = Number(stockRes.rows[0]?.current_stock ?? 0);
     if (currentStock < 0 && onNegativeStock) {
@@ -92,61 +92,64 @@ export async function executeDeduction(
 async function resolveAndAccumulate(
   tx: ClientBase,
   tenantId: string,
+  outletId: string,
   orderItem: OrderItem,
   accumulator: Map<string, ResolvedDeduction>
 ) {
-  // Find recipe ID for item or variant
+  // Find recipe ID for item or variant using proper fallback chain
   let recipeId: string | null = null;
   
   if (orderItem.variant_id) {
-    const { rows } = await tx.query(`SELECT recipe_id FROM item_variants WHERE id = $1`, [orderItem.variant_id]);
-    recipeId = rows[0]?.recipe_id;
+    const { rows } = await tx.query(
+      `SELECT id FROM recipes WHERE variant_id = $1 AND tenant_id = $2 AND is_active = true`,
+      [orderItem.variant_id, tenantId]
+    );
+    recipeId = rows[0]?.id || null;
   }
   
   if (!recipeId) {
-    const { rows } = await tx.query(`SELECT recipe_id FROM menu_items WHERE id = $1`, [orderItem.menu_item_id]);
-    recipeId = rows[0]?.recipe_id;
+    const { rows } = await tx.query(
+      `SELECT id FROM recipes WHERE menu_item_id = $1 AND variant_id IS NULL AND tenant_id = $2 AND is_active = true`,
+      [orderItem.menu_item_id, tenantId]
+    );
+    recipeId = rows[0]?.id || null;
   }
 
   if (recipeId) {
-    await accumulateRecipe(tx, tenantId, recipeId, orderItem.qty, accumulator);
-  }
-
-  // Modifiers
-  for (const mod of orderItem.modifiers) {
-    const { rows } = await tx.query(`SELECT recipe_id FROM modifiers WHERE id = $1`, [mod.modifier_id]);
-    if (rows[0]?.recipe_id) {
-      await accumulateRecipe(tx, tenantId, rows[0].recipe_id, orderItem.qty * mod.qty, accumulator);
-    }
+    await accumulateRecipe(tx, tenantId, outletId, recipeId, orderItem.qty, accumulator);
   }
 }
 
 async function accumulateRecipe(
   tx: ClientBase,
   tenantId: string,
+  outletId: string,
   recipeId: string,
   multiplier: number,
   accumulator: Map<string, ResolvedDeduction>
 ) {
-  const { rows: recipeInfo } = await tx.query(`SELECT yield_quantity FROM recipes WHERE id = $1`, [recipeId]);
+  const { rows: recipeInfo } = await tx.query(`SELECT yield_qty FROM recipes WHERE id = $1`, [recipeId]);
   if (!recipeInfo.length) return;
   
-  const yieldQty = Number(recipeInfo[0].yield_quantity) || 1;
+  const yieldQty = Number(recipeInfo[0].yield_qty) || 1;
   const factor = multiplier / yieldQty;
 
-  const { rows: ingredients } = await tx.query(`
-    SELECT ri.inventory_item_id, ri.base_qty, ri.unit, ri.waste_factor_pct,
-           ii.stocking_unit, ii.costing_method, ii.wavg_cost_per_base_unit, ii.custom_conversions
+    const { rows: ingredients } = await tx.query(`
+    SELECT ri.inventory_item_id, ri.qty, ri.unit, ri.waste_factor_pct,
+           ii.stocking_unit, ii.valuation_method, ii.custom_conversions,
+           COALESCE(io.wavg_cost_per_base_unit, ii.wavg_cost_per_base_unit) AS wavg_cost_per_base_unit
     FROM recipe_ingredients ri
     JOIN inventory_items ii ON ii.id = ri.inventory_item_id
+    LEFT JOIN inventory_item_outlets io
+      ON io.inventory_item_id = ii.id AND io.tenant_id = ii.tenant_id AND io.outlet_id = $3
     WHERE ri.recipe_id = $1 AND ri.tenant_id = $2
-  `, [recipeId, tenantId]);
+  `, [recipeId, tenantId, outletId]);
 
   for (const ing of ingredients) {
     const density = ing.custom_conversions?.density_grams_per_ml;
     
-    // Convert recipe unit to stocking unit
-    const qtyInStockingUnit = convertUnit(Number(ing.base_qty), ing.unit, ing.stocking_unit, density);
+    // Convert recipe unit to stocking unit using custom units dictionary
+    const qtyInStockingUnit = convertUnit(Number(ing.qty), ing.unit, ing.stocking_unit, density, ing.custom_conversions);
     
     // Apply waste factor
     const grossQty = qtyInStockingUnit * factor * (1 + (Number(ing.waste_factor_pct) / 100));
@@ -158,7 +161,7 @@ async function accumulateRecipe(
       accumulator.set(ing.inventory_item_id, {
         inventory_item_id: ing.inventory_item_id,
         gross_quantity: grossQty,
-        costing_method: ing.costing_method,
+        costing_method: ing.valuation_method === 'fifo' ? 'fifo' : 'wavg',
         wavg_cost: Number(ing.wavg_cost_per_base_unit),
       });
     }
@@ -180,9 +183,9 @@ async function deductFifoBatches(
   const allocations: BatchAllocation[] = [];
 
   const { rows: batches } = await tx.query(`
-    SELECT id, qty_remaining, unit_cost
-    FROM ingredient_batches
-    WHERE inventory_item_id = $1 AND tenant_id = $2 AND outlet_id = $3 AND qty_remaining > 0
+    SELECT id, remaining_qty, cost_per_unit
+    FROM inventory_batches
+    WHERE inventory_item_id = $1 AND tenant_id = $2 AND outlet_id = $3 AND remaining_qty > 0
     ORDER BY received_at ASC
     FOR UPDATE
   `, [inventoryItemId, tenantId, outletId]);
@@ -190,18 +193,18 @@ async function deductFifoBatches(
   for (const batch of batches) {
     if (remaining <= 0) break;
 
-    const available = Number(batch.qty_remaining);
+    const available = Number(batch.remaining_qty);
     const take = Math.min(available, remaining);
     
     allocations.push({
       batch_id: batch.id,
       qty_deducted: take,
-      unit_cost: Number(batch.unit_cost)
+      unit_cost: Number(batch.cost_per_unit)
     });
 
     await tx.query(`
-      UPDATE ingredient_batches
-      SET qty_remaining = qty_remaining - $1
+      UPDATE inventory_batches
+      SET remaining_qty = remaining_qty - $1
       WHERE id = $2
     `, [take, batch.id]);
 
@@ -210,7 +213,11 @@ async function deductFifoBatches(
 
   // If there's still remaining (stock went negative), record it as a dummy allocation at last known wavg cost
   if (remaining > 0) {
-    const { rows: ii } = await tx.query(`SELECT wavg_cost_per_base_unit FROM inventory_items WHERE id = $1`, [inventoryItemId]);
+    const { rows: ii } = await tx.query(
+      `SELECT wavg_cost_per_base_unit FROM inventory_item_outlets
+       WHERE inventory_item_id = $1 AND outlet_id = $2 AND tenant_id = $3 LIMIT 1`,
+      [inventoryItemId, outletId, tenantId],
+    );
     allocations.push({
       batch_id: 'no-batch-available',
       qty_deducted: remaining,

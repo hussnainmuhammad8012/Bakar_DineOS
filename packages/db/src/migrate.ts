@@ -5,11 +5,9 @@
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { Pool } from 'pg';
+import { getMigrationDatabaseUrl } from './load-env.ts';
 
-const directUrl = process.env['DATABASE_DIRECT_URL'];
-if (directUrl === undefined || directUrl === '') {
-  throw new Error('DATABASE_DIRECT_URL must be set to run migrations');
-}
+const directUrl = getMigrationDatabaseUrl();
 
 const pool = new Pool({
   connectionString: directUrl,

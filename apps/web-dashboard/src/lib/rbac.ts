@@ -10,7 +10,8 @@ export const ROLE_ROUTES: Record<string, string[]> = {
     '/menu', '/users', '/finance', '/finance/ledger',
     '/finance/reports', '/finance/tax', '/finance/expenses',
     '/finance/refunds', '/finance/salary',
-    '/inventory', '/inventory/purchase-orders', '/inventory/vendors',
+    '/inventory', '/inventory/branches', '/inventory/waste',
+    '/inventory/purchase-orders', '/inventory/vendors',
     '/inventory/stock-take', '/orders', '/reports',
     '/marketing/promotions', '/loyalty', '/reviews', '/recipes', '/kitchen-monitor', '/rider-performance',
     '/compliance', '/compliance/test', '/settings',
@@ -20,6 +21,7 @@ export const ROLE_ROUTES: Record<string, string[]> = {
   ],
   outlet_manager: [
     '/', '/home', '/manager', '/orders', '/inventory',
+    '/inventory/branches', '/inventory/waste',
     '/inventory/stock-take', '/inventory/vendors',
     '/menu', '/users', '/settings', '/settings/notifications',
     '/reviews', '/reports',
@@ -29,8 +31,8 @@ export const ROLE_ROUTES: Record<string, string[]> = {
     '/approvals', '/eod',
   ],
   store_keeper: [
-    '/', '/home', '/inventory', '/inventory/purchase-orders',
-    '/inventory/vendors', '/inventory/stock-take',
+    '/', '/home', '/inventory', '/inventory/branches', '/inventory/waste',
+    '/inventory/purchase-orders', '/inventory/vendors', '/inventory/stock-take',
     '/settings', '/settings/notifications',
   ],
   accountant: [

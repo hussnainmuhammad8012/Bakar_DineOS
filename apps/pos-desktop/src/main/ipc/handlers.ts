@@ -6,8 +6,8 @@
  */
 import { ipcMain, BrowserWindow } from 'electron';
 import { z } from 'zod';
-import bcrypt from 'bcryptjs';
-import { randomUUID } from 'crypto';
+import bcrypt, { compare } from 'bcryptjs';
+import { randomUUID, timingSafeEqual } from 'crypto';
 import { getDb } from '../db/database.ts';
 import { getSyncStatus, pauseSync, resumeSync, startSyncEngine } from '../sync/sync-engine.ts';
 import { ulid, generateOfflineOrderId } from '@pos/sync-protocol';
@@ -26,8 +26,24 @@ import type {
 } from '@pos/ipc-contracts';
 import { checkIntegrity, getDb as rawDb } from '../db/database.ts';
 
+// ─── Pepper-aware PIN verification (matches server-side hashPin / verifyPin) ──
+// Server uses BCRYPT_PEPPER env var + prepends a key_id prefix (e.g. "v1:") to stored hashes.
+// The POS device receives these pre-hashed values via sync and must replicate the same check.
+async function verifyPinLocal(plain: string, storedHash: string): Promise<boolean> {
+  const pepper = process.env['BCRYPT_PEPPER'] ?? '';
+  // Strip optional key_id prefix (e.g. "v1:$2b$10$...") that the server prepends.
+  const colonIdx = storedHash.indexOf(':');
+  const actualHash = colonIdx > -1 ? storedHash.slice(colonIdx + 1) : storedHash;
+  const peppered = plain + pepper;
+  const isMatch = await compare(peppered, actualHash).catch(() => false);
+  // Timing-safe boolean compare — prevents micro-timing leaks.
+  const a = Buffer.alloc(1, isMatch ? 1 : 0);
+  const b = Buffer.alloc(1, 1);
+  return timingSafeEqual(a, b);
+}
+
 // ─── Zod schemas for IPC payload validation (Part 7.4) ──────────────────────
-const LoginSchema = z.object({ user_id: z.string(), pin: z.string().min(4).max(6) });
+const LoginSchema = z.object({ user_id: z.string(), pin: z.string().length(4).regex(/^[0-9]+$/, 'PIN must be exactly 4 digits') });
 const OrderIdSchema = z.string().refine(
   (val) => /^[0123456789ABCDEFGHJKMNPQRSTVWXYZ]{26}$/.test(val) || /^OFF-[A-Z0-9]{1,8}-[A-Z0-9]{1,8}-[a-f0-9-]{36}$/i.test(val),
   { message: "Order ID must be a valid ULID (26 chars) or OFF-prefixed offline ID" },
@@ -35,7 +51,15 @@ const OrderIdSchema = z.string().refine(
 const CreateOrderSchema = z.object({ id: OrderIdSchema, outlet_id: z.string(), business_day_id: z.string(), register_id: z.string(), order_type: z.string(), items: z.array(z.any()).min(1) });
 const TenderSchema = z.object({ order_id: z.string(), method: z.string(), amount: z.number().positive() });
 const PinOverrideSchema = z.object({ permission_key: z.string(), reason: z.string().min(1), manager_pin: z.string() });
+const PinOverrideWithManagerSchema = z.object({
+  permission_key: z.string(),
+  manager_user_id: z.string(),
+  manager_pin: z.string().length(4).regex(/^[0-9]+$/, 'PIN must be exactly 4 digits'),
+  reason: z.string().min(1).max(500),
+  target_resource: z.object({ type: z.string(), id: z.string() }).optional(),
+});
 const ActivateSchema = z.object({ licenseKey: z.string(), deviceLabel: z.string(), fingerprint: z.string() });
+
 
 export function registerIpcHandlers(): void {
   // ── Auth ──────────────────────────────────────────────────────────────────
@@ -51,7 +75,7 @@ export function registerIpcHandlers(): void {
       throw Object.assign(new Error('PIN locked'), { code: 'PIN_LOCKED', unlocks_at: user.pin_locked_until });
     }
 
-    const pinValid = await bcrypt.compare(pin, user.pin_hash ?? '');
+    const pinValid = await verifyPinLocal(pin, user.pin_hash ?? '');
     if (!pinValid) {
       const newCount = (user.pin_failed_count ?? 0) + 1;
       if (newCount >= 5) {
@@ -416,10 +440,32 @@ export function registerIpcHandlers(): void {
 
   // ── Business Day ──────────────────────────────────────────────────────────
   ipcMain.handle('pos:business_day:open', async (_e, payload: OpenBusinessDayPayload) => {
-    const { outlet_id, opening_cash } = payload;
+    const { outlet_id, opening_cash, manager_pin } = payload;
     const db = getDb();
     const now = Date.now();
     const date = new Date().toISOString().split('T')[0];
+
+    // ─── Step 1: Verify manager PIN before allowing the day to open ───────────
+    if (!manager_pin || manager_pin.length !== 4 || !/^[0-9]+$/.test(manager_pin)) {
+      throw Object.assign(new Error('Manager PIN must be exactly 4 digits.'), { code: 'MANAGER_PIN_REQUIRED' });
+    }
+    const managers = db.prepare(`
+      SELECT u.id, u.pin_hash FROM users_local u
+      JOIN user_role_assignments_local ura ON u.id = ura.user_id
+      WHERE ura.role_key IN ('manager', 'admin', 'owner')
+        AND u.is_active = 1 AND u.is_blocked = 0
+    `).all() as { id: string; pin_hash: string | null }[];
+
+    let managerVerified = false;
+    for (const mgr of managers) {
+      if (mgr.pin_hash && await verifyPinLocal(manager_pin, mgr.pin_hash)) {
+        managerVerified = true;
+        break;
+      }
+    }
+    if (!managerVerified) {
+      throw Object.assign(new Error('Invalid manager PIN. Business day cannot be opened without manager authorization.'), { code: 'INVALID_MANAGER_PIN' });
+    }
 
     const existing = db.prepare(`SELECT id, status FROM business_days_local WHERE outlet_id = ? AND date = ?`).get(outlet_id, date) as any;
     
@@ -481,32 +527,85 @@ export function registerIpcHandlers(): void {
     return;
   });
 
-  // ── PIN Override ──────────────────────────────────────────────────────────
-  ipcMain.handle('pos:pin_override', async (_e, payload: PinOverridePayload) => {
-    const { permission_key, reason, manager_pin } = PinOverrideSchema.parse(payload);
+  // ── Users & Override ──────────────────────────────────────────────────────
+  ipcMain.handle('pos:users:get_managers_on_shift', async () => {
+    const db = getDb();
+    const managers = db.prepare(`
+      SELECT DISTINCT
+        u.id,
+        u.full_name,
+        u.display_name,
+        u.avatar_url
+      FROM users_local u
+      JOIN user_role_assignments_local ura ON u.id = ura.user_id
+      WHERE ura.role_key IN ('manager', 'admin', 'owner')
+        AND u.is_active = 1
+        AND u.is_blocked = 0
+        AND u.pin_hash IS NOT NULL
+      ORDER BY u.full_name
+    `).all() as { id: string; full_name: string; display_name: string | null; avatar_url: string | null }[];
+
+    return managers.map(m => ({
+      id: m.id,
+      full_name: m.full_name,
+      display_name: m.display_name ?? m.full_name,
+      name: m.display_name ?? m.full_name,
+      avatar_url: m.avatar_url,
+    }));
+  });
+
+  ipcMain.handle('pos:users:pin_override', async (_e, payload: any) => {
+    const { permission_key, manager_user_id, manager_pin, reason } = PinOverrideWithManagerSchema.parse(payload);
     const db = getDb();
 
-    // Find manager users
-    const managers = db.prepare(`
-      SELECT u.*, ura.role_key FROM users_local u
-      JOIN user_role_assignments_local ura ON u.id = ura.user_id
-      WHERE ura.role_key IN ('manager', 'owner', 'admin')
-        AND u.is_active = 1 AND u.is_blocked = 0
-    `).all() as any[];
+    const manager = db.prepare(`
+      SELECT u.id, u.pin_hash, u.is_blocked, u.pin_failed_count, u.pin_locked_until
+      FROM users_local u
+      WHERE u.id = ? AND u.is_active = 1 AND u.is_blocked = 0 AND u.pin_hash IS NOT NULL
+    `).get(manager_user_id) as { id: string; pin_hash: string; is_blocked: number; pin_failed_count: number | null; pin_locked_until: number | null } | undefined;
 
-    for (const manager of managers) {
-      const valid = await bcrypt.compare(manager_pin, manager.pin_hash ?? '');
-      if (valid) {
-        const jti = randomUUID();
-        const now = Date.now();
-        db.prepare(`
-          INSERT INTO audit_logs_local (id, user_id, action, resource, resource_id, hlc, sync_status, created_at)
-          VALUES (?, ?, 'manager_override_token_issued', 'pin_override', ?, '0:0:00000000', 'pending', ?)
-        `).run(ulid(), manager.id, jti, now);
-        return { override_token: jti, expires_at: new Date(now + 5 * 60_000).toISOString() };
-      }
+    if (!manager) {
+      throw Object.assign(new Error('Manager not found or not eligible to approve.'), { code: 'MANAGER_NOT_FOUND' });
     }
-    throw Object.assign(new Error('Invalid manager PIN'), { code: 'INVALID_MANAGER_PIN' });
+
+    const managerRole = db.prepare(`
+      SELECT 1 FROM user_role_assignments_local
+      WHERE user_id = ? AND role_key IN ('manager', 'admin', 'owner')
+      LIMIT 1
+    `).get(manager_user_id);
+    if (!managerRole) {
+      throw Object.assign(new Error('Selected user does not have manager privileges.'), { code: 'INSUFFICIENT_ROLE' });
+    }
+
+    if (manager.pin_locked_until && manager.pin_locked_until > Date.now()) {
+      const unlockAt = new Date(manager.pin_locked_until).toLocaleTimeString('en-PK');
+      throw Object.assign(new Error(`Manager PIN is locked until ${unlockAt}. Try again later.`), { code: 'PIN_LOCKED' });
+    }
+
+    const valid = await verifyPinLocal(manager_pin, manager.pin_hash);
+    if (!valid) {
+      const newCount = (manager.pin_failed_count ?? 0) + 1;
+      if (newCount >= 5) {
+        const lockUntil = Date.now() + 15 * 60 * 1000;
+        db.prepare(`UPDATE users_local SET pin_failed_count = ?, pin_locked_until = ? WHERE id = ?`).run(newCount, lockUntil, manager_user_id);
+        throw Object.assign(new Error('Too many failed attempts — manager PIN locked for 15 minutes.'), { code: 'PIN_LOCKED' });
+      }
+      db.prepare(`UPDATE users_local SET pin_failed_count = ? WHERE id = ?`).run(newCount, manager_user_id);
+      throw Object.assign(new Error(`Invalid manager PIN. ${5 - newCount} attempt(s) remaining.`), { code: 'INVALID_MANAGER_PIN', attempts_remaining: 5 - newCount });
+    }
+
+    db.prepare(`UPDATE users_local SET pin_failed_count = 0, pin_locked_until = NULL WHERE id = ?`).run(manager_user_id);
+
+    const overrideToken = randomUUID();
+    const now = Date.now();
+    const expiresAt = new Date(now + 5 * 60 * 1000).toISOString();
+
+    db.prepare(`
+      INSERT INTO audit_logs_local (id, user_id, action, resource, resource_id, hlc, sync_status, created_at)
+      VALUES (?, ?, 'manager_override_granted', 'pin_override', ?, '0:0:00000000', 'pending', ?)
+    `).run(ulid(), manager_user_id, overrideToken, now);
+
+    return { override_token: overrideToken, expires_at: expiresAt };
   });
 
   // ── Diagnostics ───────────────────────────────────────────────────────────

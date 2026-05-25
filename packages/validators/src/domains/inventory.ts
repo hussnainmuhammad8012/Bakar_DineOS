@@ -1,3 +1,8 @@
-import { z } from 'zod';
-// Inventory domain validators — populated in Module 9 session
-export const _placeholder = z.never();
+export {
+  AssignInventorySchema,
+  BulkAssignInventorySchema,
+  PatchAssignmentSchema,
+  ReceiveStockSchema,
+  AdjustStockSchema,
+  RecordWasteSchema,
+} from '../api/inventory.ts';

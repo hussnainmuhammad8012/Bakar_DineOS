@@ -20,7 +20,7 @@ export default async function outletsRoutes(fastify: FastifyInstance) {
       async (db) => {
         const rows = await db.execute(sql`
         SELECT * FROM outlets
-        WHERE status != 'closed'
+        WHERE tenant_id = ${tenantId} AND status != 'closed'
         ORDER BY name
       `);
         return { data: rows.rows };

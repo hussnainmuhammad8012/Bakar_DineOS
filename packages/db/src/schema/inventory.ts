@@ -18,6 +18,25 @@ export const purchaseOrderStatusEnum = pgEnum('purchase_order_status', [
   'draft','sent','partially_received','received','cancelled',
 ]);
 
+/** Per-outlet stock balance and assignment (authoritative on-hand qty). */
+export const inventoryItemOutlets = pgTable('inventory_item_outlets', {
+  id: uuid('id').primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: uuid('tenant_id').notNull(),
+  outletId: uuid('outlet_id').notNull(),
+  inventoryItemId: uuid('inventory_item_id').notNull(),
+  isActive: boolean('is_active').notNull().default(true),
+  currentStock: numeric('current_stock', { precision: 14, scale: 4 }).notNull().default('0'),
+  reorderPoint: numeric('reorder_point', { precision: 14, scale: 4 }).notNull().default('0'),
+  reorderQty: numeric('reorder_qty', { precision: 14, scale: 4 }).notNull().default('0'),
+  wavgCostPerBaseUnit: numeric('wavg_cost_per_base_unit', { precision: 14, scale: 4 }).notNull().default('0'),
+  assignedAt: timestamp('assigned_at', { withTimezone: true }).notNull().default(sql`now()`),
+  assignedBy: uuid('assigned_by'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().default(sql`now()`),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().default(sql`now()`),
+});
+
+export const wasteCategoryEnum = pgEnum('waste_category', ['damage', 'waste', 'spoilage', 'other']);
+
 export const inventoryItems = pgTable('inventory_items', {
   id: uuid('id').primaryKey().default(sql`gen_random_uuid()`),
   tenantId: uuid('tenant_id').notNull(),
@@ -25,7 +44,6 @@ export const inventoryItems = pgTable('inventory_items', {
   sku: text('sku'),
   name: text('name'), // Keep for backward compat
   display_name: text('display_name').notNull(),
-  display_name_ur: text('display_name_ur'),
   kind: text('kind').notNull().default('raw'),
   base_unit: inventoryUnitEnum('base_unit').notNull().default('kg'),
   stocking_unit: inventoryUnitEnum('stocking_unit').notNull().default('kg'),
@@ -35,6 +53,7 @@ export const inventoryItems = pgTable('inventory_items', {
   reorderQty: numeric('reorder_qty', { precision: 14, scale: 4 }).notNull().default('0'),
   wavg_cost_per_base_unit: numeric('wavg_cost_per_base_unit', { precision: 14, scale: 4 }).notNull().default('0'),
   valuationMethod: text('valuation_method').notNull().default('wac'),
+  custom_conversions: jsonb('custom_conversions').notNull().default(sql`'{}'`),
   supplierId: uuid('supplier_id'),
   isActive: boolean('is_active').notNull().default(true),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().default(sql`now()`),
@@ -187,7 +206,9 @@ export const wasteLogs = pgTable('waste_logs', {
   inventoryItemId: uuid('inventory_item_id').notNull(),
   qty: numeric('qty', { precision: 14, scale: 4 }).notNull(),
   costPkr: numeric('cost_pkr', { precision: 14, scale: 2 }),
+  category: wasteCategoryEnum('category').notNull().default('waste'),
   reason: text('reason').notNull(),
+  movementId: uuid('movement_id'),
   recordedBy: uuid('recorded_by').notNull(),
   occurredAt: timestamp('occurred_at', { withTimezone: true }).notNull().default(sql`now()`),
 });

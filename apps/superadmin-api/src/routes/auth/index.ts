@@ -100,13 +100,13 @@ export default async function authRoutes(fastify: FastifyInstance) {
           jti,
         },
         secret,
-        { expiresIn: '15m' }
+        { expiresIn: '24h' }
       );
 
       // In production, refresh token would be stored in redis and returned as httpOnly cookie
       return reply.send({
         access_token: token,
-        expires_in: 900
+        expires_in: 86400
       });
     }
   );

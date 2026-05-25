@@ -298,7 +298,7 @@ function Step5FirstCashier({ onNext, setError, isSubmitting, setIsSubmitting }: 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (pin !== pinConfirm) { setError('PINs do not match'); return; }
-    if (pin.length < 4 || pin.length > 6 || !/^\d+$/.test(pin)) { setError('PIN must be 4–6 digits'); return; }
+    if (pin.length !== 4 || !/^\d+$/.test(pin)) { setError('PIN must be exactly 4 digits'); return; }
     setIsSubmitting(true);
     try {
       const res = await fetch('/api/onboarding/first-cashier', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include', body: JSON.stringify({ full_name: name.trim(), username: username.trim(), pin }) });
@@ -312,8 +312,8 @@ function Step5FirstCashier({ onNext, setError, isSubmitting, setIsSubmitting }: 
       <StepHeader icon="👤" title="Add Your First Cashier" subtitle="Create a cashier account. They will log in to the POS desktop app with their PIN." />
       <Field label="Full Name *"><input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Ali Hassan" required style={inputStyle} /></Field>
       <Field label="Username *"><input type="text" value={username} onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/\s/g, '_'))} placeholder="e.g. ali_cashier" required style={inputStyle} /></Field>
-      <Field label="PIN (4–6 digits) *"><input type="password" inputMode="numeric" maxLength={6} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} placeholder="e.g. 1234" required style={{ ...inputStyle, letterSpacing: pin ? '0.4em' : 'normal' }} /></Field>
-      <Field label="Confirm PIN *"><input type="password" inputMode="numeric" maxLength={6} value={pinConfirm} onChange={(e) => setPinConfirm(e.target.value.replace(/\D/g, ''))} placeholder="Repeat PIN" required style={{ ...inputStyle, letterSpacing: pinConfirm ? '0.4em' : 'normal' }} /></Field>
+      <Field label="PIN (4 digits) *"><input type="password" inputMode="numeric" maxLength={4} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 4))} placeholder="e.g. 1234" required style={{ ...inputStyle, letterSpacing: pin ? '0.4em' : 'normal' }} /></Field>
+      <Field label="Confirm PIN *"><input type="password" inputMode="numeric" maxLength={4} value={pinConfirm} onChange={(e) => setPinConfirm(e.target.value.replace(/\D/g, '').slice(0, 4))} placeholder="Repeat PIN" required style={{ ...inputStyle, letterSpacing: pinConfirm ? '0.4em' : 'normal' }} /></Field>
       <SubmitBtn label="Create Cashier & Continue" isSubmitting={isSubmitting} />
     </form>
   );

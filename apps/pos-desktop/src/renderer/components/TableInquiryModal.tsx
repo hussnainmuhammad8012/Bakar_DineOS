@@ -65,7 +65,7 @@ export default function TableInquiryModal({ onSelectTable, onClose }: TableInqui
               const st = STATUS_CONFIG[l.key];
               return (
                 <span key={l.key} style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 10, color: "var(--c-text-secondary)", whiteSpace: "nowrap" }}>
-                  <span style={{ width: 7, height: 7, borderRadius: "50%", background: st.dot, display: "inline-block" }} />
+                  <span style={{ width: 7, height: 7, borderRadius: "50%", background: st?.dot, display: "inline-block" }} />
                   {l.label}
                 </span>
               );

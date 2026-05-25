@@ -22,7 +22,7 @@ const grnReversalRoutes: FastifyPluginAsync = async (fastify) => {
           FROM inventory_movements
          WHERE id = $1
            AND tenant_id = $2
-           AND kind = 'purchase'
+           AND movement_type = 'purchase'
            AND direction = 'in'
          LIMIT 1
         `,
@@ -67,11 +67,11 @@ const grnReversalRoutes: FastifyPluginAsync = async (fastify) => {
       const itemRes = await client.query(
         `
         SELECT id, current_stock, wavg_cost_per_base_unit
-          FROM inventory_items
-         WHERE id = $1 AND tenant_id = $2
+          FROM inventory_item_outlets
+         WHERE inventory_item_id = $1 AND outlet_id = $2 AND tenant_id = $3
          LIMIT 1
         `,
-        [movement.inventory_item_id, tenantId],
+        [movement.inventory_item_id, movement.outlet_id, tenantId],
       );
       const item = itemRes.rows[0] as
         | { current_stock: string; wavg_cost_per_base_unit: string }
@@ -108,7 +108,7 @@ const grnReversalRoutes: FastifyPluginAsync = async (fastify) => {
         `
         INSERT INTO inventory_movements (
           id, tenant_id, outlet_id, inventory_item_id,
-          occurred_at, kind, direction, qty, cost_at_movement, reason, reversal_of_movement_id
+          occurred_at, movement_type, direction, qty, cost_at_movement, reason, reversal_of_movement_id
         ) VALUES ($1, $2, $3, $4, now(), 'purchase_reversal', 'out', $5, $6, $7, $8)
         `,
         [
@@ -125,13 +125,13 @@ const grnReversalRoutes: FastifyPluginAsync = async (fastify) => {
 
       await client.query(
         `
-        UPDATE inventory_items
+        UPDATE inventory_item_outlets
            SET current_stock = $1,
                wavg_cost_per_base_unit = $2,
                updated_at = now()
-         WHERE id = $3 AND tenant_id = $4
+         WHERE inventory_item_id = $3 AND outlet_id = $4 AND tenant_id = $5
         `,
-        [newStock, newWac.toFixed(4), movement.inventory_item_id, tenantId],
+        [newStock, newWac.toFixed(4), movement.inventory_item_id, movement.outlet_id, tenantId],
       );
 
       await client.query("COMMIT");

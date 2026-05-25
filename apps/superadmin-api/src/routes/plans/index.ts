@@ -19,15 +19,32 @@ export default async function plansRoutes(fastify: FastifyInstance) {
     const body = request.body as any;
     const db = getDb();
 
+    const cleanNumber = (val: any, fallback: number): number => {
+      if (val === "" || val === undefined || val === null) return fallback;
+      const num = Number(val);
+      return isNaN(num) ? fallback : num;
+    };
+
+    const cleanInteger = (val: any, fallback: number | null): number | null => {
+      if (val === "" || val === undefined || val === null) return fallback;
+      const num = parseInt(val, 10);
+      return isNaN(num) ? fallback : num;
+    };
+
+    const perBranchPricePkr = cleanNumber(body.perBranchPricePkr, 0);
+    const perDevicePricePkr = cleanNumber(body.perDevicePricePkr, 0);
+    const maxBranches = cleanInteger(body.maxBranches, null);
+    const maxDevicesPerBranch = cleanInteger(body.maxDevicesPerBranch, null);
+
     const row = await db.execute(sql`
       INSERT INTO subscription_plans (
         code, display_name, description, base_price_pkr, per_branch_price_pkr,
         per_device_price_pkr, max_branches, max_devices_per_branch,
         default_billing_cycle, is_active, is_public, feature_defaults
       ) VALUES (
-        ${body.code}, ${body.displayName}, ${body.description ?? null},
-        ${body.basePricePkr}, ${body.perBranchPricePkr ?? 0}, ${body.perDevicePricePkr ?? 0},
-        ${body.maxBranches ?? null}, ${body.maxDevicesPerBranch ?? null},
+        ${body.code}, ${body.displayName}, ${body.description || null},
+        ${body.basePricePkr}, ${perBranchPricePkr}, ${perDevicePricePkr},
+        ${maxBranches}, ${maxDevicesPerBranch},
         ${body.defaultBillingCycle ?? 'monthly'}, true, ${body.isPublic ?? true},
         ${JSON.stringify(body.featureDefaults ?? {})}
       )

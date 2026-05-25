@@ -37,7 +37,7 @@ export default function ManagerElevationModal({ scope, actionLabel, onSuccess, o
 
   async function handleRequest() {
     if (!selectedManagerId) { toast("Select a manager", "warning"); return; }
-    if (managerPin.length < 4) { toast("PIN must be 4–6 digits", "warning"); return; }
+    if (managerPin.length !== 4 || !/^[0-9]+$/.test(managerPin)) { toast("Manager PIN must be exactly 4 digits", "warning"); return; }
     if (reason.trim().length < 5) { toast("Reason must be at least 5 characters", "warning"); return; }
     setIsRequesting(true);
     try {
@@ -112,9 +112,9 @@ export default function ManagerElevationModal({ scope, actionLabel, onSuccess, o
           <div style={{ position: "relative" }}>
             <Lock size={13} style={{ position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)", color: "var(--c-text-muted)" }} />
             <input
-              type="password" inputMode="numeric" maxLength={6}
-              value={managerPin} onChange={(e) => setManagerPin(e.target.value.replace(/\D/g, ""))}
-              placeholder="Enter 4–6 digit PIN" disabled={!selectedManagerId}
+              type="password" inputMode="numeric" maxLength={4}
+              value={managerPin} onChange={(e) => setManagerPin(e.target.value.replace(/\D/g, "").slice(0, 4))}
+              placeholder="Enter 4-digit PIN" disabled={!selectedManagerId}
               style={{ width: "100%", padding: "8px 12px 8px 32px", background: "var(--c-surface-2)", border: "1px solid var(--c-border)", borderRadius: "var(--radius-md)", color: "var(--c-text-primary)", fontSize: "var(--fs-section)", letterSpacing: managerPin ? "0.3em" : "normal", opacity: !selectedManagerId ? 0.5 : 1 }}
             />
           </div>
@@ -132,7 +132,7 @@ export default function ManagerElevationModal({ scope, actionLabel, onSuccess, o
         <div style={{ display: "flex", gap: "var(--space-2)" }}>
           <button className="btn btn-secondary" onClick={onClose} style={{ flex: 1 }}>Cancel</button>
           <button className="btn btn-primary" style={{ flex: 2 }}
-            disabled={isRequesting || !selectedManagerId || managerPin.length < 4 || reason.trim().length < 5}
+            disabled={isRequesting || !selectedManagerId || managerPin.length !== 4 || !/^[0-9]+$/.test(managerPin) || reason.trim().length < 5}
             onClick={handleRequest}
           >
             <ShieldAlert size={14} />

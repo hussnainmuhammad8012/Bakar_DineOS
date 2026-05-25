@@ -19,7 +19,10 @@ import {
   signAccessToken,
   authLoginAuditEntry,
   authLogoutAuditEntry,
+  verifyPassword,
+  hashPassword,
 } from "@pos/auth";
+
 import { randomUUID } from "crypto";
 import { blockToken, outletScopeStr } from "../../middleware/auth.ts";
 import { auditWrite } from "../../middleware/audit-write.ts";
@@ -30,6 +33,28 @@ const loginSchema = z.object({
     password: z.string().min(1),
   }),
 });
+
+/** Derive JWT outlet_scope from role assignments (null outlet = tenant-wide). */
+async function computeOutletScope(
+  db: ReturnType<typeof getDb>,
+  userId: string,
+  tenantId: string,
+  roleKeys: string[],
+): Promise<"all" | string[]> {
+  if (roleKeys.some((r) => ["owner", "admin", "brand_hq"].includes(r))) {
+    return "all";
+  }
+  const res = await db.execute(sql`
+    SELECT DISTINCT outlet_id::text AS outlet_id
+    FROM user_role_assignments
+    WHERE user_id = ${userId} AND tenant_id = ${tenantId} AND outlet_id IS NOT NULL
+  `);
+  const ids = (res.rows as { outlet_id: string }[])
+    .map((r) => r.outlet_id)
+    .filter(Boolean);
+  if (ids.length === 0) return "all";
+  return ids;
+}
 
 export default async function authRoutes(fastify: FastifyInstance) {
   // ─── GET /auth/me ──────────────────────────────────────────────────────────
@@ -173,10 +198,11 @@ export default async function authRoutes(fastify: FastifyInstance) {
           return reply.code(401).send({ error: "Invalid or disabled account" });
         }
 
-        const isValid = await bcrypt.compare(
+        const isValid = await verifyPassword(
           input.password,
           user.password_hash,
         );
+
 
         if (!isValid) {
           return reply.code(401).send({ error: "Invalid credentials" });
@@ -186,18 +212,26 @@ export default async function authRoutes(fastify: FastifyInstance) {
         // The token carries iss:'dine-os', aud:'dashboard', ctx:'dashboard'.
         const jti = randomUUID();
 
+        const roleKeys = (user.role_keys as string[]) || [];
+        const outletScope = await computeOutletScope(
+          db,
+          user.id as string,
+          user.tenant_id as string,
+          roleKeys,
+        );
+
         const tokenPayload = {
           sub: user.id as string,
           tenant_id: user.tenant_id as string,
-          role_keys: (user.role_keys as string[]) || [],
-          outlet_scope: "all" as const,
+          role_keys: roleKeys,
+          outlet_scope: outletScope,
           jti,
         };
 
         const accessToken = signAccessToken({
           ctx: "dashboard",
           payload: tokenPayload,
-          expiresIn: "15m",
+          expiresIn: "24h",
         });
 
         const refreshToken = signAccessToken({
@@ -206,13 +240,12 @@ export default async function authRoutes(fastify: FastifyInstance) {
           expiresIn: "30d",
         });
 
-        const roleKeys = (user.role_keys as string[]) || [];
         const primaryRole = roleKeys[0] ?? "cashier";
         await withTenant(
           user.tenant_id as string,
           user.id as string,
           primaryRole,
-          "all",
+          outletScope,
           async (db) => {
             await auditWrite(
               db,
@@ -247,7 +280,7 @@ export default async function authRoutes(fastify: FastifyInstance) {
             sub: user.id,
             tenant_id: user.tenant_id,
             role_keys: user.role_keys || [],
-            outlet_scope: "all",
+            outlet_scope: outletScope,
             jti,
           },
           user: {
@@ -255,7 +288,8 @@ export default async function authRoutes(fastify: FastifyInstance) {
             email: user.email,
             tenant_id: user.tenant_id,
             full_name: user.full_name,
-            role_keys: user.role_keys || [],
+            role_keys: roleKeys,
+            outlet_scope: outletScope,
           },
         });
       } catch (err: any) {
@@ -263,5 +297,61 @@ export default async function authRoutes(fastify: FastifyInstance) {
         return reply.code(500).send({ error: "Internal server error" });
       }
     },
+  );
+
+  // ─── POST /auth/change-password ──────────────────────────────────────────
+  fastify.post(
+    "/change-password",
+    {
+      schema: {
+        body: {
+          type: "object",
+          required: ["current_password", "new_password"],
+          properties: {
+            current_password: { type: "string" },
+            new_password: { type: "string", minLength: 6 },
+          },
+        },
+      },
+    },
+    async (request: FastifyRequest, reply) => {
+      try {
+        const { tenantId, id: userId, roleKeys, outletScope } = request.authUser;
+        const input = request.body as any;
+        const db = getDb();
+
+        const res = await db.execute(sql`
+          SELECT password_hash FROM users WHERE id = ${userId} AND tenant_id = ${tenantId} LIMIT 1
+        `);
+        const user = res.rows[0] as any;
+        if (!user) return reply.code(404).send({ error: "User not found" });
+
+        const isValid = await verifyPassword(input.current_password, user.password_hash);
+        if (!isValid) return reply.code(401).send({ error: "Incorrect current password" });
+
+        const newHash = await hashPassword(input.new_password);
+        await db.execute(sql`
+          UPDATE users SET password_hash = ${newHash}, updated_at = now()
+          WHERE id = ${userId} AND tenant_id = ${tenantId}
+        `);
+
+        await withTenant(tenantId, userId, roleKeys[0] ?? "manager", outletScope, async (tDb) => {
+          await auditWrite(tDb, {
+            tenant_id: tenantId,
+            actor_type: "user",
+            actor_id: userId,
+            module: "users",
+            action: "user:change_password",
+            resource_type: "user",
+            resource_id: userId,
+          });
+        });
+
+        return reply.send({ success: true });
+      } catch (err: any) {
+        console.error("Change password error:", err);
+        return reply.code(500).send({ error: "Internal server error" });
+      }
+    }
   );
 }

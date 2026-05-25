@@ -70,8 +70,8 @@ export default function ShiftCloseScreen() {
       toast('Variance reason is required', 'warning');
       return;
     }
-    if (requiresManagerApproval && !managerPin.trim()) {
-      toast('Manager PIN is required for variance approval', 'warning');
+    if (requiresManagerApproval && (managerPin.length !== 4 || !/^[0-9]+$/.test(managerPin))) {
+      toast('Manager PIN must be exactly 4 digits', 'warning');
       return;
     }
 
@@ -194,14 +194,15 @@ export default function ShiftCloseScreen() {
                 
                 <input
                   type="password"
-                  placeholder="Manager PIN"
+                  placeholder="Manager PIN (4 digits)"
                   value={managerPin}
-                  onChange={(e) => setManagerPin(e.target.value)}
-                  maxLength={6}
+                  onChange={(e) => setManagerPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                  maxLength={4}
+                  inputMode="numeric"
                   style={{
                     width: '100%', background: 'var(--c-surface)', border: '1px solid var(--c-border)',
                     borderRadius: 'var(--radius-sm)', padding: '10px 12px',
-                    color: 'var(--c-text-primary)', outline: 'none'
+                    color: 'var(--c-text-primary)', outline: 'none', letterSpacing: managerPin ? '0.3em' : 'normal'
                   }}
                 />
               </div>
@@ -212,7 +213,7 @@ export default function ShiftCloseScreen() {
             <button
               className="btn btn-primary"
               onClick={handleClose}
-              disabled={isSubmitting || (requiresManagerApproval && (!varianceReason.trim() || !managerPin.trim()))}
+              disabled={isSubmitting || (requiresManagerApproval && (!varianceReason.trim() || managerPin.length !== 4 || !/^[0-9]+$/.test(managerPin)))}
               style={{ height: '48px', fontSize: 'var(--fs-section)' }}
             >
               {isSubmitting ? (

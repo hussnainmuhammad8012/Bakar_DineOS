@@ -288,6 +288,8 @@ const PULLABLE_TABLES = [
   "outlet_menu_overrides",
   "business_days",
   "customers",
+  "inventory_items",
+  "inventory_item_outlets",
 ] as const;
 
 type PullableTable = (typeof PULLABLE_TABLES)[number];
@@ -511,6 +513,23 @@ export default async function syncRoutes(fastify: FastifyInstance) {
                     continue;
                   }
                   sessionAccepted++;
+
+                  // Phase 7: track accepted orders for HLC-ordered inventory deduction on transition to 'paid'
+                  const payload = finalPayload as any;
+                  const newStatus = payload?.status;
+                  const prevStatus = serverRecord?.payload?.status;
+                  const transitionedToPaid =
+                    newStatus === "paid" && prevStatus !== "paid";
+
+                  if (transitionedToPaid && payload?.outlet_id) {
+                    orderDeductionQueue.push({
+                      orderId: record.id,
+                      hlc: record.hlc,
+                      tenantId,
+                      outletId: payload.outlet_id as string,
+                    });
+                  }
+
                   results.push(result);
                   continue;
                 }
@@ -539,9 +558,16 @@ export default async function syncRoutes(fastify: FastifyInstance) {
               sessionAccepted++;
 
               // Phase 7: track accepted orders for HLC-ordered inventory deduction
-              if (record.table === "orders" && record.op === "insert") {
-                const payload = record.payload as any;
-                if (payload?.outlet_id) {
+              if (record.table === "orders") {
+                const payload = finalPayload as any;
+                const newStatus = payload?.status;
+                const prevStatus = serverRecord?.payload?.status;
+
+                // Trigger deduction if it transitioned to 'paid'
+                const transitionedToPaid =
+                  newStatus === "paid" && (record.op === "insert" || prevStatus !== "paid");
+
+                if (transitionedToPaid && payload?.outlet_id) {
                   orderDeductionQueue.push({
                     orderId: record.id,
                     hlc: record.hlc,
@@ -1152,6 +1178,29 @@ async function runPullQuery(
           sql`
         SELECT * FROM customers
         ORDER BY created_at ASC LIMIT ${maxRows}
+      `,
+        )
+        .then((r: any) => r.rows);
+
+    case "inventory_items":
+      return db
+        .execute(
+          sql`
+        SELECT * FROM inventory_items
+        ORDER BY created_at ASC LIMIT ${maxRows}
+      `,
+        )
+        .then((r: any) => r.rows);
+
+    case "inventory_item_outlets":
+      return db
+        .execute(
+          sql`
+        SELECT io.*, ii.display_name, ii.sku, ii.base_unit, ii.stocking_unit, ii.kind
+        FROM inventory_item_outlets io
+        JOIN inventory_items ii ON ii.id = io.inventory_item_id AND ii.tenant_id = io.tenant_id
+        WHERE io.is_active = true
+        ORDER BY io.updated_at ASC LIMIT ${maxRows}
       `,
         )
         .then((r: any) => r.rows);

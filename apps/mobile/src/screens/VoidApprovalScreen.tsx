@@ -31,7 +31,7 @@ export default function VoidApprovalScreen() {
 
   const fetchRequests = useCallback(async () => {
     try {
-      const response = await fetch('/api/v1/orders/void-requests?status=pending');
+      const response = await fetch('/api/v1/orders/voids/pending-approval');
       const data = await response.json();
       setRequests(data.data ?? []);
     } catch (err) {
@@ -51,7 +51,7 @@ export default function VoidApprovalScreen() {
   const handleAction = useCallback(async (requestId: string, action: 'approve' | 'reject') => {
     setProcessing(requestId);
     try {
-      const response = await fetch(`/api/v1/orders/void-requests/${requestId}/${action}`, {
+      const response = await fetch(`/api/v1/orders/voids/${requestId}/${action}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ reason: action === 'reject' ? 'Manager rejected' : undefined }),

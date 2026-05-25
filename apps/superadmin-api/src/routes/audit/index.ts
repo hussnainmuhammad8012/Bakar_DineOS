@@ -117,13 +117,6 @@ export default async function auditRoutes(
       limit = "50",
     } = request.query as Record<string, string | undefined>;
 
-    if (!client_id) {
-      return reply.code(400).send({
-        error: "validation_error",
-        message: "client_id query parameter is required.",
-      });
-    }
-
     const pageNum = Math.max(1, parseInt(page, 10) || 1);
     const limitNum = Math.min(200, Math.max(1, parseInt(limit, 10) || 50));
     const offset = (pageNum - 1) * limitNum;
@@ -131,10 +124,11 @@ export default async function auditRoutes(
     return withSuperadmin(superadminId, async (db) => {
       // Build WHERE conditions using parameterised SQL fragments
       // We use sql.raw only for the structural parts; values are parameterised.
-      const conditions: ReturnType<typeof sql>[] = [
-        sql`al.tenant_id = ${client_id}`,
-      ];
+      const conditions: ReturnType<typeof sql>[] = [];
 
+      if (client_id) {
+        conditions.push(sql`al.tenant_id = ${client_id}`);
+      }
       if (moduleFilter) {
         conditions.push(sql`al.module = ${moduleFilter}`);
       }
@@ -152,9 +146,11 @@ export default async function auditRoutes(
       }
 
       // Join all conditions with AND
-      const whereClause = conditions.reduce((acc, cond, i) =>
-        i === 0 ? cond : sql`${acc} AND ${cond}`,
-      );
+      const whereClause = conditions.length > 0
+        ? conditions.reduce((acc, cond, i) =>
+            i === 0 ? cond : sql`${acc} AND ${cond}`,
+          )
+        : sql`TRUE`;
 
       const [dataResult, countResult] = await Promise.all([
         db.execute(sql`

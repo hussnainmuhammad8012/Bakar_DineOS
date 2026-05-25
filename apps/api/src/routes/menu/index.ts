@@ -200,12 +200,17 @@ export default async function menuRoutes(fastify: FastifyInstance) {
         LEFT JOIN menu_categories mc ON mi.category_id = mc.id
         WHERE 1=1
           ${q.category_id ? sql`AND mi.category_id = ${q.category_id}` : sql``}
-          ${q.active !== undefined ? sql`AND mi.is_active = ${q.active}` : sql``}
+          ${q.active !== undefined ? sql`AND mi.status = ${q.active ? 'active' : 'inactive'}` : sql``}
           ${q.search ? sql`AND mi.name ILIKE ${`%${q.search}%`}` : sql``}
         ORDER BY mi.sort_order, mi.name
         LIMIT ${q.limit}
       `);
-        return { data: rows.rows, limit: q.limit };
+        const mappedRows = rows.rows.map((r: any) => ({
+          ...r,
+          base_price: Number(r.base_price_pkr),
+          is_active: r.status === 'active'
+        }));
+        return { data: mappedRows, limit: q.limit };
       },
     );
   });
@@ -248,7 +253,7 @@ export default async function menuRoutes(fastify: FastifyInstance) {
           category_id = COALESCE(${body.category_id ?? null}, category_id),
           base_price_pkr = COALESCE(${body.base_price ?? null}, base_price_pkr),
           image_url = COALESCE(${body.image_url ?? null}, image_url),
-          status = COALESCE(${body.is_active === true ? 'active' : (body.is_active === false ? 'inactive' : null)}, status),
+          status = COALESCE(${body.is_active === true ? 'active' : (body.is_active === false ? 'inactive' : null)}::menu_item_status, status),
           sort_order = COALESCE(${body.sort_order ?? null}, sort_order),
           updated_at = now()
         WHERE id = ${id} AND tenant_id = ${tenantId}

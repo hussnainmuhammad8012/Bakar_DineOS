@@ -3,6 +3,7 @@ export * from './api/cancel.ts';
 export * from './api/refund.ts';
 export * from './api/cash.ts';
 export * from './api/transfers.ts';
+export * from './api/inventory.ts';
 export * from './api/menu.ts';
 export * from './api/users.ts';
 export * from './api/elevation.ts';
