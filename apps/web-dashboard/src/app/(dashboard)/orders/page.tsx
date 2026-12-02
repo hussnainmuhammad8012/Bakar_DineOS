@@ -132,13 +132,6 @@ export default function OrdersPage() {
                         >
                           <Eye className="h-3 w-3" />
                         </button>
-                        <button
-                          className="btn btn-ghost btn-icon btn-sm"
-                          title="Open receipt and reprint options"
-                          onClick={() => setSelectedOrderId(order.id)}
-                        >
-                          <Printer className="h-3 w-3" />
-                        </button>
                         {order.status === 'paid' && (
                           <button
                             className="btn btn-ghost btn-icon btn-sm text-red-400"
