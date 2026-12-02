@@ -71,12 +71,22 @@ export default function MenuPage() {
     },
   });
 
-  const { data: categoriesData } = useQuery({
+  const {
+    data: categoriesData,
+    isLoading: categoriesLoading,
+    isError: categoriesError,
+    error: categoriesErrorValue,
+  } = useQuery({
     queryKey: ['menu-categories'],
     queryFn: () => apiClient.get<{ data: any[] }>('/menu/categories'),
   });
 
-  const { data: itemsData } = useQuery({
+  const {
+    data: itemsData,
+    isLoading: itemsLoading,
+    isError: itemsError,
+    error: itemsErrorValue,
+  } = useQuery({
     queryKey: ['menu-items'],
     queryFn: () => apiClient.get<{ data: any[] }>('/menu/items'),
   });
@@ -106,6 +116,8 @@ export default function MenuPage() {
         >
           All Items
         </button>
+        {categoriesLoading && <p className="px-2 py-3 text-xs text-slate-500">Loading categories…</p>}
+        {categoriesError && <p role="alert" className="px-2 py-3 text-xs text-red-400">{(categoriesErrorValue as Error).message}</p>}
         {categories.map(cat => (
           <button
             key={cat.id}
@@ -126,6 +138,8 @@ export default function MenuPage() {
           </h2>
           <button 
             className="btn btn-primary"
+            disabled={categories.length === 0}
+            title={categories.length === 0 ? 'Create a category first' : 'Add a menu item'}
             onClick={() => setEditingItem({})}
           >
             <Plus className="h-4 w-4" /> Add Item
@@ -133,7 +147,13 @@ export default function MenuPage() {
         </div>
 
         <div className="space-y-2">
-          {filteredItems.length === 0 ? (
+          {itemsLoading ? (
+            <div className="rounded-brand border border-slate-700/60 p-10 text-center text-sm text-slate-500">Loading menu items…</div>
+          ) : itemsError ? (
+            <div role="alert" className="rounded-brand border border-red-500/30 bg-red-500/5 p-10 text-center text-sm text-red-400">
+              Could not load menu items: {(itemsErrorValue as Error).message}
+            </div>
+          ) : filteredItems.length === 0 ? (
             <div className="rounded-brand border border-dashed border-slate-700 p-10 text-center">
               <UtensilsCrossed className="mx-auto h-7 w-7 text-slate-600" />
               <p className="mt-3 text-sm text-slate-400">No menu items in this category.</p>
@@ -181,13 +201,17 @@ export default function MenuPage() {
         >
           <form onSubmit={(e) => {
             e.preventDefault();
-            const name = (e.target as any).categoryName.value;
+            const formData = new FormData(e.currentTarget);
+            const name = String(formData.get('categoryName') ?? '').trim();
             if (name) createCategory.mutate(name);
           }} className="space-y-4">
             <div>
               <label className="label text-slate-300">Category Name</label>
-              <input name="categoryName" className="input w-full" autoFocus placeholder="e.g., Burgers" />
+              <input name="categoryName" required maxLength={255} className="input w-full" autoFocus placeholder="e.g., Burgers" />
             </div>
+            {createCategory.isError && (
+              <p role="alert" className="text-xs text-red-400">{(createCategory.error as Error).message}</p>
+            )}
             <div className="flex justify-end gap-3 pt-4 border-t border-slate-700/60">
               <button type="button" onClick={() => setIsAddingCategory(false)} className="btn btn-ghost">Cancel</button>
               <button type="submit" className="btn btn-primary" disabled={createCategory.isPending}>
