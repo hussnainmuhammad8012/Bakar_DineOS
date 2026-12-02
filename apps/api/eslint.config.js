@@ -131,13 +131,6 @@ export default [
     },
     rules: {
       // ── Core ESLint rules ──────────────────────────────────────────────────
-      /**
-       * Legacy API modules still contain console calls and explicit any types.
-       * These are tracked as migration debt and must be retired incrementally.
-       */
-      'no-console': 'off',
-      '@typescript-eslint/no-explicit-any': 'off',
-
       // ── Custom security rules ──────────────────────────────────────────────
       /**
        * Disallow reading tenant_id from request body.
@@ -145,10 +138,10 @@ export default [
        */
       'custom-rules/no-tenant-from-body': 'error',
 
-      // Recommended baseline — explicit overrides above take precedence.
+      // Recommended TypeScript baseline.
       ...tsPlugin.configs['recommended'].rules,
 
-      // Re-apply our overrides after spreading recommended (spread order matters).
+      // Keep legacy style debt non-blocking until it is retired incrementally.
       // Existing API modules predate the stricter type/lint baseline. Keep
       // these migration rules non-blocking until the legacy debt is retired.
       // The tenant-source rule remains an error because it protects isolation.
