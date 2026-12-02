@@ -30,6 +30,7 @@ type OrderDetail = {
   service_charge_pkr?: number | string;
   customer_name?: string | null;
   table_id?: string | null;
+  table_name?: string | null;
   items: OrderItem[];
 };
 
@@ -187,7 +188,7 @@ export default function OrderDetailsModal({
         </div>
       ) : (
         <div className="space-y-5">
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <div className="rounded-xl border border-slate-700/60 bg-slate-800/40 p-3">
               <p className="text-[10px] uppercase tracking-wider text-slate-500">Bill number</p>
               <p className="mt-1 font-mono text-sm text-slate-100">{order.bill_number ?? order.id}</p>
@@ -199,6 +200,10 @@ export default function OrderDetailsModal({
             <div className="rounded-xl border border-slate-700/60 bg-slate-800/40 p-3">
               <p className="text-[10px] uppercase tracking-wider text-slate-500">Order type</p>
               <p className="mt-1 text-sm capitalize text-slate-100">{order.order_type?.replaceAll('_', ' ')}</p>
+            </div>
+            <div className="rounded-xl border border-slate-700/60 bg-slate-800/40 p-3">
+              <p className="text-[10px] uppercase tracking-wider text-slate-500">Table</p>
+              <p className="mt-1 text-sm text-slate-100">{order.table_name ?? 'Not assigned'}</p>
             </div>
           </div>
 
