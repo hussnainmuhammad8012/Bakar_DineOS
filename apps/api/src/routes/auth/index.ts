@@ -68,8 +68,15 @@ export default async function authRoutes(fastify: FastifyInstance) {
       return reply.code(400).send({ error: "A refresh token is required." });
     }
 
+    let payload: ReturnType<typeof verifyAccessToken>;
     try {
-      const payload = verifyAccessToken(parsed.data.refresh_token, "dashboard");
+      payload = verifyAccessToken(parsed.data.refresh_token, "dashboard");
+    } catch (err) {
+      request.log.warn({ err }, "Dashboard refresh token rejected");
+      return reply.code(401).send({ error: "Invalid or expired refresh token." });
+    }
+
+    try {
       const tenantId = payload["tenant_id"];
       const userId = payload["sub"];
       const roleKeys = payload["role_keys"];
@@ -175,8 +182,10 @@ export default async function authRoutes(fastify: FastifyInstance) {
         refresh_token: refreshToken,
       });
     } catch (err) {
-      request.log.warn({ err }, "Dashboard refresh token rejected");
-      return reply.code(401).send({ error: "Invalid or expired refresh token." });
+      // Database or Redis failures are service failures, not bad credentials.
+      // Returning 401 here would cause the browser to erase a valid session.
+      request.log.error({ err }, "Dashboard refresh service failed");
+      return reply.code(503).send({ error: "Authentication service temporarily unavailable." });
     }
   });
 
