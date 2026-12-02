@@ -227,7 +227,7 @@ export default async function menuRoutes(fastify: FastifyInstance) {
         const id = randomUUID();
         await db.execute(sql`
         INSERT INTO menu_items (id, tenant_id, category_id, name, description, base_price_pkr, image_url, status, sort_order)
-        VALUES (${id}, ${tenantId}, ${body.category_id}, ${body.name}, ${body.description}, ${body.base_price}, ${body.image_url}, 'active', ${body.sort_order})
+        VALUES (${id}, ${tenantId}, ${body.category_id}, ${body.name}, ${body.description}, ${body.base_price}, ${body.image_url}, ${body.is_active ? 'active' : 'inactive'}::menu_item_status, ${body.sort_order})
       `);
         reply.code(201);
         return { id };
