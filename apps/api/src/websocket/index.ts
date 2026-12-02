@@ -49,8 +49,11 @@ export async function authenticateSocket(
   }
 
   const claims = verifyAccessToken(token, context);
-  if (claims.token_type === 'refresh') {
-    throw new Error('Authentication Error: Refresh tokens cannot open sockets');
+  if (
+    claims.token_type === 'refresh' ||
+    (context === 'dashboard' && claims.token_type !== 'access')
+  ) {
+    throw new Error('Authentication Error: A dashboard access token is required');
   }
   if (typeof claims.jti !== 'string' || !claims.jti) {
     throw new Error('Authentication Error: Missing token identifier');
@@ -78,14 +81,19 @@ export async function authenticateSocket(
   }
 
   const rawScope = claims.outlet_scope;
+  const validOutletIds = (value: unknown): value is string[] =>
+    Array.isArray(value) &&
+    value.every(
+      (outletId) =>
+        typeof outletId === 'string' &&
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(outletId),
+    );
+
   let outletIds: string[] | null;
   if (rawScope === 'all') {
     outletIds = null;
-  } else if (
-    Array.isArray(rawScope) &&
-    rawScope.every((outletId) => typeof outletId === 'string')
-  ) {
-    outletIds = rawScope as string[];
+  } else if (validOutletIds(rawScope)) {
+    outletIds = rawScope;
   } else if (typeof claims.outlet_id === 'string') {
     outletIds = [claims.outlet_id];
   } else if (context === 'superadmin') {
