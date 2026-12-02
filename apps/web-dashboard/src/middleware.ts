@@ -11,7 +11,6 @@ import { canAccess } from '@/lib/rbac';
 
 const DASHBOARD_PUBLIC_KEY =
   process.env.JWT_PUBLIC_KEY_DASHBOARD?.replace(/\\n/g, '\n') ??
-  process.env.JWT_PUBLIC_KEY?.replace(/\\n/g, '\n') ??
   '';
 const DASHBOARD_SECRET =
   process.env.JWT_SECRET_DASHBOARD ?? process.env.JWT_SECRET ?? '';
