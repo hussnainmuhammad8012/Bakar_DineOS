@@ -70,6 +70,8 @@ export const registerCancelOrderRoutes: FastifyPluginAsync = async (fastify) => 
     }
 
     let tokenJti = "";
+    let tokenRequesterId = "";
+    let tokenApproverId = "";
     try {
       if (body.elevation_token) {
         const ev = verifyElevationToken(body.elevation_token);
@@ -77,12 +79,19 @@ export const registerCancelOrderRoutes: FastifyPluginAsync = async (fastify) => 
           return reply.code(403).send({ error: { code: "ELEVATION_TOKEN_MISSING_PERMISSION", message: "Elevation token must grant order:cancel." } });
         }
         tokenJti = ev.jti;
+        tokenRequesterId = ev.requester_id;
+        tokenApproverId = ev.approver_id;
       } else {
         const payload = jwt.verify(token, overrideSecret, { algorithms: ["HS256"], issuer: "dine-os" }) as Record<string, unknown>;
         if (payload.purpose !== "pin_override" || !String(payload.permission_key ?? "").includes("order:cancel")) {
           return reply.code(403).send({ error: { code: "OVERRIDE_TOKEN_INVALID", message: "Override token must grant order:cancel." } });
         }
         tokenJti = String(payload.jti ?? "");
+        tokenRequesterId = typeof payload.requester_id === "string" ? payload.requester_id : "";
+        tokenApproverId = typeof payload.approver_id === "string" ? payload.approver_id : "";
+        if (!tokenJti || !tokenRequesterId || !tokenApproverId) {
+          return reply.code(403).send({ error: { code: "OVERRIDE_TOKEN_MISSING_CLAIMS", message: "Override token is missing approval identity claims." } });
+        }
       }
     } catch (err) {
       return reply.code(403).send({ error: { code: "OVERRIDE_TOKEN_INVALID", message: (err as Error).message } });
@@ -96,7 +105,8 @@ export const registerCancelOrderRoutes: FastifyPluginAsync = async (fastify) => 
         `SELECT id, outlet_id, requested_by_user_id, approved_by_user_id, used_at, expires_at
          FROM pin_override_logs
          WHERE tenant_id = $1 AND (override_token_jti = $2 OR elevation_token_jti = $2)
-         LIMIT 1`,
+         LIMIT 1
+         FOR UPDATE`,
         [tenantId, tokenJti],
       );
       const pin = pr.rows[0] as Record<string, unknown> | undefined;
@@ -104,15 +114,28 @@ export const registerCancelOrderRoutes: FastifyPluginAsync = async (fastify) => 
         await client.query("ROLLBACK");
         return reply.code(403).send({ error: { code: "OVERRIDE_TOKEN_NOT_USABLE", message: "Override token not usable." } });
       }
+      if (
+        pin.requested_by_user_id !== tokenRequesterId ||
+        pin.approved_by_user_id !== tokenApproverId ||
+        tokenRequesterId !== userId ||
+        tokenRequesterId === tokenApproverId
+      ) {
+        await client.query("ROLLBACK");
+        return reply.code(403).send({ error: { code: "OVERRIDE_APPROVAL_INVALID", message: "Cancellation requires a different approver and must be executed by the original requester." } });
+      }
 
       const orderRes = await client.query(
-        `SELECT id, outlet_id, status FROM orders WHERE id = $1 AND tenant_id = $2 LIMIT 1`,
+        `SELECT id, outlet_id, status FROM orders WHERE id = $1 AND tenant_id = $2 LIMIT 1 FOR UPDATE`,
         [id, tenantId],
       );
       const order = orderRes.rows[0] as Record<string, unknown> | undefined;
       if (!order) {
         await client.query("ROLLBACK");
         return reply.code(404).send({ error: { code: "NOT_FOUND", message: "Order not found." } });
+      }
+      if (String(pin.outlet_id) !== String(order.outlet_id)) {
+        await client.query("ROLLBACK");
+        return reply.code(403).send({ error: { code: "OVERRIDE_OUTLET_MISMATCH", message: "Approval is not valid for this outlet." } });
       }
       if (["voided", "refunded", "cancelled"].includes(String(order.status))) {
         await client.query("ROLLBACK");
@@ -174,12 +197,16 @@ export const registerCancelOrderRoutes: FastifyPluginAsync = async (fastify) => 
         }
       }
 
-      await client.query(
+      const cancelled = await client.query(
         `UPDATE orders
          SET status = 'cancelled', cancel_reason = $1, cancelled_by = $2, cancelled_at = now(), updated_at = now()
-         WHERE id = $3 AND tenant_id = $4`,
+         WHERE id = $3 AND tenant_id = $4
+           AND status NOT IN ('voided', 'refunded', 'cancelled')`,
         [body.reason, userId, id, tenantId],
       );
+      if (cancelled.rowCount !== 1) {
+        throw Object.assign(new Error("Order was already processed."), { statusCode: 409 });
+      }
 
       // ── Cancel logs (MISSING_FEATURES_REGISTER §8) ──────────────────────────
       const perItemStatus = itemsRes.rows.map((item: Record<string, unknown>) => ({
@@ -266,11 +293,14 @@ export const registerCancelOrderRoutes: FastifyPluginAsync = async (fastify) => 
         },
       });
 
-      await client.query(
+      const consumed = await client.query(
         `UPDATE pin_override_logs SET used_at = now()
          WHERE id = $1 AND tenant_id = $2 AND used_at IS NULL`,
         [pin.id, tenantId],
       );
+      if (consumed.rowCount !== 1) {
+        throw Object.assign(new Error("Approval token has already been consumed."), { statusCode: 409 });
+      }
 
       await client.query("COMMIT");
       return reply.code(201).send({ success: true, pending_stock_reversals: pendingReversed, wastage_entries: wastageLogged });
