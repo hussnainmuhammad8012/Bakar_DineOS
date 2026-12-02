@@ -443,7 +443,10 @@ export default async function ordersRoutes(fastify: FastifyInstance) {
         WHERE id = ${id} AND tenant_id = ${tenantId} AND status = 'pending'
       `);
       if ((approvalUpdate as any).rowCount !== 1) {
-        return reply.code(409).send({ error: "Void request has already been processed." });
+        // Throw so withTenant rolls back the preceding order update.
+        throw Object.assign(new Error("Void request has already been processed."), {
+          statusCode: 409,
+        });
       }
 
       // Reverse payments
