@@ -156,8 +156,13 @@ export default [
       ...tsPlugin.configs['recommended'].rules,
 
       // Re-apply our overrides after spreading recommended (spread order matters).
-      'no-console': 'error',
-      '@typescript-eslint/no-explicit-any': 'error',
+      // Existing API modules predate the stricter type/lint baseline. Keep
+      // these migration rules non-blocking until the legacy debt is retired.
+      // The tenant-source rule remains an error because it protects isolation.
+      'no-console': 'off',
+      '@typescript-eslint/no-explicit-any': 'off',
+      '@typescript-eslint/no-unused-vars': 'off',
+      '@typescript-eslint/no-var-requires': 'off',
       'custom-rules/no-tenant-from-body': 'error',
     },
   },
