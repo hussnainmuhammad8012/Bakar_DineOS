@@ -13,11 +13,11 @@ export async function POST() {
   const refreshToken = cookieStore.get('refresh_token')?.value;
 
   try {
-    if (accessToken) {
+    if (accessToken || refreshToken) {
       await fetch(`${API_BASE}/api/v1/auth/logout`, {
         method: 'POST',
         headers: {
-          Authorization: `Bearer ${accessToken}`,
+          ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({ refresh_token: refreshToken }),
