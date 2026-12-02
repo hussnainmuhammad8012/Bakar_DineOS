@@ -12,9 +12,10 @@ export async function POST() {
   const accessToken = cookieStore.get('access_token')?.value;
   const refreshToken = cookieStore.get('refresh_token')?.value;
 
+  let serverRevocationConfirmed = true;
   try {
     if (accessToken || refreshToken) {
-      await fetch(`${API_BASE}/api/v1/auth/logout`, {
+      const apiResponse = await fetch(`${API_BASE}/api/v1/auth/logout`, {
         method: 'POST',
         headers: {
           ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
@@ -23,12 +24,23 @@ export async function POST() {
         body: JSON.stringify({ refresh_token: refreshToken }),
         cache: 'no-store',
       });
+      serverRevocationConfirmed = apiResponse.ok;
     }
   } catch {
     // Local cookie cleanup must still happen if the API is temporarily down.
+    serverRevocationConfirmed = false;
   }
 
-  const response = NextResponse.json({ ok: true });
+  const response = NextResponse.json(
+    {
+      ok: serverRevocationConfirmed,
+      serverRevocationConfirmed,
+      ...(serverRevocationConfirmed
+        ? {}
+        : { error: 'Local session cleared, but server-side revocation could not be confirmed.' }),
+    },
+    { status: serverRevocationConfirmed ? 200 : 503 },
+  );
   for (const name of ['access_token', 'refresh_token']) {
     response.cookies.set(name, '', {
       httpOnly: true,
