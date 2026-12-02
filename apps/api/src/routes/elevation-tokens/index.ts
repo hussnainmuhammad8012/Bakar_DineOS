@@ -6,104 +6,20 @@
  */
 import type { FastifyPluginAsync } from "fastify";
 import { getPool } from "@pos/db/client";
-import {
-  ElevationTokenIssueSchema,
-  ElevationTokenConsumeSchema,
-} from "@pos/validators/api/elevation";
-import {
-  signElevationToken,
-  verifyElevationToken,
-} from "@pos/auth";
+import { ElevationTokenConsumeSchema } from "@pos/validators/api/elevation";
+import { verifyElevationToken } from "@pos/auth";
 import { auditWrite } from "../../middleware/audit-write.ts";
-import { ulid } from "@pos/sync-protocol";
 
 const elevationTokenRoutes: FastifyPluginAsync = async (fastify) => {
   // POST /elevation-tokens — Issue
-  fastify.post("/", async (request, reply) => {
-    const { tenantId, id: userId, roleKeys } = request.authUser;
-    const body = ElevationTokenIssueSchema.parse(request.body);
-
-    // Manager+ only
-    const hasElevateRole = roleKeys.some((r: string) =>
-      ["owner", "manager", "superadmin", "branch_manager"].includes(r),
-    );
-    if (!hasElevateRole) {
-      return reply.code(403).send({
-        error: { code: "ELEVATION_FORBIDDEN", message: "Manager or higher required to issue elevation tokens." },
-      });
-    }
-
-    // The current issue contract has no independent approver authentication.
-    // Keep issuance disabled unless a future, independently authenticated
-    // approval workflow explicitly enables this feature.
-    if (process.env["FF_INDEPENDENT_ELEVATION_APPROVAL"] !== "true") {
-      return reply.code(403).send({
-        error: {
-          code: "INDEPENDENT_APPROVAL_REQUIRED",
-          message: "Elevation tokens are disabled until a separate approver can authenticate and approve the request.",
-        },
-      });
-    }
-
-    const pool = getPool();
-    const client = await pool.connect();
-    try {
-      await client.query("BEGIN");
-
-      const jti = ulid();
-      const issuedAt = new Date();
-      const expiresAt = new Date(Date.now() + body.ttl_seconds * 1000);
-
-      // Insert into DB for revocation/tracking
-      const insertRes = await client.query(
-        `INSERT INTO elevation_tokens (
-           id, tenant_id, outlet_id, issuer_id, terminal_id, session_id,
-           scope, ttl_seconds, issued_at, expires_at
-         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-         RETURNING *`,
-        [
-          jti, tenantId, body.outlet_id, userId, body.terminal_id, body.session_id,
-          body.scope, body.ttl_seconds, issuedAt, expiresAt,
-        ],
-      );
-
-      // Sign JWT
-      const token = signElevationToken({
-        requesterId: userId,
-        approverId: userId,
-        permissionKey: body.permission_key,
-        terminalId: body.terminal_id,
-        jti,
-      });
-
-      await auditWrite(client as any, {
-        tenant_id: tenantId,
-        actor_type: "user",
-        actor_id: userId,
-        outlet_id: body.outlet_id,
-        module: "rbac",
-        action: "elevation_token.issued",
-        resource_type: "elevation_token",
-        resource_id: jti,
-        after_state: { scope: body.scope, ttl_seconds: body.ttl_seconds, terminal_id: body.terminal_id },
-      });
-
-      await client.query("COMMIT");
-
-      return reply.code(201).send({
-        success: true,
-        data: {
-          token,
-          db_record: insertRes.rows[0],
-          expires_at: expiresAt.toISOString(),
-        },
-      });
-    } catch (err) {
-      await client.query("ROLLBACK");
-      throw err;
-    } finally {
-      client.release();
-    }
+  // Disabled until the API supports independent approver authentication.
+  fastify.post("/", async (_request, reply) => {
+    return reply.code(403).send({
+      error: {
+        code: "INDEPENDENT_APPROVAL_REQUIRED",
+        message: "Elevation tokens are disabled until a separate approver can authenticate and approve the request.",
+      },
+    });
   });
 
   // POST /elevation-tokens/:id/consume
