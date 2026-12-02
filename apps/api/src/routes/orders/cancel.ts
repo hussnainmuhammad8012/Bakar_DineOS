@@ -72,7 +72,7 @@ async function resolveIngredientUsage(
 
 export const registerCancelOrderRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post("/:id/cancel", async (request, reply) => {
-    const { tenantId, id: userId } = request.authUser;
+    const { tenantId, id: userId, outletScope } = request.authUser;
     const { id } = (request as any).params as { id: string };
     const body = CancelOrderSchema.parse(request.body);
 
@@ -157,6 +157,13 @@ export const registerCancelOrderRoutes: FastifyPluginAsync = async (fastify) => 
       if (String(pin.outlet_id) !== String(order.outlet_id)) {
         await client.query("ROLLBACK");
         return reply.code(403).send({ error: { code: "OVERRIDE_OUTLET_MISMATCH", message: "Approval is not valid for this outlet." } });
+      }
+      const actorHasOutletAccess =
+        outletScope === "all" ||
+        (Array.isArray(outletScope) && outletScope.includes(String(order.outlet_id)));
+      if (!actorHasOutletAccess) {
+        await client.query("ROLLBACK");
+        return reply.code(403).send({ error: { code: "OUTLET_FORBIDDEN", message: "You do not have access to this outlet." } });
       }
       if (["voided", "refunded", "cancelled"].includes(String(order.status))) {
         await client.query("ROLLBACK");
