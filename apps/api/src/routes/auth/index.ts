@@ -268,8 +268,6 @@ export default async function authRoutes(fastify: FastifyInstance) {
 
         // B-005: issue a 'dashboard' context token for web/manager login.
         // The token carries iss:'dine-os', aud:'dashboard', ctx:'dashboard'.
-        const jti = randomUUID();
-
         const roleKeys = (user.role_keys as string[]) || [];
         const outletScope = await computeOutletScope(
           db,
@@ -338,7 +336,6 @@ export default async function authRoutes(fastify: FastifyInstance) {
             tenant_id: user.tenant_id,
             role_keys: user.role_keys || [],
             outlet_scope: outletScope,
-            jti,
           },
           user: {
             id: user.id,
