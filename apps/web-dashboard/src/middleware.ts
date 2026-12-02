@@ -38,6 +38,9 @@ async function verifyDashboardToken(token: string): Promise<JWTPayload> {
     issuer: 'dine-os',
     audience: 'dashboard',
   });
+  if (payload.token_type !== 'access' || typeof payload.jti !== 'string' || !payload.jti) {
+    throw new Error('A valid dashboard access token is required.');
+  }
   return payload;
 }
 
@@ -148,13 +151,24 @@ export async function middleware(request: NextRequest) {
     }
   }
 
+  const validOutletScope =
+    payload.outlet_scope === 'all' ||
+    (Array.isArray(payload.outlet_scope) &&
+      payload.outlet_scope.every(
+        (outletId) =>
+          typeof outletId === 'string' &&
+          /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(outletId),
+      ));
+
   if (
     payload.ctx !== 'dashboard' ||
     typeof payload.sub !== 'string' ||
+    !payload.sub ||
     typeof payload.tenant_id !== 'string' ||
     !payload.tenant_id ||
-    payload.outlet_scope === undefined ||
+    !validOutletScope ||
     !Array.isArray(payload.role_keys) ||
+    payload.role_keys.length === 0 ||
     !payload.role_keys.every((role) => typeof role === 'string')
   ) {
     const response = unauthorized(request);
