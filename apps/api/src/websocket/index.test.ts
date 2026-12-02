@@ -23,7 +23,10 @@ describe('authenticateSocket', () => {
         sub: 'user-1',
         tenant_id: 'tenant-1',
         role_keys: ['outlet_manager'],
-        outlet_scope: ['outlet-1', 'outlet-2'],
+        outlet_scope: [
+          '7b7a51ef-13f0-4c7c-9e64-2b16ac28c0a9',
+          '7b7a51ef-13f0-4c7c-9e64-2b16ac28c0aa',
+        ],
       },
       expiresIn: '1h',
     });
@@ -41,7 +44,10 @@ describe('authenticateSocket', () => {
       tenant_id: 'tenant-1',
       role: 'outlet_manager',
       context: 'dashboard',
-      outlet_ids: ['outlet-1', 'outlet-2'],
+      outlet_ids: [
+        '7b7a51ef-13f0-4c7c-9e64-2b16ac28c0a9',
+        '7b7a51ef-13f0-4c7c-9e64-2b16ac28c0aa',
+      ],
     });
     expect(identity.outlet_id).toBeUndefined();
   });
