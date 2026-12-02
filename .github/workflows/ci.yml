@@ -68,7 +68,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Apply database migrations
-        run: pnpm db:migrate
+        run: pnpm --filter @pos/db exec tsx src/migrate.ts
         env:
           DATABASE_URL: postgresql://test:test@localhost:5432/dine_os_test
           NODE_ENV: test
