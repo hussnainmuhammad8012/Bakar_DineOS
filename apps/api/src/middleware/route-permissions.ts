@@ -150,7 +150,7 @@ export function registerRoutePermissions(fastify: FastifyInstance): void {
     // matrix is deliberately scoped to the dashboard-facing web API.
     if (!request.authUser || request.authUser.ctx !== 'dashboard') return;
 
-    const path = request.routerPath ?? request.url.split('?')[0] ?? request.url;
+    const path = request.url.split('?')[0] ?? request.url;
     if (!isDashboardRouteAllowed(request.authUser.roleKeys, path, request.method)) {
       return reply.code(403).send({
         error: {
