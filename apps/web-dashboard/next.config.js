@@ -15,21 +15,25 @@ const nextConfig = {
       { protocol: 'https', hostname: '**.cloudflare.com' },
     ],
   },
-  // Keep browser API calls on the dashboard origin. The specific /api/backend
-  // prefix is used by apiClient; the fallback supports existing dashboard
-  // components that call /api/<domain> directly. Next route handlers (login,
-  // refresh, logout, onboarding and outlet picker) take precedence.
+  // Explicit proxy paths are handled before the filesystem. The fallback
+  // supports older /api/<domain> browser calls only when no Next route handler
+  // exists, so login/refresh/logout and onboarding routes remain local.
   async rewrites() {
-    return [
-      {
-        source: '/api/backend/:path*',
-        destination: `${apiOrigin}/api/:path*`,
-      },
-      {
-        source: '/api/:path*',
-        destination: `${apiOrigin}/api/v1/:path*`,
-      },
-    ];
+    return {
+      beforeFiles: [
+        {
+          source: '/api/backend/:path*',
+          destination: `${apiOrigin}/api/:path*`,
+        },
+      ],
+      afterFiles: [],
+      fallback: [
+        {
+          source: '/api/:path*',
+          destination: `${apiOrigin}/api/v1/:path*`,
+        },
+      ],
+    };
   },
 };
 
