@@ -9,7 +9,6 @@ interface Kpis {
   revenue_last_week: number;
   orders_today: number;
   aov: number;
-  table_turnover: number;
 }
 
 interface OutletStatus {
@@ -160,21 +159,21 @@ export default function OwnerDashboard({ roleLabel = 'Business overview' }: { ro
         <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <MetricCard
             label="Today's revenue"
-            value={loading ? 'Loading…' : money(kpis?.revenue_today ?? 0)}
-            detail={revenueDelta === null ? 'Compared with yesterday' : `${Math.abs(revenueDelta).toFixed(1)}% vs yesterday`}
+            value={loading ? 'Loading…' : kpis ? money(kpis.revenue_today) : 'Unavailable'}
+            detail={!kpis ? 'Revenue data is not available' : revenueDelta === null ? 'Compared with yesterday' : `${Math.abs(revenueDelta).toFixed(1)}% vs yesterday`}
             icon={<Wallet className="h-5 w-5" />}
             trend={revenueDelta === null ? null : revenueDelta >= 0 ? 'up' : 'down'}
           />
           <MetricCard
             label="Orders today"
-            value={loading ? 'Loading…' : (kpis?.orders_today ?? 0).toLocaleString('en-PK')}
-            detail="Orders recorded today"
+            value={loading ? 'Loading…' : kpis ? kpis.orders_today.toLocaleString('en-PK') : 'Unavailable'}
+            detail={kpis ? 'Orders recorded today' : 'Order data is not available'}
             icon={<ClipboardList className="h-5 w-5" />}
           />
           <MetricCard
             label="Average order value"
-            value={loading ? 'Loading…' : money(kpis?.aov ?? 0)}
-            detail="Today's revenue divided by orders"
+            value={loading ? 'Loading…' : kpis ? money(kpis.aov) : 'Unavailable'}
+            detail={kpis ? "Today's revenue divided by paid orders" : 'Average order value is not available'}
             icon={<Activity className="h-5 w-5" />}
           />
           <MetricCard
