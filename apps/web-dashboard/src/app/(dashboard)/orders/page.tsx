@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api-client';
 import { Eye, RotateCcw, Printer } from 'lucide-react';
 import { clsx } from 'clsx';
+import OrderDetailsModal from '@/components/orders/OrderDetailsModal';
 
 const STATUS_OPTIONS = ['all', 'open', 'paid', 'voided', 'hold'];
 const STATUS_BADGE: Record<string, string> = {
@@ -21,6 +22,7 @@ interface OrderListResponse {
 
 export default function OrdersPage() {
   const [status, setStatus] = useState('all');
+  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
 
   const { data, isLoading, isError, error } = useQuery({
     queryKey: ['orders', status],
@@ -125,15 +127,15 @@ export default function OrdersPage() {
                       <div className="flex gap-1">
                         <button
                           className="btn btn-ghost btn-icon btn-sm"
-                          title="View details (not yet available in this dashboard)"
-                          disabled
+                          title="View order details"
+                          onClick={() => setSelectedOrderId(order.id)}
                         >
                           <Eye className="h-3 w-3" />
                         </button>
                         <button
                           className="btn btn-ghost btn-icon btn-sm"
-                          title="Receipt reprint is available through the API; UI integration pending"
-                          disabled
+                          title="Open receipt and reprint options"
+                          onClick={() => setSelectedOrderId(order.id)}
                         >
                           <Printer className="h-3 w-3" />
                         </button>
@@ -155,6 +157,10 @@ export default function OrdersPage() {
           </table>
         </div>
       </div>
+      <OrderDetailsModal
+        orderId={selectedOrderId}
+        onClose={() => setSelectedOrderId(null)}
+      />
     </div>
   );
 }
