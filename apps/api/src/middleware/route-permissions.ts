@@ -144,6 +144,15 @@ export function isDashboardRouteAllowed(
   path: string,
   method: string,
 ): boolean {
+  // Pending void requests and approval actions are manager-only, even though
+  // cashiers may otherwise read and create ordinary orders.
+  if (path === '/api/v1/orders/voids/pending-approval') {
+    return method === 'GET' && roleKeys.some((role) => MANAGERS.includes(role as typeof MANAGERS[number]));
+  }
+  if (path.startsWith('/api/v1/orders/voids/')) {
+    return roleKeys.some((role) => MANAGERS.includes(role as typeof MANAGERS[number]));
+  }
+
   const policy = findPolicy(path);
   if (!policy) return true;
   const allowed = permittedRoles(policy, method);
