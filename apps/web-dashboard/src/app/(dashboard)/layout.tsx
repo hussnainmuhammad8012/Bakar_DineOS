@@ -4,17 +4,21 @@ import { redirect } from 'next/navigation';
 import { headers } from 'next/headers';
 import Sidebar from '@/components/layout/Sidebar';
 import Header from '@/components/layout/Header';
-import RealtimeProvider from '@/components/providers/RealtimeProvider';
 
 export const metadata: Metadata = { title: 'Dashboard' };
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const hdrs = headers();
-  const token = hdrs.get('cookie')?.split(';').find(c => c.trim().startsWith('access_token='))?.split('=')[1];
-  const tenantId = hdrs.get('x-tenant-id') || '';
+  const cookieHeader = hdrs.get('cookie') ?? '';
+  const hasAccessCookie = cookieHeader.split(';').some((part) =>
+    part.trim().startsWith('access_token='),
+  );
 
-  if (!token) redirect('/login');
+  if (!hasAccessCookie) redirect('/login');
 
+  // Do not pass the HttpOnly access token into a client component. The current
+  // Socket.io gateway uses bearer-token handshakes; dashboard realtime remains
+  // disabled until a cookie-authenticated handshake can be implemented.
   return (
     <div className="flex h-screen overflow-hidden">
       <Sidebar />
@@ -24,7 +28,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           {children}
         </main>
       </div>
-      <RealtimeProvider tenantId={tenantId} token={token} />
     </div>
   );
 }
