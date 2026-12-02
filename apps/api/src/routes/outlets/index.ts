@@ -111,6 +111,10 @@ export default async function outletsRoutes(fastify: FastifyInstance) {
 
   fastify.get("/status", async (request: FastifyRequest) => {
     const { tenantId, id: userId, roleKeys, outletScope } = request.authUser;
+    const canViewOrderCounts = roleKeys.some((role) =>
+      ["owner", "admin", "outlet_manager", "manager", "accountant", "auditor"].includes(role),
+    );
+
     return withTenant(
       tenantId,
       userId,
@@ -118,26 +122,34 @@ export default async function outletsRoutes(fastify: FastifyInstance) {
       outletScope,
       async (db) => {
         const result = await db.execute(sql`
-        SELECT
-          o.id,
-          o.name,
-          COALESCE(EXTRACT(EPOCH FROM (SELECT MAX(d.last_seen_at) FROM devices d WHERE d.outlet_id = o.id)), 0) * 1000 as "lastHeartbeat",
-          (SELECT COUNT(*) FROM orders ord WHERE ord.outlet_id = o.id AND ord.status = 'open') as "activeOrders"
-        FROM outlets o
-        WHERE o.tenant_id = ${tenantId} AND o.status != 'closed'
-      `);
+          SELECT
+            o.id,
+            o.name,
+            COALESCE(
+              EXTRACT(EPOCH FROM (
+                SELECT MAX(d.last_seen_at)
+                FROM devices d
+                WHERE d.outlet_id = o.id
+              )),
+              0
+            ) * 1000 as "lastHeartbeat",
+            ${canViewOrderCounts
+              ? sql`(SELECT COUNT(*) FROM orders ord WHERE ord.outlet_id = o.id AND ord.status = 'open')`
+              : sql`0`} as "activeOrders"
+          FROM outlets o
+          WHERE o.tenant_id = ${tenantId} AND o.status != 'closed'
+        `);
 
         const now = Date.now();
-        const data = (result.rows as any[]).map((r: any) => ({
-          id: r.id,
-          name: r.name,
-          active_orders: Number(r.activeOrders),
-          is_online: now - Number(r.lastHeartbeat) < 300000,
-          last_heartbeat: Number(r.lastHeartbeat),
+        const data = (result.rows as any[]).map((row: any) => ({
+          id: row.id,
+          name: row.name,
+          ...(canViewOrderCounts ? { active_orders: Number(row.activeOrders) } : {}),
+          is_online: now - Number(row.lastHeartbeat) < 300000,
+          last_heartbeat: Number(row.lastHeartbeat),
         }));
 
         return { outlets: data };
       },
     );
-  });
-}
+  });}
