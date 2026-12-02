@@ -1,4 +1,10 @@
 /** @type {import('next').NextConfig} */
+const apiOrigin =
+  process.env.API_INTERNAL_URL ??
+  process.env.API_URL ??
+  process.env.NEXT_PUBLIC_API_URL ??
+  'http://127.0.0.1:4000';
+
 const nextConfig = {
   experimental: {
     serverActions: { allowedOrigins: ['localhost:3000'] },
@@ -9,12 +15,12 @@ const nextConfig = {
       { protocol: 'https', hostname: '**.cloudflare.com' },
     ],
   },
-  // Rewrites so API calls in browser go to same origin (avoids CORS)
+  // Browser traffic stays same-origin; the server forwards it to Fastify.
   async rewrites() {
     return [
       {
         source: '/api/backend/:path*',
-        destination: `${process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000'}/api/:path*`,
+        destination: `${apiOrigin}/api/:path*`,
       },
     ];
   },
