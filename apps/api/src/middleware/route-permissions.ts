@@ -1,0 +1,156 @@
+/**
+ * Route-level authorization for the tenant web API.
+ *
+ * Authentication proves who the caller is. This policy decides which
+ * dashboard roles may use each supported business domain. Tenant and outlet
+ * isolation remain enforced separately by the auth and database middleware.
+ */
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+
+type RoutePolicy = {
+  prefix: string;
+  read: readonly string[];
+  write: readonly string[];
+  destructive?: readonly string[];
+};
+
+const OWNER = ['owner', 'admin'] as const;
+const MANAGERS = ['owner', 'admin', 'outlet_manager', 'manager'] as const;
+const ANALYTICS = [
+  'owner', 'admin', 'outlet_manager', 'manager',
+  'accountant', 'auditor', 'brand_manager',
+] as const;
+
+const POLICIES: readonly RoutePolicy[] = [
+  { prefix: '/api/v1/dashboard', read: ANALYTICS, write: OWNER },
+  {
+    prefix: '/api/v1/orders',
+    read: [...MANAGERS, 'accountant', 'auditor', 'cashier'],
+    write: [...MANAGERS, 'cashier'],
+    destructive: OWNER,
+  },
+  {
+    prefix: '/api/v1/menu',
+    read: [...MANAGERS, 'brand_manager', 'brand_hq'],
+    write: [...MANAGERS, 'brand_manager', 'brand_hq'],
+    destructive: OWNER,
+  },
+  {
+    prefix: '/api/v1/inventory',
+    read: [...MANAGERS, 'store_keeper', 'inventory', 'auditor'],
+    write: [...MANAGERS, 'store_keeper', 'inventory'],
+    destructive: OWNER,
+  },
+  {
+    prefix: '/api/v1/outlets',
+    read: [...MANAGERS, 'brand_manager', 'brand_hq'],
+    write: OWNER,
+    destructive: OWNER,
+  },
+  {
+    prefix: '/api/v1/users',
+    read: MANAGERS,
+    write: ['owner', 'admin', 'outlet_manager'],
+    destructive: OWNER,
+  },
+  { prefix: '/api/v1/reports', read: ANALYTICS, write: ANALYTICS },
+  {
+    prefix: '/api/v1/recipes',
+    read: [...MANAGERS, 'brand_manager', 'brand_hq'],
+    write: [...MANAGERS, 'brand_manager', 'brand_hq'],
+    destructive: OWNER,
+  },
+  {
+    prefix: '/api/v1/expenses',
+    read: ['owner', 'admin', 'accountant', 'outlet_manager'],
+    write: ['owner', 'admin', 'accountant', 'outlet_manager'],
+    destructive: OWNER,
+  },
+  {
+    prefix: '/api/v1/cash',
+    read: ['owner', 'admin', 'outlet_manager', 'manager', 'accountant', 'cashier'],
+    write: ['owner', 'admin', 'outlet_manager', 'manager', 'cashier'],
+    destructive: OWNER,
+  },
+  {
+    prefix: '/api/v1/eod',
+    read: ['owner', 'admin', 'outlet_manager', 'manager', 'accountant', 'auditor'],
+    write: ['owner', 'admin', 'outlet_manager', 'manager'],
+    destructive: OWNER,
+  },
+  {
+    prefix: '/api/v1/compliance',
+    read: ['owner', 'admin', 'outlet_manager', 'manager', 'auditor'],
+    write: ['owner', 'admin', 'outlet_manager', 'manager'],
+    destructive: OWNER,
+  },
+  {
+    prefix: '/api/v1/audit-flags',
+    read: ['owner', 'admin', 'auditor'],
+    write: ['owner', 'admin', 'auditor'],
+    destructive: OWNER,
+  },
+  {
+    prefix: '/api/v1/loyalty',
+    read: ['owner', 'admin', 'outlet_manager', 'manager', 'brand_manager', 'brand_hq'],
+    write: ['owner', 'admin', 'outlet_manager', 'brand_manager', 'brand_hq'],
+    destructive: OWNER,
+  },
+  {
+    prefix: '/api/v1/reviews',
+    read: ['owner', 'admin', 'outlet_manager', 'manager', 'brand_manager', 'brand_hq'],
+    write: ['owner', 'admin', 'outlet_manager', 'manager', 'brand_manager', 'brand_hq'],
+    destructive: OWNER,
+  },
+  {
+    prefix: '/api/v1/promotions',
+    read: ['owner', 'admin', 'brand_manager', 'brand_hq'],
+    write: ['owner', 'admin', 'brand_manager', 'brand_hq'],
+    destructive: OWNER,
+  },
+  {
+    prefix: '/api/v1/brands',
+    read: ['owner', 'admin', 'brand_manager', 'brand_hq'],
+    write: ['owner', 'admin', 'brand_manager', 'brand_hq'],
+    destructive: OWNER,
+  },
+  { prefix: '/api/v1/theme', read: MANAGERS, write: OWNER, destructive: OWNER },
+];
+
+function findPolicy(path: string): RoutePolicy | undefined {
+  return POLICIES.find(
+    ({ prefix }) => path === prefix || path.startsWith(`${prefix}/`),
+  );
+}
+
+function permittedRoles(policy: RoutePolicy, method: string): readonly string[] {
+  if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS') {
+    return policy.read;
+  }
+  if (method === 'DELETE') {
+    return policy.destructive ?? policy.write;
+  }
+  return policy.write;
+}
+
+export function registerRoutePermissions(fastify: FastifyInstance): void {
+  fastify.addHook('preHandler', async (request: FastifyRequest, reply) => {
+    // POS terminal tokens use their own context and route contracts. This
+    // matrix is deliberately scoped to the dashboard-facing web API.
+    if (!request.authUser || request.authUser.ctx !== 'dashboard') return;
+
+    const path = request.routerPath ?? request.url.split('?')[0] ?? request.url;
+    const policy = findPolicy(path);
+    if (!policy) return;
+
+    const allowed = permittedRoles(policy, request.method);
+    if (!request.authUser.roleKeys.some((role) => allowed.includes(role))) {
+      return reply.code(403).send({
+        error: {
+          code: 'FORBIDDEN',
+          message: 'Your role does not have permission to perform this action.',
+        },
+      });
+    }
+  });
+}
