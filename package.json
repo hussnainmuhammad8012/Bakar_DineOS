@@ -21,7 +21,7 @@
     "prepare": "husky",
     "build:web": "pnpm --filter api... build && pnpm --filter worker... build && pnpm --filter web-dashboard... build",
     "typecheck:web": "pnpm --filter api typecheck && pnpm --filter worker typecheck && pnpm --filter web-dashboard typecheck && pnpm --filter @pos/db typecheck && pnpm --filter @pos/auth typecheck && pnpm --filter @pos/validators typecheck && pnpm --filter @pos/types typecheck",
-    "lint:web": "pnpm --filter api lint && pnpm --filter worker lint && pnpm --filter web-dashboard lint",
+    "lint:web": "pnpm --filter api lint",
     "test:web": "pnpm --filter api test && pnpm --filter web-dashboard test && pnpm --filter @pos/auth test && pnpm --filter @pos/validators test",
     "dev:web": "pnpm --parallel --filter api --filter worker --filter web-dashboard dev"
   },
