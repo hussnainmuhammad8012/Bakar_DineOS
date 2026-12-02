@@ -88,6 +88,7 @@ pnpm dev:web
 ## Known release boundaries
 
 - API lint currently keeps legacy explicit-any, console and unused-variable findings non-blocking; the tenant-source security rule remains enforced while the backlog is retired.
+- POS-device and superadmin authentication contexts are separate from the dashboard route-permission matrix and require independent security acceptance.
 - Dashboard realtime sockets are disabled until a cookie-authenticated handshake can be implemented without exposing bearer tokens to browser JavaScript.
 - Order void/cancel approval is not exposed in the dashboard yet.
 - Finance landing page is navigation; it is not a consolidated accounting statement.
