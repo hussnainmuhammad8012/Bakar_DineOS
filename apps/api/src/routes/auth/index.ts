@@ -17,6 +17,7 @@ import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import {
   signAccessToken,
+  verifyAccessToken,
   authLoginAuditEntry,
   authLogoutAuditEntry,
   verifyPassword,
@@ -24,7 +25,7 @@ import {
 } from "@pos/auth";
 
 import { randomUUID } from "crypto";
-import { blockToken, outletScopeStr } from "../../middleware/auth.ts";
+import { blockToken, isTokenBlocked, outletScopeStr } from "../../middleware/auth.ts";
 import { auditWrite } from "../../middleware/audit-write.ts";
 
 const loginSchema = z.object({
@@ -57,6 +58,78 @@ async function computeOutletScope(
 }
 
 export default async function authRoutes(fastify: FastifyInstance) {
+  // ─── POST /auth/refresh ────────────────────────────────────────────────────
+  // Refresh tokens are single-use. A successful refresh revokes the presented
+  // refresh token before issuing a new access/refresh pair.
+  fastify.post("/refresh", async (request: FastifyRequest, reply) => {
+    const parsed = z.object({ refresh_token: z.string().min(1) }).safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ error: "A refresh token is required." });
+    }
+
+    try {
+      const payload = verifyAccessToken(parsed.data.refresh_token, "dashboard");
+      const tenantId = payload["tenant_id"];
+      const userId = payload["sub"];
+      const roleKeys = payload["role_keys"];
+      const outletScope = payload["outlet_scope"];
+      const jti = payload["jti"];
+      const exp = payload["exp"];
+
+      if (
+        payload["token_type"] !== "refresh" ||
+        typeof tenantId !== "string" ||
+        typeof userId !== "string" ||
+        !Array.isArray(roleKeys) ||
+        !roleKeys.every((role) => typeof role === "string") ||
+        (outletScope !== "all" &&
+          (!Array.isArray(outletScope) ||
+            !outletScope.every((outletId) => typeof outletId === "string"))) ||
+        typeof jti !== "string" ||
+        typeof exp !== "number"
+      ) {
+        return reply.code(401).send({ error: "Invalid refresh token." });
+      }
+
+      if (await isTokenBlocked(jti)) {
+        return reply.code(401).send({ error: "Refresh token has already been used." });
+      }
+
+      const remainingTtl = exp - Math.floor(Date.now() / 1000);
+      if (remainingTtl <= 0) {
+        return reply.code(401).send({ error: "Refresh token has expired." });
+      }
+
+      await blockToken(jti, remainingTtl);
+
+      const claims = {
+        sub: userId,
+        tenant_id: tenantId,
+        role_keys: roleKeys as string[],
+        outlet_scope: outletScope as "all" | string[],
+      };
+      const accessToken = signAccessToken({
+        ctx: "dashboard",
+        payload: { ...claims, jti: randomUUID(), token_type: "access" },
+        expiresIn: "24h",
+      });
+      const refreshToken = signAccessToken({
+        ctx: "dashboard",
+        payload: { ...claims, jti: randomUUID(), token_type: "refresh" },
+        expiresIn: "30d",
+      });
+
+      return reply.send({
+        success: true,
+        access_token: accessToken,
+        refresh_token: refreshToken,
+      });
+    } catch (err) {
+      request.log.warn({ err }, "Dashboard refresh token rejected");
+      return reply.code(401).send({ error: "Invalid or expired refresh token." });
+    }
+  });
+
   // ─── GET /auth/me ──────────────────────────────────────────────────────────
   // Returns the current user's claims from the JWT token
   fastify.get("/me", async (request: FastifyRequest, reply) => {
@@ -225,18 +298,17 @@ export default async function authRoutes(fastify: FastifyInstance) {
           tenant_id: user.tenant_id as string,
           role_keys: roleKeys,
           outlet_scope: outletScope,
-          jti,
         };
 
         const accessToken = signAccessToken({
           ctx: "dashboard",
-          payload: tokenPayload,
+          payload: { ...tokenPayload, jti, token_type: "access" },
           expiresIn: "24h",
         });
 
         const refreshToken = signAccessToken({
           ctx: "dashboard",
-          payload: tokenPayload,
+          payload: { ...tokenPayload, jti: randomUUID(), token_type: "refresh" },
           expiresIn: "30d",
         });
 
