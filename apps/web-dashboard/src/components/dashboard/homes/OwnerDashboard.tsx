@@ -1,131 +1,239 @@
 'use client';
-/**
- * OwnerDashboard — D-002 (Owner / Admin role)
- *
- * Today's revenue all outlets, delta vs yesterday, branch status grid,
- * voids, cash variance, FBR queue, low stock.
- */
-import React, { useEffect, useState } from 'react';
-import { useOutletStore } from '@/store/outletStore';
 
-interface KpiData {
-  today_revenue: number;
-  yesterday_revenue: number;
-  order_count: number;
-  avg_ticket: number;
-  void_count: number;
-  void_amount: number;
-  cash_variance: number;
-  fbr_pending: number;
-  low_stock_count: number;
+import { useEffect, useMemo, useState } from 'react';
+import { Activity, ArrowDownRight, ArrowUpRight, ClipboardList, Store, Wallet } from 'lucide-react';
+
+interface Kpis {
+  revenue_today: number;
+  revenue_yesterday: number;
+  revenue_last_week: number;
+  orders_today: number;
+  aov: number;
+  table_turnover: number;
 }
 
-interface BranchStatus {
+interface OutletStatus {
   id: string;
   name: string;
   is_online: boolean;
   active_orders: number;
-  today_revenue: number;
-  last_seen_at: string | null;
+  last_heartbeat: number;
 }
 
-function fmt(n: number) {
-  return `PKR ${Math.round(n).toLocaleString('en-PK')}`;
+interface Order {
+  id: string;
+  order_number?: string;
+  bill_number?: string;
+  order_type: string;
+  status: string;
+  total_pkr: number;
+  created_at: string;
+  cashier_name?: string;
 }
 
-function delta(today: number, yesterday: number) {
-  if (yesterday === 0) return null;
-  const pct = ((today - yesterday) / yesterday) * 100;
-  return { pct: Math.abs(pct).toFixed(1), up: pct >= 0 };
+function money(value: number) {
+  return `PKR ${Math.round(value || 0).toLocaleString('en-PK')}`;
 }
 
-export default function OwnerDashboard({ token }: { token: string }) {
-  const { scope } = useOutletStore();
-  const [kpis, setKpis] = useState<KpiData | null>(null);
-  const [branches, setBranches] = useState<BranchStatus[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+export default function OwnerDashboard({ roleLabel = 'Business overview' }: { roleLabel?: string }) {
+  const [kpis, setKpis] = useState<Kpis | null>(null);
+  const [outlets, setOutlets] = useState<OutletStatus[]>([]);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   useEffect(() => {
-    async function load() {
-      setIsLoading(true);
+    const controller = new AbortController();
+
+    async function loadDashboard() {
+      setLoading(true);
+      setError('');
+
       try {
-        const outletParam = scope === 'all' ? '' : `?outlet_id=${scope}`;
-        const [kpiRes, branchRes] = await Promise.allSettled([
-          fetch(`/api/dashboard/kpis${outletParam}`, { credentials: 'include' }),
-          fetch('/api/outlets/picker', { credentials: 'include' }),
+        const [kpiResponse, outletResponse, orderResponse] = await Promise.all([
+          fetch('/api/dashboard/kpis', { credentials: 'same-origin', signal: controller.signal }),
+          fetch('/api/outlets/status', { credentials: 'same-origin', signal: controller.signal }),
+          fetch('/api/orders?limit=8', { credentials: 'same-origin', signal: controller.signal }),
         ]);
-        if (kpiRes.status === 'fulfilled' && kpiRes.value.ok) setKpis(await kpiRes.value.json());
-        if (branchRes.status === 'fulfilled' && branchRes.value.ok) setBranches(await branchRes.value.json());
+
+        if ([kpiResponse, outletResponse, orderResponse].some((response) => response.status === 401)) {
+          throw new Error('Your session has expired. Sign in again to continue.');
+        }
+        if (!kpiResponse.ok || !outletResponse.ok || !orderResponse.ok) {
+          throw new Error('Some dashboard data could not be loaded. Refresh the page to retry.');
+        }
+
+        const [kpiData, outletData, orderData] = await Promise.all([
+          kpiResponse.json(),
+          outletResponse.json(),
+          orderResponse.json(),
+        ]);
+
+        setKpis(kpiData);
+        setOutlets(outletData.outlets ?? []);
+        setOrders(orderData.data ?? []);
+      } catch (loadError) {
+        if (!controller.signal.aborted) {
+          setError(loadError instanceof Error ? loadError.message : 'Dashboard data could not be loaded.');
+        }
       } finally {
-        setIsLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     }
-    load();
-  }, [scope]);
 
-  const rev = kpis?.today_revenue ?? 0;
-  const revDelta = kpis ? delta(kpis.today_revenue, kpis.yesterday_revenue) : null;
+    loadDashboard();
+    return () => controller.abort();
+  }, []);
+
+  const onlineCount = useMemo(() => outlets.filter((outlet) => outlet.is_online).length, [outlets]);
+  const revenueDelta = kpis && kpis.revenue_yesterday > 0
+    ? ((kpis.revenue_today - kpis.revenue_yesterday) / kpis.revenue_yesterday) * 100
+    : null;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: 12 }}>
-        <h1 style={{ margin: 0, fontSize: 24, fontWeight: 700 }}>Owner Dashboard</h1>
-        <span style={{ fontSize: 13, color: 'var(--muted-foreground)' }}>
-          {scope === 'all' ? 'All Outlets' : branches.find((b) => b.id === scope)?.name ?? scope}
-        </span>
-      </div>
+    <div className="space-y-7">
+      <section className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-400">{roleLabel}</p>
+          <h1 className="mt-2 text-2xl font-bold tracking-tight text-white">Restaurant overview</h1>
+          <p className="mt-1 text-sm text-slate-400">
+            A live snapshot of sales activity, recent orders and branch connectivity.
+          </p>
+        </div>
+        <p className="text-xs text-slate-500">Pakistan Standard Time · PKR</p>
+      </section>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 12 }}>
-        <KpiCard label="Today's Revenue" value={isLoading ? '…' : fmt(rev)} delta={revDelta} icon="💰" accent="#C49A2A" />
-        <KpiCard label="Orders Today" value={isLoading ? '…' : String(kpis?.order_count ?? 0)} icon="📋" accent="#22C55E" />
-        <KpiCard label="Avg Ticket" value={isLoading ? '…' : fmt(kpis?.avg_ticket ?? 0)} icon="🎟️" accent="#0EA5E9" />
-        <KpiCard label="Voids" value={isLoading ? '…' : `${kpis?.void_count ?? 0} (${fmt(kpis?.void_amount ?? 0)})`} icon="🚫" accent="#DC2626" alert={(kpis?.void_count ?? 0) > 0} />
-        <KpiCard label="Cash Variance" value={isLoading ? '…' : fmt(kpis?.cash_variance ?? 0)} icon="💵" accent={(kpis?.cash_variance ?? 0) !== 0 ? '#F59E0B' : '#22C55E'} alert={(kpis?.cash_variance ?? 0) !== 0} />
-        <KpiCard label="FBR Pending" value={isLoading ? '…' : String(kpis?.fbr_pending ?? 0)} icon="🧾" accent={(kpis?.fbr_pending ?? 0) > 0 ? '#F59E0B' : '#22C55E'} />
-        <KpiCard label="Low Stock" value={isLoading ? '…' : String(kpis?.low_stock_count ?? 0)} icon="📦" accent={(kpis?.low_stock_count ?? 0) > 0 ? '#DC2626' : '#22C55E'} alert={(kpis?.low_stock_count ?? 0) > 0} />
-      </div>
+      {error && (
+        <div role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
+          {error}
+        </div>
+      )}
 
-      <section>
-        <h2 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 12px' }}>Branch Status</h2>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 10 }}>
-          {branches.map((branch) => <BranchCard key={branch.id} branch={branch} />)}
-          {branches.length === 0 && !isLoading && <p style={{ color: 'var(--muted-foreground)', fontSize: 13 }}>No branches found.</p>}
+      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <MetricCard
+          label="Today's revenue"
+          value={loading ? 'Loading…' : money(kpis?.revenue_today ?? 0)}
+          detail={revenueDelta === null ? 'Compared with yesterday' : `${Math.abs(revenueDelta).toFixed(1)}% vs yesterday`}
+          icon={<Wallet className="h-5 w-5" />}
+          trend={revenueDelta === null ? null : revenueDelta >= 0 ? 'up' : 'down'}
+        />
+        <MetricCard
+          label="Orders today"
+          value={loading ? 'Loading…' : (kpis?.orders_today ?? 0).toLocaleString('en-PK')}
+          detail="Orders recorded today"
+          icon={<ClipboardList className="h-5 w-5" />}
+        />
+        <MetricCard
+          label="Average order value"
+          value={loading ? 'Loading…' : money(kpis?.aov ?? 0)}
+          detail="Today's revenue divided by orders"
+          icon={<Activity className="h-5 w-5" />}
+        />
+        <MetricCard
+          label="Branches online"
+          value={loading ? 'Loading…' : `${onlineCount} / ${outlets.length}`}
+          detail="Heartbeat received in the last 5 minutes"
+          icon={<Store className="h-5 w-5" />}
+        />
+      </section>
+
+      <section className="grid gap-6 xl:grid-cols-[1.1fr_1.9fr]">
+        <div className="card overflow-hidden">
+          <div className="flex items-center justify-between border-b border-slate-700/50 px-5 py-4">
+            <div>
+              <h2 className="font-semibold text-slate-100">Branch status</h2>
+              <p className="mt-1 text-xs text-slate-500">Connectivity and active orders</p>
+            </div>
+            <span className="rounded-full bg-slate-800 px-2.5 py-1 text-xs text-slate-300">
+              {outlets.length} branches
+            </span>
+          </div>
+          <div className="divide-y divide-slate-800/80">
+            {loading ? (
+              <p className="px-5 py-8 text-sm text-slate-500">Loading branches…</p>
+            ) : outlets.length === 0 ? (
+              <p className="px-5 py-8 text-sm text-slate-500">No branch status is available yet.</p>
+            ) : outlets.map((outlet) => (
+              <div key={outlet.id} className="flex items-center justify-between gap-3 px-5 py-4">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium text-slate-200">{outlet.name}</p>
+                  <p className="mt-1 text-xs text-slate-500">{outlet.active_orders} active orders</p>
+                </div>
+                <span className={`inline-flex shrink-0 items-center gap-2 rounded-full px-2.5 py-1 text-xs ${outlet.is_online ? 'bg-emerald-500/10 text-emerald-400' : 'bg-slate-700/50 text-slate-400'}`}>
+                  <span className={`h-1.5 w-1.5 rounded-full ${outlet.is_online ? 'bg-emerald-400' : 'bg-slate-500'}`} />
+                  {outlet.is_online ? 'Online' : 'Offline'}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="card overflow-hidden">
+          <div className="border-b border-slate-700/50 px-5 py-4">
+            <h2 className="font-semibold text-slate-100">Recent orders</h2>
+            <p className="mt-1 text-xs text-slate-500">Latest orders across your permitted outlets</p>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="data-table min-w-[620px]">
+              <thead>
+                <tr>
+                  <th>Order</th>
+                  <th>Time</th>
+                  <th>Type</th>
+                  <th className="text-right">Total</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {loading ? (
+                  <tr><td colSpan={5} className="py-8 text-center text-slate-500">Loading orders…</td></tr>
+                ) : orders.length === 0 ? (
+                  <tr><td colSpan={5} className="py-8 text-center text-slate-500">No orders found.</td></tr>
+                ) : orders.map((order) => (
+                  <tr key={order.id}>
+                    <td className="font-mono text-xs text-slate-300">
+                      {order.bill_number ?? order.order_number ?? order.id.slice(-8)}
+                    </td>
+                    <td className="text-xs text-slate-400">{new Date(order.created_at).toLocaleTimeString('en-PK', { hour: '2-digit', minute: '2-digit' })}</td>
+                    <td className="text-xs capitalize text-slate-400">{(order.order_type ?? '').replaceAll('_', ' ')}</td>
+                    <td className="text-right text-xs font-medium tabular-nums text-slate-200">{money(order.total_pkr)}</td>
+                    <td><span className="badge badge-gray capitalize">{order.status}</span></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       </section>
     </div>
   );
 }
 
-function KpiCard({ label, value, delta: d, icon, accent, alert = false }: {
-  label: string; value: string; delta?: { pct: string; up: boolean } | null;
-  icon: string; accent: string; alert?: boolean;
+function MetricCard({
+  label,
+  value,
+  detail,
+  icon,
+  trend,
+}: {
+  label: string;
+  value: string;
+  detail: string;
+  icon: React.ReactNode;
+  trend?: 'up' | 'down' | null;
 }) {
   return (
-    <div style={{ padding: '16px 18px', borderRadius: 12, background: 'var(--card)', border: alert ? `1px solid ${accent}44` : '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: 6 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-        <span>{icon}</span>
-        <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted-foreground)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{label}</span>
+    <div className="card p-5">
+      <div className="flex items-center justify-between">
+        <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">{label}</p>
+        <span className="rounded-lg bg-brand-500/10 p-2 text-brand-400">{icon}</span>
       </div>
-      <span style={{ fontSize: 22, fontWeight: 900, color: accent, fontVariantNumeric: 'tabular-nums', lineHeight: 1 }}>{value}</span>
-      {d && <span style={{ fontSize: 11, color: d.up ? '#22C55E' : '#DC2626', fontWeight: 600 }}>{d.up ? '▲' : '▼'} {d.pct}% vs yesterday</span>}
-    </div>
-  );
-}
-
-function BranchCard({ branch }: { branch: BranchStatus }) {
-  return (
-    <div style={{ padding: '14px 16px', borderRadius: 10, background: 'var(--card)', border: branch.is_online ? '1px solid rgba(34,197,94,0.3)' : '1px solid rgba(220,38,38,0.3)', display: 'flex', flexDirection: 'column', gap: 6 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <span style={{ width: 8, height: 8, borderRadius: '50%', flexShrink: 0, background: branch.is_online ? '#22C55E' : '#DC2626' }} />
-        <span style={{ fontSize: 13, fontWeight: 700, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{branch.name}</span>
-      </div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--muted-foreground)' }}>
-        <span>{branch.active_orders} active orders</span>
-        <span style={{ fontVariantNumeric: 'tabular-nums', color: '#C49A2A', fontWeight: 600 }}>{fmt(branch.today_revenue)}</span>
-      </div>
-      {!branch.is_online && branch.last_seen_at && (
-        <div style={{ fontSize: 11, color: '#DC2626' }}>Last seen: {new Date(branch.last_seen_at).toLocaleTimeString()}</div>
-      )}
+      <p className="mt-4 text-2xl font-bold tracking-tight text-white">{value}</p>
+      <p className="mt-2 flex items-center gap-1.5 text-xs text-slate-500">
+        {trend === 'up' && <ArrowUpRight className="h-3.5 w-3.5 text-emerald-400" />}
+        {trend === 'down' && <ArrowDownRight className="h-3.5 w-3.5 text-red-400" />}
+        {detail}
+      </p>
     </div>
   );
 }
