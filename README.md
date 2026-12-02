@@ -4,7 +4,7 @@
 
 DineOS brings restaurant operations into one browser-based workspace: branch visibility, menu management, order monitoring, inventory control, reporting, and the services that support those workflows.
 
-> **Portfolio release scope:** the supported product in this release is the web platform. The repository also contains earlier desktop and mobile experiments, but they are not part of the supported web release, its build pipeline, or the deployment instructions below.
+> **Portfolio release scope:** the supported target here is the tenant-facing web dashboard, Fastify API and background worker. The repository also contains a separate platform-admin web console plus earlier desktop/mobile clients; those applications remain outside this release's CI and deployment target and need their own acceptance pass.
 
 ## Product overview
 
@@ -72,8 +72,8 @@ apps/
   api/                 Fastify tenant API
   worker/              BullMQ background worker
   web-dashboard/       Next.js restaurant dashboard
-  superadmin-api/      Platform administration API
-  superadmin-web/      Platform administration web UI
+  superadmin-api/      Separate platform administration API (not in this release target)
+  superadmin-web/      Separate platform administration UI (not in this release target)
   pos-desktop/         Legacy desktop client, outside web release scope
   kds-desktop/         Legacy desktop client, outside web release scope
   mobile/              Legacy mobile client, outside web release scope
