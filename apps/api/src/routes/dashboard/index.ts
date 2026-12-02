@@ -24,13 +24,14 @@ const dashboardRoutes: FastifyPluginAsync = async (fastify) => {
         `
         WITH stats AS (
           SELECT
-            SUM(CASE WHEN (created_at AT TIME ZONE $2) >= date_trunc('day', NOW() AT TIME ZONE $2) THEN total_pkr ELSE 0 END) as revenue_today,
-            SUM(CASE WHEN (created_at AT TIME ZONE $2) >= date_trunc('day', (NOW() AT TIME ZONE $2) - INTERVAL '1 day') AND (created_at AT TIME ZONE $2) < date_trunc('day', NOW() AT TIME ZONE $2) THEN total_pkr ELSE 0 END) as revenue_yesterday,
-            SUM(CASE WHEN (created_at AT TIME ZONE $2) >= date_trunc('day', (NOW() AT TIME ZONE $2) - INTERVAL '7 days') THEN total_pkr ELSE 0 END) as revenue_last_week,
-            COUNT(CASE WHEN (created_at AT TIME ZONE $2) >= date_trunc('day', NOW() AT TIME ZONE $2) THEN 1 END) as orders_today
+            SUM(CASE WHEN (created_at AT TIME ZONE $2) >= date_trunc('day', NOW() AT TIME ZONE $2) THEN paid_pkr ELSE 0 END) as revenue_today,
+            SUM(CASE WHEN (created_at AT TIME ZONE $2) >= date_trunc('day', (NOW() AT TIME ZONE $2) - INTERVAL '1 day') AND (created_at AT TIME ZONE $2) < date_trunc('day', NOW() AT TIME ZONE $2) THEN paid_pkr ELSE 0 END) as revenue_yesterday,
+            SUM(CASE WHEN (created_at AT TIME ZONE $2) >= date_trunc('day', (NOW() AT TIME ZONE $2) - INTERVAL '7 days') THEN paid_pkr ELSE 0 END) as revenue_last_week,
+            COUNT(CASE WHEN (created_at AT TIME ZONE $2) >= date_trunc('day', NOW() AT TIME ZONE $2) THEN 1 END) as orders_today,
+            COUNT(CASE WHEN (created_at AT TIME ZONE $2) >= date_trunc('day', NOW() AT TIME ZONE $2) AND paid_pkr > 0 THEN 1 END) as paid_orders_today
           FROM orders
           WHERE tenant_id = $1
-            AND status NOT IN ('voided', 'cancelled')
+            AND status NOT IN ('voided', 'cancelled', 'refunded')
             AND ($3::uuid[] IS NULL OR outlet_id = ANY($3::uuid[]))
         )
         SELECT
@@ -38,7 +39,7 @@ const dashboardRoutes: FastifyPluginAsync = async (fastify) => {
           COALESCE(revenue_yesterday, 0)::float as revenue_yesterday,
           COALESCE(revenue_last_week, 0)::float as revenue_last_week,
           COALESCE(orders_today, 0)::int as orders_today,
-          CASE WHEN orders_today > 0 THEN (COALESCE(revenue_today, 0) / orders_today)::float ELSE 0 END as aov,
+          CASE WHEN paid_orders_today > 0 THEN (COALESCE(revenue_today, 0) / paid_orders_today)::float ELSE 0 END as aov,
           1.2::float as table_turnover -- Placeholder until table-session analytics are connected.
         FROM stats
         `,
