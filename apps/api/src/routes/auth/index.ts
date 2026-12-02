@@ -165,60 +165,47 @@ export default async function authRoutes(fastify: FastifyInstance) {
   // revoked even before its natural expiry.
   fastify.post("/logout", async (request: FastifyRequest, reply) => {
     const authHeader = request.headers["authorization"];
-    if (!authHeader?.startsWith("Bearer ")) {
-      // Nothing to revoke — still a success from the client's perspective
-      return reply.send({ success: true });
-    }
-
-    const token = authHeader.slice(7);
-
-    // Decode without verifying — we just need the jti and exp claims.
-    // The token may already be expired; we still want to blocklist it.
-    const decoded = jwt.decode(token) as Record<string, unknown> | null;
-    if (decoded && typeof decoded === "object") {
-      const jti = decoded["jti"] as string | undefined;
-      const exp = decoded["exp"] as number | undefined;
-      if (jti && exp) {
-        const nowSecs = Math.floor(Date.now() / 1000);
-        const ttl = exp - nowSecs;
-        // Only blocklist if the token hasn't already expired naturally
-        if (ttl > 0) {
-          await blockToken(jti, ttl);
-        }
-      }
-    }
-
-    // Revoke the refresh credential too, otherwise a copied refresh token
-    // could recreate an access session after the browser clears its cookies.
+    const accessToken = authHeader?.startsWith("Bearer ") ? authHeader.slice(7) : null;
     const refreshToken = (request.body as { refresh_token?: unknown } | undefined)?.refresh_token;
-    if (typeof refreshToken === "string" && refreshToken) {
-      const refreshClaims = jwt.decode(refreshToken) as Record<string, unknown> | null;
-      const refreshJti = refreshClaims?.["jti"] as string | undefined;
-      const refreshExp = refreshClaims?.["exp"] as number | undefined;
-      if (refreshJti && refreshExp) {
-        const remainingTtl = refreshExp - Math.floor(Date.now() / 1000);
-        if (remainingTtl > 0) await blockToken(refreshJti, remainingTtl);
+
+    const revoke = async (rawToken: string) => {
+      // Decode without verifying so an expired credential can still be revoked
+      // until its natural expiry window has elapsed.
+      const claims = jwt.decode(rawToken) as Record<string, unknown> | null;
+      const jti = claims?.["jti"] as string | undefined;
+      const exp = claims?.["exp"] as number | undefined;
+      if (!jti || !exp) return;
+      const remainingTtl = exp - Math.floor(Date.now() / 1000);
+      if (remainingTtl > 0) await blockToken(jti, remainingTtl);
+    };
+
+    try {
+      if (accessToken) await revoke(accessToken);
+      if (typeof refreshToken === "string" && refreshToken) {
+        await revoke(refreshToken);
       }
+    } catch (err) {
+      request.log.error({ err }, "Failed to revoke authentication token during logout");
+      return reply.code(503).send({ error: "Authentication service temporarily unavailable." });
     }
 
-    const u = request.authUser;
-    if (u) {
+    const user = request.authUser;
+    if (user) {
       try {
         await withTenant(
-          u.tenantId,
-          u.id,
-          u.roleKeys[0] ?? "cashier",
-          outletScopeStr(u.outletScope),
+          user.tenantId,
+          user.id,
+          user.roleKeys[0] ?? "cashier",
+          outletScopeStr(user.outletScope),
           async (db) => {
             await auditWrite(
               db,
               authLogoutAuditEntry({
-                tenantId: u.tenantId,
-                userId: u.id,
+                tenantId: user.tenantId,
+                userId: user.id,
                 ip: request.ip,
                 userAgent: request.headers["user-agent"] as string | undefined,
-                requestId:
-                  typeof request.id === "string" ? request.id : undefined,
+                requestId: typeof request.id === "string" ? request.id : undefined,
               }),
             );
           },
@@ -228,7 +215,6 @@ export default async function authRoutes(fastify: FastifyInstance) {
       }
     }
 
-    // Clear the refresh token cookie
     reply.clearCookie("refresh_token", { path: "/api/v1/auth/refresh" });
     return reply.send({ success: true });
   });
