@@ -49,10 +49,10 @@ export async function authenticateSocket(
   }
 
   const claims = verifyAccessToken(token, context);
-  if (
-    claims.token_type === 'refresh' ||
-    (context === 'dashboard' && claims.token_type !== 'access')
-  ) {
+  if (claims.token_type === 'refresh') {
+    throw new Error('Authentication Error: Refresh tokens cannot open sockets');
+  }
+  if (context === 'dashboard' && claims.token_type !== 'access') {
     throw new Error('Authentication Error: A dashboard access token is required');
   }
   if (typeof claims.jti !== 'string' || !claims.jti) {
