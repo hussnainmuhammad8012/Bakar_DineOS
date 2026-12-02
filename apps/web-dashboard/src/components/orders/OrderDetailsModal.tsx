@@ -69,13 +69,16 @@ function money(value: number | string | null | undefined): string {
 }
 
 function safeText(value: unknown): string {
-  return String(value ?? '').replace(/[&<>"']/g, (character) => ({
+  const entities: Record<string, string> = {
     '&': '&amp;',
     '<': '&lt;',
     '>': '&gt;',
     '"': '&quot;',
     "'": '&#39;',
-  })[character] ?? character);
+  };
+  return String(value ?? '').replace(/[&<>"']/g, (character) =>
+    entities[character] ?? character,
+  );
 }
 
 function printDuplicateReceipt(receipt: ReprintResponse) {
@@ -253,7 +256,9 @@ export default function OrderDetailsModal({
                   <p className="mt-1 text-xs text-slate-400">This reprint has been recorded in the audit log.</p>
                 </div>
                 <button
-                  onClick={() => printDuplicateReceipt(reprint.data)}
+                  onClick={() => {
+                    if (reprint.data) printDuplicateReceipt(reprint.data);
+                  }}
                   className="btn btn-primary"
                 >
                   <Printer className="h-4 w-4" /> Print duplicate
