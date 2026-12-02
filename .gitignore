@@ -3,6 +3,8 @@ node_modules/
 .pnpm-store/
 
 # Build outputs
+.dart_tool/
+.expo/
 dist/
 build/
 .next/
