@@ -26,6 +26,8 @@ describe('dashboard route permissions', () => {
   });
 
   it('restricts pending void review and approval to managers', () => {
+    expect(isDashboardRouteAllowed(['manager'], '/api/v1/orders/order-1', 'DELETE')).toBe(true);
+    expect(isDashboardRouteAllowed(['cashier'], '/api/v1/orders/order-1', 'DELETE')).toBe(false);
     expect(isDashboardRouteAllowed(['cashier'], '/api/v1/orders/voids/pending-approval', 'GET')).toBe(false);
     expect(isDashboardRouteAllowed(['outlet_manager'], '/api/v1/orders/voids/pending-approval', 'GET')).toBe(true);
     expect(isDashboardRouteAllowed(['cashier'], '/api/v1/orders/voids/request-1/approve', 'POST')).toBe(false);
