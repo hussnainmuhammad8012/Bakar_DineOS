@@ -25,7 +25,7 @@ const PUBLIC_PATHS = ['/login', '/forbidden', '/api/auth/', '/api/health'];
 
 type RefreshedTokens = {
   accessToken: string;
-  refreshToken?: string;
+  refreshToken: string;
 };
 
 async function verifyDashboardToken(token: string): Promise<JWTPayload> {
@@ -91,15 +91,13 @@ function applyRefreshedCookies(
     path: '/',
   });
 
-  if (tokens.refreshToken) {
-    response.cookies.set('refresh_token', tokens.refreshToken, {
+  response.cookies.set('refresh_token', tokens.refreshToken, {
       httpOnly: true,
       secure,
       sameSite: 'lax',
       maxAge: 60 * 60 * 24 * 30,
       path: '/',
-    });
-  }
+  });
   return response;
 }
 
