@@ -17,9 +17,9 @@ const dashboardRoutes: FastifyPluginAsync = async (fastify) => {
         `
         WITH stats AS (
           SELECT
-            SUM(CASE WHEN created_at >= date_trunc('day', NOW() AT TIME ZONE $2) THEN total_pkr ELSE 0 END) as revenue_today,
-            SUM(CASE WHEN created_at >= date_trunc('day', (NOW() AT TIME ZONE $2) - INTERVAL '1 day') AND created_at < date_trunc('day', NOW() AT TIME ZONE $2) THEN total_pkr ELSE 0 END) as revenue_yesterday,
-            SUM(CASE WHEN created_at >= date_trunc('day', (NOW() AT TIME ZONE $2) - INTERVAL '7 days') THEN total_pkr ELSE 0 END) as revenue_last_week,
+            SUM(CASE WHEN (created_at AT TIME ZONE $2) >= date_trunc('day', NOW() AT TIME ZONE $2) THEN total_pkr ELSE 0 END) as revenue_today,
+            SUM(CASE WHEN (created_at AT TIME ZONE $2) >= date_trunc('day', (NOW() AT TIME ZONE $2) - INTERVAL '1 day') AND (created_at AT TIME ZONE $2) < date_trunc('day', NOW() AT TIME ZONE $2) THEN total_pkr ELSE 0 END) as revenue_yesterday,
+            SUM(CASE WHEN (created_at AT TIME ZONE $2) >= date_trunc('day', (NOW() AT TIME ZONE $2) - INTERVAL '7 days') THEN total_pkr ELSE 0 END) as revenue_last_week,
             COUNT(CASE WHEN created_at >= date_trunc('day', NOW() AT TIME ZONE $2) THEN 1 END) as orders_today
           FROM orders
           WHERE tenant_id = $1
