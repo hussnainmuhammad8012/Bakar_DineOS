@@ -13,6 +13,7 @@ import type { FastifyPluginAsync } from 'fastify';
 import { getDb, sql } from '@pos/db/client';
 import jwt from 'jsonwebtoken';
 import { verifyAccessToken, type JwtContext } from '@pos/auth';
+import { isTokenBlocked } from '../middleware/auth.ts';
 
 interface SocketData {
   user_id: string;
@@ -24,7 +25,10 @@ interface SocketData {
   device_id?: string;
 }
 
-export function authenticateSocket(auth: Record<string, unknown>): SocketData {
+export async function authenticateSocket(
+  auth: Record<string, unknown>,
+  isRevoked: (jti: string) => Promise<boolean> = isTokenBlocked,
+): Promise<SocketData> {
   const token = auth.token;
   if (typeof token !== 'string' || !token) {
     throw new Error('Authentication Error: Missing access token');
@@ -47,6 +51,12 @@ export function authenticateSocket(auth: Record<string, unknown>): SocketData {
   const claims = verifyAccessToken(token, context);
   if (claims.token_type === 'refresh') {
     throw new Error('Authentication Error: Refresh tokens cannot open sockets');
+  }
+  if (typeof claims.jti !== 'string' || !claims.jti) {
+    throw new Error('Authentication Error: Missing token identifier');
+  }
+  if (await isRevoked(claims.jti)) {
+    throw new Error('Authentication Error: Token has been revoked');
   }
 
   const userId = claims.sub;
@@ -128,9 +138,9 @@ export const websocketPlugin: FastifyPluginAsync = async (fastify) => {
 
   const io: Server = (fastify as any).io;
 
-  io.use((socket, next) => {
+  io.use(async (socket, next) => {
     try {
-      socket.data = authenticateSocket(
+      socket.data = await authenticateSocket(
         socket.handshake.auth as Record<string, unknown>,
       );
       next();
