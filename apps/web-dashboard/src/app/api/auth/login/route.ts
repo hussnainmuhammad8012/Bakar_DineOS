@@ -1,6 +1,10 @@
 import { NextResponse } from 'next/server';
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://127.0.0.1:4000';
+const API_BASE =
+  process.env.API_INTERNAL_URL ??
+  process.env.API_URL ??
+  process.env.NEXT_PUBLIC_API_URL ??
+  'http://127.0.0.1:4000';
 
 export async function POST(request: Request) {
   try {
@@ -9,43 +13,53 @@ export async function POST(request: Request) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
+      cache: 'no-store',
     });
 
     const data = await res.json();
 
     if (!res.ok) {
-      return NextResponse.json({ error: data.error ?? 'Login failed' }, { status: res.status });
+      return NextResponse.json(
+        { error: data.error ?? 'Login failed' },
+        { status: res.status },
+      );
     }
 
-    const response = NextResponse.json({ 
-      ok: true, 
-      access_token: data.access_token, 
-      user: data.user 
-    });
+    if (!data.access_token || !data.user) {
+      return NextResponse.json(
+        { error: 'Authentication service returned an invalid response.' },
+        { status: 502 },
+      );
+    }
 
-    // Set httpOnly access token cookie (secure in production)
+    // Access and refresh credentials are only delivered as HttpOnly cookies.
+    // They are deliberately omitted from the JSON body.
+    const response = NextResponse.json({ ok: true, user: data.user });
+    const secure = process.env.NODE_ENV === 'production';
+
     response.cookies.set('access_token', data.access_token, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
+      secure,
       sameSite: 'lax',
-      maxAge: 60 * 60 * 24, // 24 hours
+      maxAge: 60 * 60 * 24,
       path: '/',
     });
 
-    // Set httpOnly refresh token cookie
     if (data.refresh_token) {
       response.cookies.set('refresh_token', data.refresh_token, {
         httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
+        secure,
         sameSite: 'lax',
-        maxAge: 60 * 60 * 24 * 7, // 7 days
+        maxAge: 60 * 60 * 24 * 7,
         path: '/',
       });
     }
 
     return response;
-  } catch (err: any) {
-    console.error('Login Proxy Error:', err);
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+  } catch {
+    return NextResponse.json(
+      { error: 'Authentication service is unavailable.' },
+      { status: 502 },
+    );
   }
 }
