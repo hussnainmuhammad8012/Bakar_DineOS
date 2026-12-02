@@ -28,7 +28,7 @@ const navItems: NavItem[] = [
   { href: '/recipes',    icon: ChefHat,         label: 'Recipes',   roles: ['owner','admin'] },
   { href: '/users',      icon: Users,           label: 'Users',     roles: ['owner','admin','outlet_manager','manager'] },
   { href: '/reports',    icon: BarChart3,       label: 'Reports',   roles: ['owner','admin','outlet_manager','manager','accountant','auditor','brand_hq','brand_manager'] },
-  { href: '/finance',    icon: Wallet,          label: 'Finance',   roles: ['owner','admin','accountant','auditor'] },
+  { href: '/finance',    icon: Wallet,          label: 'Finance',   roles: ['owner','admin','accountant'] },
   { href: '/audit',      icon: ClipboardCheck,  label: 'Audit',     roles: ['owner','admin','auditor'] },
   { href: '/inventory',  icon: PackageSearch,   label: 'Inventory', roles: ['owner','admin','outlet_manager','manager','store_keeper','inventory','auditor'] },
   { href: '/compliance', icon: Shield,          label: 'Compliance',roles: ['owner','admin','outlet_manager','manager','auditor'] },
