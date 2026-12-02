@@ -279,9 +279,15 @@ export default async function authRoutes(fastify: FastifyInstance) {
         const db = getDb();
 
         const res = await db.execute(sql`
-          SELECT u.*, array_agg(ur.role_key) as role_keys
+          SELECT
+            u.*,
+            COALESCE(
+              array_agg(ur.role_key) FILTER (WHERE ur.role_key IS NOT NULL),
+              ARRAY[]::text[]
+            ) AS role_keys
           FROM users u
-          LEFT JOIN user_role_assignments ur ON u.id = ur.user_id
+          LEFT JOIN user_role_assignments ur
+            ON u.id = ur.user_id AND ur.tenant_id = u.tenant_id
           WHERE u.email = ${input.email}
           GROUP BY u.id
         `);
