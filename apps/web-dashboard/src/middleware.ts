@@ -57,7 +57,10 @@ async function refreshDashboardSession(
       body: JSON.stringify({ refresh_token: refreshToken }),
       cache: 'no-store',
     });
-    if (!response.ok) return null;
+    if (response.status === 401 || response.status === 403) return null;
+    if (!response.ok) {
+      throw new Error('Authentication service is temporarily unavailable.');
+    }
 
     const data = await response.json();
     if (
@@ -65,14 +68,19 @@ async function refreshDashboardSession(
       !data.access_token ||
       typeof data.refresh_token !== 'string' ||
       !data.refresh_token
-    ) return null;
+    ) {
+      throw new Error('Authentication service returned an invalid refresh response.');
+    }
 
     return {
       accessToken: data.access_token,
       refreshToken: data.refresh_token,
     };
-  } catch {
-    return null;
+  } catch (error) {
+    // Preserve the distinction between invalid credentials (401/403) and
+    // infrastructure failures. Callers must not redirect users to login just
+    // because Redis, PostgreSQL, or the API is temporarily unavailable.
+    throw error;
   }
 }
 
@@ -137,7 +145,14 @@ export async function middleware(request: NextRequest) {
   // A valid refresh cookie can renew an expired/missing access token before
   // the request is redirected away from a protected page.
   if (!payload) {
-    refreshedTokens = await refreshDashboardSession(request);
+    try {
+      refreshedTokens = await refreshDashboardSession(request);
+    } catch {
+      return NextResponse.json(
+        { error: 'Authentication service is temporarily unavailable.' },
+        { status: 503 },
+      );
+    }
     if (!refreshedTokens) return unauthorized(request);
 
     accessToken = refreshedTokens.accessToken;
