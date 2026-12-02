@@ -26,9 +26,11 @@ pnpm dev:web
 - [ ] Login creates HttpOnly access and refresh cookies; neither token is readable from browser JavaScript.
 - [ ] A protected page without an access cookie redirects to login.
 - [ ] An invalid or expired access token cannot render a protected page.
+- [ ] A refresh token is rejected when presented as a dashboard API bearer token or socket credential.
 - [ ] An expired/missing access cookie is refreshed server-side when a protected page is requested, without exposing tokens to browser JavaScript.
 - [ ] Refresh rotates the refresh token; replaying the old refresh token is rejected.
-- [ ] Logout revokes the active token and clears both browser cookies.
+- [ ] Logout verifies token signatures before revoking access and refresh JTIs, then clears both browser cookies.
+- [ ] If Redis is unavailable during logout, the server reports that revocation could not be confirmed instead of claiming success.
 - [ ] A user with no outlet assignments receives an empty outlet scope, never tenant-wide access.
 - [ ] An outlet-scoped user cannot read another outlet's orders, inventory or receipt data by changing an ID.
 - [ ] A read-only role receives 403 for write operations in the core dashboard API policy.
