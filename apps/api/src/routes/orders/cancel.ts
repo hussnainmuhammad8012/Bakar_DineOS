@@ -11,6 +11,26 @@ type IngredientUsage = {
   qty: number;
 };
 
+export function isIndependentCancellationApproval(input: {
+  actorId: string;
+  tokenRequesterId: string;
+  tokenApproverId: string;
+  recordRequesterId: string;
+  recordApproverId: string;
+}): boolean {
+  return Boolean(
+    input.actorId &&
+    input.tokenRequesterId &&
+    input.tokenApproverId &&
+    input.recordRequesterId &&
+    input.recordApproverId &&
+    input.actorId === input.tokenRequesterId &&
+    input.tokenRequesterId === input.recordRequesterId &&
+    input.tokenApproverId === input.recordApproverId &&
+    input.tokenRequesterId !== input.tokenApproverId,
+  );
+}
+
 async function resolveIngredientUsage(
   client: { query: (q: string, args?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }> },
   tenantId: string,
@@ -114,12 +134,13 @@ export const registerCancelOrderRoutes: FastifyPluginAsync = async (fastify) => 
         await client.query("ROLLBACK");
         return reply.code(403).send({ error: { code: "OVERRIDE_TOKEN_NOT_USABLE", message: "Override token not usable." } });
       }
-      if (
-        pin.requested_by_user_id !== tokenRequesterId ||
-        pin.approved_by_user_id !== tokenApproverId ||
-        tokenRequesterId !== userId ||
-        tokenRequesterId === tokenApproverId
-      ) {
+      if (!isIndependentCancellationApproval({
+        actorId: userId,
+        tokenRequesterId,
+        tokenApproverId,
+        recordRequesterId: String(pin.requested_by_user_id ?? ""),
+        recordApproverId: String(pin.approved_by_user_id ?? ""),
+      })) {
         await client.query("ROLLBACK");
         return reply.code(403).send({ error: { code: "OVERRIDE_APPROVAL_INVALID", message: "Cancellation requires a different approver and must be executed by the original requester." } });
       }
