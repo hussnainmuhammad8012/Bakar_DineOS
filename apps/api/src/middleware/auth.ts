@@ -120,23 +120,53 @@ export function registerAuthMiddleware(fastify: FastifyInstance) {
       });
     }
 
-    // ── B-006 #2: Reject tokens missing outlet_scope claim ────────────────
-    // Defaulting to 'all' when the claim is absent is a privilege escalation
-    // because a narrowly-scoped token would then gain access to all outlets.
+    // Dashboard refresh tokens must never be accepted as API access tokens.
+    if (expectedCtx === "dashboard" && payload["token_type"] !== "access") {
+      return reply.code(401).send({
+        error: {
+          code: "TOKEN_TYPE_INVALID",
+          message: "A dashboard access token is required",
+        },
+      });
+    }
+
+    const userId = payload["sub"];
+    const tenantId = payload["tenant_id"] ?? payload["tenantId"];
+    const roleKeys = payload["role_keys"];
+    const outletScope = payload["outlet_scope"];
+    const jti = payload["jti"];
+
+    const validOutletScope =
+      outletScope === "all" ||
+      (Array.isArray(outletScope) &&
+        outletScope.every(
+          (outletId) =>
+            typeof outletId === "string" &&
+            /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(outletId),
+        ));
+
     if (
-      payload["outlet_scope"] === undefined ||
-      payload["outlet_scope"] === null
+      typeof userId !== "string" ||
+      !userId ||
+      typeof tenantId !== "string" ||
+      !tenantId ||
+      typeof jti !== "string" ||
+      !jti ||
+      !validOutletScope ||
+      (roleKeys !== undefined &&
+        (!Array.isArray(roleKeys) || !roleKeys.every((role) => typeof role === "string"))) ||
+      (expectedCtx === "dashboard" &&
+        (!Array.isArray(roleKeys) || roleKeys.length === 0))
     ) {
       return reply.code(401).send({
         error: {
           code: "TOKEN_MISSING_CLAIMS",
-          message: "Token is missing required claims",
+          message: "Token is missing or contains invalid required claims",
         },
       });
     }
 
     // ── B-006 #3: Redis blocklist check ───────────────────────────────────
-    const jti = payload["jti"] as string;
     if (jti) {
       try {
         const redis = getRedis();
@@ -163,10 +193,10 @@ export function registerAuthMiddleware(fastify: FastifyInstance) {
     }
 
     request.authUser = {
-      id: payload["sub"] as string,
-      tenantId: (payload["tenant_id"] ?? payload["tenantId"]) as string,
-      roleKeys: (payload["role_keys"] as string[] | undefined) ?? [],
-      outletScope: payload["outlet_scope"] as "all" | string[],
+      id: userId,
+      tenantId,
+      roleKeys: (roleKeys as string[] | undefined) ?? [],
+      outletScope: outletScope as "all" | string[],
       shiftSessionId:
         (payload["shift_session_id"] as string | null | undefined) ?? null,
       deviceId: payload["device_id"] as string | undefined,
