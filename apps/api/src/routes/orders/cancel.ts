@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import jwt from "jsonwebtoken";
 import { randomUUID } from "crypto";
-import { getPool } from "@pos/db/client";
+import { assertTenantContext, getPool } from "@pos/db/client";
 import { verifyElevationToken } from "@pos/auth";
 import { CancelOrderSchema } from "@pos/validators/api/cancel";
 import { auditWrite } from "../../middleware/audit-write.ts";
@@ -72,7 +72,7 @@ async function resolveIngredientUsage(
 
 export const registerCancelOrderRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post("/:id/cancel", async (request, reply) => {
-    const { tenantId, id: userId, outletScope } = request.authUser;
+    const { tenantId, id: userId, roleKeys, outletScope } = request.authUser;
     const { id } = (request as any).params as { id: string };
     const body = CancelOrderSchema.parse(request.body);
 
@@ -121,6 +121,21 @@ export const registerCancelOrderRoutes: FastifyPluginAsync = async (fastify) => 
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
+      await client.query("SET LOCAL ROLE pos_app");
+      const outletScopeValue = Array.isArray(outletScope)
+        ? outletScope.join(",")
+        : outletScope;
+      await client.query(
+        `SELECT
+          set_config('app.current_tenant_id', $1, true),
+          set_config('app.current_user_id', $2, true),
+          set_config('app.current_role', $3, true),
+          set_config('app.is_superadmin', 'false', true),
+          set_config('app.current_outlet_scope', $4, true)`,
+        [tenantId, userId, roleKeys[0] ?? "cashier", outletScopeValue],
+      );
+      await assertTenantContext(client);
+
       const pr = await client.query(
         `SELECT id, outlet_id, requested_by_user_id, approved_by_user_id, used_at, expires_at
          FROM pin_override_logs
