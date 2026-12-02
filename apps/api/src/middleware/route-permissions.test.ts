@@ -1,0 +1,24 @@
+import { describe, expect, it } from 'vitest';
+import { isDashboardRouteAllowed } from './route-permissions.ts';
+
+describe('dashboard route permissions', () => {
+  it('allows permitted reads and rejects read-only roles from writes', () => {
+    expect(isDashboardRouteAllowed(['accountant'], '/api/v1/reports/catalog', 'GET')).toBe(true);
+    expect(isDashboardRouteAllowed(['accountant'], '/api/v1/menu/items', 'POST')).toBe(false);
+  });
+
+  it('restricts destructive outlet and user operations to owners/admins', () => {
+    expect(isDashboardRouteAllowed(['outlet_manager'], '/api/v1/outlets/branch-1', 'PATCH')).toBe(false);
+    expect(isDashboardRouteAllowed(['outlet_manager'], '/api/v1/users/user-1', 'DELETE')).toBe(false);
+    expect(isDashboardRouteAllowed(['admin'], '/api/v1/users/user-1', 'DELETE')).toBe(true);
+  });
+
+  it('keeps inventory work available to store keepers but not financial roles', () => {
+    expect(isDashboardRouteAllowed(['store_keeper'], '/api/v1/inventory/items/item-1/receive', 'POST')).toBe(true);
+    expect(isDashboardRouteAllowed(['accountant'], '/api/v1/inventory/items/item-1/receive', 'POST')).toBe(false);
+  });
+
+  it('does not impose dashboard policy on unrelated or unlisted routes', () => {
+    expect(isDashboardRouteAllowed(['cashier'], '/api/v1/shifts/active', 'GET')).toBe(true);
+  });
+});
