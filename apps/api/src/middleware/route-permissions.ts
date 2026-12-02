@@ -20,8 +20,14 @@ const ANALYTICS = [
   'owner', 'admin', 'outlet_manager', 'manager',
   'accountant', 'auditor', 'brand_manager', 'brand_hq',
 ] as const;
+const ALL_DASHBOARD_ROLES = [
+  'owner', 'admin', 'outlet_manager', 'manager', 'accountant',
+  'auditor', 'store_keeper', 'inventory', 'brand_manager',
+  'brand_hq', 'cashier', 'rider',
+] as const;
 
 const POLICIES: readonly RoutePolicy[] = [
+  { prefix: '/api/v1/auth', read: ALL_DASHBOARD_ROLES, write: ALL_DASHBOARD_ROLES },
   { prefix: '/api/v1/dashboard', read: ANALYTICS, write: OWNER },
   {
     prefix: '/api/v1/orders',
@@ -183,6 +189,12 @@ const POLICIES: readonly RoutePolicy[] = [
     write: OWNER,
     destructive: OWNER,
   },
+  {
+    prefix: '/api/v1/elevation-tokens',
+    read: ['owner', 'admin', 'outlet_manager', 'manager'],
+    write: ['owner', 'admin', 'outlet_manager', 'manager'],
+    destructive: OWNER,
+  },
   { prefix: '/api/v1/theme', read: MANAGERS, write: OWNER, destructive: OWNER },
 ];
 
@@ -217,7 +229,11 @@ export function isDashboardRouteAllowed(
   }
 
   const policy = findPolicy(path);
-  if (!policy) return true;
+  if (!policy) {
+    // Dashboard tokens may only access explicitly classified /api/v1 routes.
+    // POS and superadmin contexts are handled by their own auth contracts.
+    return !path.startsWith('/api/v1/');
+  }
   const allowed = permittedRoles(policy, method);
   return roleKeys.some((role) => allowed.includes(role));
 }
