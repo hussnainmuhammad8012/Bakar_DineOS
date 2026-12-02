@@ -21,7 +21,7 @@ interface NavItem {
 }
 
 const navItems: NavItem[] = [
-  { href: '/',           icon: LayoutDashboard, label: 'Dashboard', roles: ['owner','admin','outlet_manager','manager','accountant','auditor','store_keeper','inventory','brand_hq','brand_manager'] },
+  { href: '/home',       icon: LayoutDashboard, label: 'Dashboard', roles: ['owner','admin','outlet_manager','manager','accountant','auditor','store_keeper','inventory','brand_hq','brand_manager'] },
   { href: '/outlets',    icon: Building2,       label: 'Outlets',   roles: ['owner','admin','brand_hq','brand_manager'] },
   { href: '/orders',     icon: ShoppingCart,    label: 'Orders',    roles: ['owner','admin','outlet_manager','manager','accountant','auditor'] },
   { href: '/menu',       icon: UtensilsCrossed, label: 'Menu',      roles: ['owner','admin','outlet_manager','manager','brand_hq','brand_manager'] },
