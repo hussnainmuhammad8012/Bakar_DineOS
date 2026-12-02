@@ -39,8 +39,7 @@ const dashboardRoutes: FastifyPluginAsync = async (fastify) => {
           COALESCE(revenue_yesterday, 0)::float as revenue_yesterday,
           COALESCE(revenue_last_week, 0)::float as revenue_last_week,
           COALESCE(orders_today, 0)::int as orders_today,
-          CASE WHEN paid_orders_today > 0 THEN (COALESCE(revenue_today, 0) / paid_orders_today)::float ELSE 0 END as aov,
-          1.2::float as table_turnover -- Placeholder until table-session analytics are connected.
+          CASE WHEN paid_orders_today > 0 THEN (COALESCE(revenue_today, 0) / paid_orders_today)::float ELSE 0 END as aov
         FROM stats
         `,
         [tenantId, tz, outletIds],
