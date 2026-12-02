@@ -29,7 +29,7 @@ The Next.js dashboard currently includes these principal areas:
 | Menu | Category and menu-item creation, editing and activation |
 | Orders | Recent order list, status filters, order detail view and audited duplicate-receipt reprint |
 | Inventory | Inventory catalogue, outlet stock, receiving and adjustments |
-| Reports | Report catalogue, date filters and report execution |
+| Reports | Report catalogue, date filters, report execution and CSV export |
 | Finance | Navigation into finance submodules |
 
 The interface is built for operational use, with dense data tables, status indicators, branch context, and role-specific navigation.
@@ -59,9 +59,9 @@ flowchart LR
 
 ### Key engineering decisions
 
-- **Tenant isolation:** tenant-aware database access uses PostgreSQL row-level security and the shared database client.
+- **Tenant isolation:** tenant-aware database access uses PostgreSQL row-level security and the shared database client. Users with no outlet assignments receive an empty scope rather than tenant-wide access.
 - **Context-specific authentication:** dashboard, POS and super-admin tokens use distinct JWT contexts. The web middleware verifies dashboard-context tokens before protected pages are served.
-- **Server-held credentials:** browser login and refresh endpoints set HttpOnly cookies. The dashboard does not need to read access tokens from local storage.
+- **Server-held credentials:** browser login and refresh endpoints set HttpOnly cookies. Access tokens are not passed into dashboard client components.
 - **Same-origin API access:** dashboard API calls use a Next.js rewrite to the Fastify API, reducing browser CORS and origin configuration.
 - **Domain packages:** validation, authentication, tax, recipes, reporting and shared types are kept outside the UI where possible.
 
@@ -120,7 +120,7 @@ At minimum, the web release needs:
 - `COOKIE_SIGNING_SECRET` (at least 32 characters)
 - `JWT_SECRET_DASHBOARD`, `JWT_SECRET_POS`, and `JWT_SECRET_SUPERADMIN` for local HS256 development
 - `API_INTERNAL_URL` for the Next.js server-to-server API connection
-- `NEXT_PUBLIC_WS_URL` if dashboard realtime sockets are enabled
+- Dashboard realtime is currently disabled; no browser websocket token is exposed
 
 For production, use independently generated secrets or the supported context-specific RS256 key pairs. Never reuse the example values or commit a real `.env` file.
 
@@ -148,7 +148,7 @@ pnpm test:web
 pnpm build:web
 ```
 
-These commands target the web release rather than attempting to build the legacy desktop/mobile clients.
+These commands target the web release rather than attempting to build the legacy desktop/mobile clients. The manual browser and database acceptance checklist is in `docs/portfolio/web-release-acceptance.md`.
 
 ## Deployment notes
 
@@ -173,7 +173,8 @@ Known boundaries to keep visible during review:
 
 - Order detail and audited duplicate-receipt reprint are available in the dashboard. The void/cancel approval workflow remains outside the current dashboard UI.
 - Finance submodules have separate routes; the finance landing page is navigation, not a consolidated accounting statement.
-- Dashboard realtime updates are intentionally disabled until the Socket.io handshake can authenticate the HttpOnly dashboard cookie without exposing a bearer token to browser JavaScript. The API socket gateway verifies signed JWTs and limits outlet room membership to the verified token scope.
+- Core dashboard API domains enforce role policies at the API boundary. Additional route groups outside the supported web dashboard domains still need a complete permission audit.
+- Dashboard realtime updates are intentionally disabled until the Socket.io handshake can authenticate the HttpOnly dashboard cookie without exposing a bearer token to browser JavaScript. The API socket gateway verifies signed JWTs, checks token revocation and limits outlet room membership to the verified token scope.
 - Database migrations and the complete application stack must be exercised against a clean local environment before a production deployment.
 - Integrations such as FBR/PRA, payment providers and delivery partners require real credentials, certification and sandbox/production validation.
 
