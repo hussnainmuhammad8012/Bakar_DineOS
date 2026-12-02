@@ -23,15 +23,32 @@ export async function POST() {
       cache: 'no-store',
     });
 
-    const data = await res.json();
-    if (!res.ok || !data.access_token || !data.refresh_token) {
+    if (!res.ok) {
+      // Only invalid credentials should clear the browser session. A temporary
+      // API/Redis/database outage must not turn into an accidental logout.
+      const status = res.status >= 500 ? 502 : res.status;
       const response = NextResponse.json(
-        { error: 'Refresh failed' },
-        { status: 401 },
+        { error: res.status >= 500 ? 'Authentication service is unavailable.' : 'Refresh failed' },
+        { status },
       );
-      response.cookies.delete('access_token');
-      response.cookies.delete('refresh_token');
+      if (res.status === 401 || res.status === 403) {
+        response.cookies.delete('access_token');
+        response.cookies.delete('refresh_token');
+      }
       return response;
+    }
+
+    const data = await res.json();
+    if (
+      typeof data.access_token !== 'string' ||
+      !data.access_token ||
+      typeof data.refresh_token !== 'string' ||
+      !data.refresh_token
+    ) {
+      return NextResponse.json(
+        { error: 'Authentication service returned an invalid response.' },
+        { status: 502 },
+      );
     }
 
     const response = NextResponse.json({ ok: true });
