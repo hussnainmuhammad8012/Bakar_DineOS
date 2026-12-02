@@ -10,19 +10,19 @@ export const ROLE_ROUTES: Record<string, string[]> = {
     '/menu', '/users', '/finance', '/finance/ledger',
     '/finance/reports', '/finance/tax', '/finance/expenses',
     '/finance/refunds', '/finance/salary',
-    '/inventory', '/inventory/branches', '/inventory/waste',
+    '/inventory', '/inventory/branches', '/inventory/waste', '/inventory/movements',
     '/inventory/purchase-orders', '/inventory/vendors',
     '/inventory/stock-take', '/orders', '/reports',
     '/marketing/promotions', '/loyalty', '/reviews', '/recipes', '/kitchen-monitor', '/rider-performance',
     '/compliance', '/compliance/test', '/settings',
     '/settings/notifications', '/settings/receipt-template',
-    '/audit', '/audit/transactions', '/audit/refunds',
+    '/audit', '/audit/transactions', '/audit/refunds', '/combined', '/shifts',
     '/audit/discounts', '/audit/staff-activity', '/audit/flags',
   ],
   outlet_manager: [
     '/', '/home', '/manager', '/orders', '/inventory',
     '/inventory/branches', '/inventory/waste',
-    '/inventory/stock-take', '/inventory/vendors',
+    '/inventory/stock-take', '/inventory/vendors', '/inventory/movements',
     '/menu', '/users', '/settings', '/settings/notifications',
     '/reviews', '/reports',
     '/staff', '/staff/performance', '/staff/shifts',
@@ -33,22 +33,22 @@ export const ROLE_ROUTES: Record<string, string[]> = {
   store_keeper: [
     '/', '/home', '/inventory', '/inventory/branches', '/inventory/waste',
     '/inventory/purchase-orders', '/inventory/vendors', '/inventory/stock-take',
-    '/settings', '/settings/notifications',
+    '/settings', '/settings/notifications', '/shifts',
   ],
   accountant: [
     '/', '/home', '/finance', '/finance/ledger',
     '/finance/reports', '/finance/tax',
     '/finance/expenses', '/finance/refunds',
     '/finance/salary', '/orders', '/reports',
-    '/settings', '/settings/notifications',
+    '/settings', '/settings/notifications', '/combined',
   ],
   auditor: [
     '/', '/home', '/audit', '/audit/transactions',
     '/audit/refunds', '/audit/discounts',
     '/audit/staff-activity', '/audit/flags',
     '/finance', '/finance/ledger',
-    '/orders', '/reports', '/inventory',
-    '/settings', '/settings/notifications',
+    '/orders', '/reports', '/inventory', '/inventory/movements',
+    '/settings', '/settings/notifications', '/combined',
   ],
   brand_manager: [
     '/', '/home', '/brands', '/brands/[brandId]/menu',
@@ -58,11 +58,78 @@ export const ROLE_ROUTES: Record<string, string[]> = {
 };
 
 export function canAccess(roleKeys: string[], path: string): boolean {
-  for (const role of roleKeys) {
+  const aliases: Record<string, string> = {
+    admin: 'owner',
+    manager: 'outlet_manager',
+    inventory: 'store_keeper',
+    brand_hq: 'brand_manager',
+  };
+  const normalizedRoles = new Set(roleKeys.map((role) => aliases[role] ?? role));
+
+  for (const role of normalizedRoles) {
     const allowed = ROLE_ROUTES[role] ?? [];
     for (const route of allowed) {
       const routePattern = route.replace(/\[.*?\]/g, '[^/]+');
-      const regex = new RegExp(`^${routePattern}$`);
+      const regex = new RegExp(`^${routePattern}/**
+ * Role-Based Access Control for web-dashboard routes.
+ * See DESIGN_GUIDE.md and QSR_Roles_AccessControl.md for role definitions.
+ */
+
+export const ROLE_ROUTES: Record<string, string[]> = {
+  owner: [
+    '/', '/home', '/outlets', '/outlets/[outletId]/config',
+    '/outlets/[outletId]/menu', '/brands', '/brands/[brandId]/menu',
+    '/menu', '/users', '/finance', '/finance/ledger',
+    '/finance/reports', '/finance/tax', '/finance/expenses',
+    '/finance/refunds', '/finance/salary',
+    '/inventory', '/inventory/branches', '/inventory/waste', '/inventory/movements',
+    '/inventory/purchase-orders', '/inventory/vendors',
+    '/inventory/stock-take', '/orders', '/reports',
+    '/marketing/promotions', '/loyalty', '/reviews', '/recipes', '/kitchen-monitor', '/rider-performance',
+    '/compliance', '/compliance/test', '/settings',
+    '/settings/notifications', '/settings/receipt-template',
+    '/audit', '/audit/transactions', '/audit/refunds', '/combined', '/shifts',
+    '/audit/discounts', '/audit/staff-activity', '/audit/flags',
+  ],
+  outlet_manager: [
+    '/', '/home', '/manager', '/orders', '/inventory',
+    '/inventory/branches', '/inventory/waste',
+    '/inventory/stock-take', '/inventory/vendors', '/inventory/movements',
+    '/menu', '/users', '/settings', '/settings/notifications',
+    '/reviews', '/reports',
+    '/staff', '/staff/performance', '/staff/shifts',
+    '/floor', '/floor/layout', '/floor/tables',
+    '/kitchen-monitor', '/rider-performance',
+    '/approvals', '/eod',
+  ],
+  store_keeper: [
+    '/', '/home', '/inventory', '/inventory/branches', '/inventory/waste',
+    '/inventory/purchase-orders', '/inventory/vendors', '/inventory/stock-take',
+    '/settings', '/settings/notifications', '/shifts',
+  ],
+  accountant: [
+    '/', '/home', '/finance', '/finance/ledger',
+    '/finance/reports', '/finance/tax',
+    '/finance/expenses', '/finance/refunds',
+    '/finance/salary', '/orders', '/reports',
+    '/settings', '/settings/notifications', '/combined',
+  ],
+  auditor: [
+    '/', '/home', '/audit', '/audit/transactions',
+    '/audit/refunds', '/audit/discounts',
+    '/audit/staff-activity', '/audit/flags',
+    '/finance', '/finance/ledger',
+    '/orders', '/reports', '/inventory', '/inventory/movements',
+    '/settings', '/settings/notifications', '/combined',
+  ],
+  brand_manager: [
+    '/', '/home', '/brands', '/brands/[brandId]/menu',
+    '/menu', '/outlets', '/reports',
+    '/settings', '/settings/notifications',
+  ],
+};
+
+);
       if (regex.test(path)) return true;
     }
   }
