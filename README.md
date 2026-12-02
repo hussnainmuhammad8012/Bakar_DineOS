@@ -173,7 +173,7 @@ Known boundaries to keep visible during review:
 
 - The order list is available; order detail, receipt reprint and void actions are not yet wired into the dashboard.
 - Finance submodules have separate routes; the finance landing page is navigation, not a consolidated accounting statement.
-- Realtime socket deployment depends on a correctly configured websocket endpoint.
+- Dashboard realtime updates are intentionally disabled until the Socket.io handshake can authenticate the HttpOnly dashboard cookie without exposing a bearer token to browser JavaScript. The API socket gateway now verifies signed JWTs and limits outlet room membership to the verified token scope.
 - Database migrations and the complete application stack must be exercised against a clean local environment before a production deployment.
 - Integrations such as FBR/PRA, payment providers and delivery partners require real credentials, certification and sandbox/production validation.
 
