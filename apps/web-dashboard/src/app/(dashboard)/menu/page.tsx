@@ -148,7 +148,7 @@ export default function MenuPage() {
               />
             ))
           )}
-        </div>Context>
+        </div>
       </div>
 
       {/* Right: Item editor */}
