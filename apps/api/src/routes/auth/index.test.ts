@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { getDb } from '@pos/db/client';
+import { getDb } from '@pos/db/client';
 import { computeOutletScope } from './index.ts';
 
 describe('computeOutletScope', () => {
