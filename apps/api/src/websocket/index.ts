@@ -89,6 +89,14 @@ export async function authenticateSocket(
         /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(outletId),
     );
 
+  if (
+    context === 'dashboard' &&
+    rawScope !== 'all' &&
+    !validOutletIds(rawScope)
+  ) {
+    throw new Error('Authentication Error: Missing or invalid dashboard outlet scope');
+  }
+
   let outletIds: string[] | null;
   if (rawScope === 'all') {
     outletIds = null;
