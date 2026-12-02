@@ -7,6 +7,24 @@
  */
 import { useAuthStore } from '@/store/auth';
 
+let refreshInFlight: Promise<Response | null> | null = null;
+
+function refreshSessionOnce(): Promise<Response | null> {
+  if (!refreshInFlight) {
+    refreshInFlight = fetch('/api/auth/refresh', {
+      method: 'POST',
+      credentials: 'same-origin',
+      cache: 'no-store',
+    })
+      .catch(() => null)
+      .finally(() => {
+        refreshInFlight = null;
+      });
+  }
+
+  return refreshInFlight;
+}
+
 export class ApiError extends Error {
   constructor(public status: number, message: string, public body?: unknown) {
     super(message);
@@ -47,11 +65,7 @@ async function request<T>(
   let response = await send();
 
   if (response.status === 401 && !normalizedPath.startsWith('/auth/')) {
-    const refreshResponse = await fetch('/api/auth/refresh', {
-      method: 'POST',
-      credentials: 'same-origin',
-      cache: 'no-store',
-    }).catch(() => null);
+    const refreshResponse = await refreshSessionOnce();
 
     if (refreshResponse?.ok) {
       // Next middleware reads the newly rotated HttpOnly cookie and replaces
