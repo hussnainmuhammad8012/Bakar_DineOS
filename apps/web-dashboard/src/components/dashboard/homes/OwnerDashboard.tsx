@@ -16,7 +16,7 @@ interface OutletStatus {
   id: string;
   name: string;
   is_online: boolean;
-  active_orders: number;
+  active_orders?: number;
   last_heartbeat: number;
 }
 
