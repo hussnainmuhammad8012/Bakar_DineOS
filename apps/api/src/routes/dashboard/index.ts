@@ -3,8 +3,15 @@ import { getPool } from "@pos/db/client";
 
 const dashboardRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get("/kpis", async (req, reply) => {
-    const { tenantId, outletScope } = req.authUser;
+    const { tenantId, outletScope, roleKeys } = req.authUser;
     if (!tenantId) return reply.code(401).send({ error: "UNAUTHORIZED" });
+    const financialRoles = new Set([
+      "owner", "admin", "brand_hq", "brand_manager",
+      "outlet_manager", "manager", "accountant", "auditor",
+    ]);
+    if (!roleKeys.some((role) => financialRoles.has(role))) {
+      return reply.code(403).send({ error: "FORBIDDEN" });
+    }
 
     // A tenant-wide dashboard is only valid for users whose token explicitly
     // grants all outlets. Scoped users must never receive tenant-wide totals.
