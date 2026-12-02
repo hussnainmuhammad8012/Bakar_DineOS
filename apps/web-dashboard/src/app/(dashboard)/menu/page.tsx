@@ -3,48 +3,54 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api-client';
-import { Plus, GripVertical, Pencil, UtensilsCrossed } from 'lucide-react';
+import { Plus, Pencil, UtensilsCrossed } from 'lucide-react';
 import { clsx } from 'clsx';
-import { DndContext, closestCenter } from '@dnd-kit/core';
-import { SortableContext, verticalListSortingStrategy, useSortable } from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
 
 import MenuItemEditor from '@/components/menu/MenuItemEditor';
 import { Modal } from '@/components/ui/Modal';
 
-function SortableItem({ item, onEdit, isSelected }: { item: any; onEdit: (item: any) => void; isSelected: boolean }) {
-  const { attributes, listeners, setNodeRef, transform, transition } = useSortable({ id: item.id });
-  const style = { transform: CSS.Transform.toString(transform), transition };
+function MenuItemRow({
+  item,
+  onEdit,
+  isSelected,
+}: {
+  item: any;
+  onEdit: (item: any) => void;
+  isSelected: boolean;
+}) {
   return (
-    <div 
-      ref={setNodeRef} 
-      style={style} 
+    <div
       className={clsx(
         'flex items-center gap-3 rounded-brand border p-3 transition-colors',
-        isSelected ? 'border-brand-500/50 bg-brand-500/5' : 'border-slate-700/40 bg-slate-800/40'
+        isSelected
+          ? 'border-brand-500/50 bg-brand-500/5'
+          : 'border-slate-700/40 bg-slate-800/40',
       )}
     >
-      <button {...attributes} {...listeners} className="cursor-grab text-slate-500 hover:text-slate-300">
-        <GripVertical className="h-4 w-4" />
-      </button>
-      <div 
-        className="flex flex-1 items-center gap-3 cursor-pointer"
+      <div
+        className="flex min-w-0 flex-1 cursor-pointer items-center gap-3"
         onClick={() => onEdit(item)}
       >
         {item.image_url ? (
           <img src={item.image_url} alt={item.name} className="h-10 w-10 rounded object-cover" />
         ) : (
-          <div className="h-10 w-10 rounded bg-slate-700/50 flex items-center justify-center">
+          <div className="flex h-10 w-10 items-center justify-center rounded bg-slate-700/50">
             <UtensilsCrossed className="h-5 w-5 text-slate-500" />
           </div>
         )}
-        <div className="flex-1">
-          <p className="text-sm font-medium text-slate-200">{item.name}</p>
-          <p className="text-xs text-slate-400">PKR {item.base_price?.toLocaleString()}</p>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-medium text-slate-200">{item.name}</p>
+          <p className="text-xs text-slate-400">
+            PKR {Number(item.base_price ?? 0).toLocaleString('en-PK')}
+          </p>
         </div>
         {!item.is_active && <span className="badge badge-red">Inactive</span>}
       </div>
-      <button onClick={() => onEdit(item)} className="btn btn-ghost btn-icon btn-sm">
+      <button
+        onClick={() => onEdit(item)}
+        className="btn btn-ghost btn-icon btn-sm"
+        title={`Edit ${item.name}`}
+      >
         <Pencil className="h-3 w-3" />
       </button>
     </div>
@@ -126,31 +132,23 @@ export default function MenuPage() {
           </button>
         </div>
 
-        <DndContext 
-          collisionDetection={closestCenter}
-          onDragEnd={(event) => {
-            const { active, over } = event;
-            if (over && active.id !== over.id) {
-              const oldIndex = filteredItems.findIndex(i => i.id === active.id);
-              const newIndex = filteredItems.findIndex(i => i.id === over.id);
-              // Optimistic UI or API call would go here
-              console.log('New order:', oldIndex, '->', newIndex);
-            }
-          }}
-        >
-          <SortableContext items={filteredItems.map(i => i.id)} strategy={verticalListSortingStrategy}>
-            <div className="space-y-2">
-              {filteredItems.map(item => (
-                <SortableItem 
-                  key={item.id} 
-                  item={item} 
-                  isSelected={editingItem?.id === item.id}
-                  onEdit={setEditingItem} 
-                />
-              ))}
+        <div className="space-y-2">
+          {filteredItems.length === 0 ? (
+            <div className="rounded-brand border border-dashed border-slate-700 p-10 text-center">
+              <UtensilsCrossed className="mx-auto h-7 w-7 text-slate-600" />
+              <p className="mt-3 text-sm text-slate-400">No menu items in this category.</p>
             </div>
-          </SortableContext>
-        </DndContext>
+          ) : (
+            filteredItems.map(item => (
+              <MenuItemRow
+                key={item.id}
+                item={item}
+                isSelected={editingItem?.id === item.id}
+                onEdit={setEditingItem}
+              />
+            ))
+          )}
+        </div>Context>
       </div>
 
       {/* Right: Item editor */}
