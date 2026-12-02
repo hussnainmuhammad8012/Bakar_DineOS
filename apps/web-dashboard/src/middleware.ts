@@ -1,13 +1,13 @@
 /**
  * Next.js edge middleware for the tenant web dashboard.
  *
- * The API supports either RS256 dashboard keys or an HS256 dashboard secret.
- * Mirror that contract here and fail closed when authentication is not
- * configured. The verified cookie is forwarded as a Bearer token to the
- * same-origin API rewrite; it is never trusted from client-supplied headers.
+ * Verifies dashboard-context JWTs before protected pages or API proxy routes
+ * continue. Page routes are checked against the dashboard RBAC map; API
+ * requests are authenticated here and authorized again by the Fastify API.
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { jwtVerify, importSPKI } from 'jose';
+import { canAccess } from '@/lib/rbac';
 
 const DASHBOARD_PUBLIC_KEY =
   process.env.JWT_PUBLIC_KEY_DASHBOARD?.replace(/\\n/g, '\n') ??
@@ -16,7 +16,7 @@ const DASHBOARD_PUBLIC_KEY =
 const DASHBOARD_SECRET =
   process.env.JWT_SECRET_DASHBOARD ?? process.env.JWT_SECRET ?? '';
 
-const PUBLIC_PATHS = ['/login', '/api/auth/', '/api/health'];
+const PUBLIC_PATHS = ['/login', '/forbidden', '/api/auth/', '/api/health'];
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -31,8 +31,9 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
+  const isApiRequest = pathname.startsWith('/api/');
   const token = request.cookies.get('access_token')?.value;
-  if (!token) return redirectToLogin(request);
+  if (!token) return unauthorized(request);
 
   if (!DASHBOARD_PUBLIC_KEY && !DASHBOARD_SECRET) {
     return NextResponse.json(
@@ -46,15 +47,11 @@ export async function middleware(request: NextRequest) {
       ? await importSPKI(DASHBOARD_PUBLIC_KEY, 'RS256')
       : new TextEncoder().encode(DASHBOARD_SECRET);
 
-    const { payload, protectedHeader } = await jwtVerify(
-      token,
-      verificationKey,
-      {
-        algorithms: [DASHBOARD_PUBLIC_KEY ? 'RS256' : 'HS256'],
-        issuer: 'dine-os',
-        audience: 'dashboard',
-      },
-    );
+    const { payload } = await jwtVerify(token, verificationKey, {
+      algorithms: [DASHBOARD_PUBLIC_KEY ? 'RS256' : 'HS256'],
+      issuer: 'dine-os',
+      audience: 'dashboard',
+    });
 
     if (
       payload.ctx !== 'dashboard' ||
@@ -65,7 +62,20 @@ export async function middleware(request: NextRequest) {
       !Array.isArray(payload.role_keys) ||
       !payload.role_keys.every((role) => typeof role === 'string')
     ) {
-      return redirectToLogin(request);
+      return unauthorized(request);
+    }
+
+    // Enforce the page access map in middleware, not just in sidebar rendering.
+    // API routes continue to Fastify, which performs its own JWT and tenant checks.
+    if (
+      !isApiRequest &&
+      pathname !== '/onboarding' &&
+      !canAccess(payload.role_keys as string[], pathname)
+    ) {
+      const forbiddenUrl = request.nextUrl.clone();
+      forbiddenUrl.pathname = '/forbidden';
+      forbiddenUrl.search = '';
+      return NextResponse.redirect(forbiddenUrl);
     }
 
     const requestHeaders = new Headers(request.headers);
@@ -78,18 +88,19 @@ export async function middleware(request: NextRequest) {
         ? payload.outlet_scope
         : JSON.stringify(payload.outlet_scope),
     );
-    // The cookie is HttpOnly. The same-origin rewrite forwards this verified
-    // credential to Fastify, whose own JWT middleware verifies it again.
     requestHeaders.set('authorization', `Bearer ${token}`);
-    requestHeaders.set('x-auth-context', String(protectedHeader.alg));
 
     return NextResponse.next({ request: { headers: requestHeaders } });
   } catch {
-    return redirectToLogin(request);
+    return unauthorized(request);
   }
 }
 
-function redirectToLogin(request: NextRequest): NextResponse {
+function unauthorized(request: NextRequest): NextResponse {
+  if (request.nextUrl.pathname.startsWith('/api/')) {
+    return NextResponse.json({ error: 'UNAUTHORIZED' }, { status: 401 });
+  }
+
   const url = request.nextUrl.clone();
   url.pathname = '/login';
   url.searchParams.set('from', request.nextUrl.pathname);
