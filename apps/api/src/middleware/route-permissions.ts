@@ -189,12 +189,6 @@ const POLICIES: readonly RoutePolicy[] = [
     write: OWNER,
     destructive: OWNER,
   },
-  {
-    prefix: '/api/v1/elevation-tokens',
-    read: ['owner', 'admin', 'outlet_manager', 'manager'],
-    write: ['owner', 'admin', 'outlet_manager', 'manager'],
-    destructive: OWNER,
-  },
   { prefix: '/api/v1/theme', read: MANAGERS, write: OWNER, destructive: OWNER },
 ];
 
