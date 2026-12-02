@@ -141,8 +141,7 @@ export default async function authRoutes(fastify: FastifyInstance) {
     const token = authHeader.slice(7);
     
     try {
-      // Decode and verify the token
-      const decoded = jwt.verify(token, process.env.JWT_SECRET_DASHBOARD || process.env.JWT_SECRET_POS || "") as Record<string, unknown>;
+      const decoded = verifyAccessToken(token, "dashboard") as Record<string, unknown>;
       
       return reply.send({
         success: true,
@@ -237,7 +236,6 @@ export default async function authRoutes(fastify: FastifyInstance) {
     async (request: FastifyRequest, reply) => {
       try {
         const input = request.body as any;
-        console.log(`Login attempt for: ${input.email}`);
         const db = getDb();
 
         const res = await db.execute(sql`
@@ -249,18 +247,6 @@ export default async function authRoutes(fastify: FastifyInstance) {
         `);
 
         const user = res.rows[0] as any;
-        console.log(
-          "User found:",
-          user
-            ? {
-                id: user.id,
-                email: user.email,
-                is_active: user.is_active,
-                is_blocked: user.is_blocked,
-              }
-            : "null",
-        );
-
         if (!user) {
           return reply.code(401).send({ error: "Invalid credentials" });
         }
@@ -364,7 +350,7 @@ export default async function authRoutes(fastify: FastifyInstance) {
           },
         });
       } catch (err: any) {
-        console.error("Login API Error:", err);
+        request.log.error({ err }, "Login API Error");
         return reply.code(500).send({ error: "Internal server error" });
       }
     },
