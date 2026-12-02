@@ -25,6 +25,13 @@ describe('dashboard route permissions', () => {
     expect(isDashboardRouteAllowed(['accountant'], '/api/v1/inventory/items/item-1/receive', 'POST')).toBe(false);
   });
 
+  it('restricts pending void review and approval to managers', () => {
+    expect(isDashboardRouteAllowed(['cashier'], '/api/v1/orders/voids/pending-approval', 'GET')).toBe(false);
+    expect(isDashboardRouteAllowed(['outlet_manager'], '/api/v1/orders/voids/pending-approval', 'GET')).toBe(true);
+    expect(isDashboardRouteAllowed(['cashier'], '/api/v1/orders/voids/request-1/approve', 'POST')).toBe(false);
+    expect(isDashboardRouteAllowed(['manager'], '/api/v1/orders/voids/request-1/approve', 'POST')).toBe(true);
+  });
+
   it('keeps owner-only recipe administration out of manager APIs', () => {
     expect(isDashboardRouteAllowed(['owner'], '/api/v1/recipes', 'GET')).toBe(true);
     expect(isDashboardRouteAllowed(['outlet_manager'], '/api/v1/recipes', 'GET')).toBe(false);
