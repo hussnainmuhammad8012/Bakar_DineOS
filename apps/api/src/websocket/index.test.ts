@@ -71,7 +71,6 @@ describe('authenticateSocket', () => {
       payload: {
         sub: 'user-1',
         tenant_id: 'tenant-1',
-        token_type: 'access',
         role_keys: ['owner'],
         outlet_scope: 'all',
         token_type: 'refresh',
@@ -92,6 +91,7 @@ describe('authenticateSocket', () => {
       payload: {
         sub: 'user-1',
         tenant_id: 'tenant-1',
+        token_type: 'access',
         role_keys: ['owner'],
         outlet_scope: 'all',
       },
@@ -113,6 +113,7 @@ describe('websocket token revocation', () => {
       payload: {
         sub: 'user-1',
         tenant_id: 'tenant-1',
+        token_type: 'access',
         role_keys: ['owner'],
         outlet_scope: 'all',
       },
