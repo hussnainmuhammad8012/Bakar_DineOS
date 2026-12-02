@@ -133,6 +133,17 @@ function permittedRoles(policy: RoutePolicy, method: string): readonly string[] 
   return policy.write;
 }
 
+export function isDashboardRouteAllowed(
+  roleKeys: string[],
+  path: string,
+  method: string,
+): boolean {
+  const policy = findPolicy(path);
+  if (!policy) return true;
+  const allowed = permittedRoles(policy, method);
+  return roleKeys.some((role) => allowed.includes(role));
+}
+
 export function registerRoutePermissions(fastify: FastifyInstance): void {
   fastify.addHook('preHandler', async (request: FastifyRequest, reply) => {
     // POS terminal tokens use their own context and route contracts. This
@@ -140,11 +151,7 @@ export function registerRoutePermissions(fastify: FastifyInstance): void {
     if (!request.authUser || request.authUser.ctx !== 'dashboard') return;
 
     const path = request.routerPath ?? request.url.split('?')[0] ?? request.url;
-    const policy = findPolicy(path);
-    if (!policy) return;
-
-    const allowed = permittedRoles(policy, request.method);
-    if (!request.authUser.roleKeys.some((role) => allowed.includes(role))) {
+    if (!isDashboardRouteAllowed(request.authUser.roleKeys, path, request.method)) {
       return reply.code(403).send({
         error: {
           code: 'FORBIDDEN',
