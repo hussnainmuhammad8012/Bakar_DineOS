@@ -13,8 +13,9 @@ describe('dashboard route permissions', () => {
     expect(isDashboardRouteAllowed(['admin'], '/api/v1/users/user-1', 'DELETE')).toBe(true);
   });
 
-  it('keeps inventory work available to store keepers but not financial roles', () => {
+  it('keeps inventory work and assigned outlet visibility available to store keepers', () => {
     expect(isDashboardRouteAllowed(['store_keeper'], '/api/v1/inventory/items/item-1/receive', 'POST')).toBe(true);
+    expect(isDashboardRouteAllowed(['store_keeper'], '/api/v1/outlets/status', 'GET')).toBe(true);
     expect(isDashboardRouteAllowed(['accountant'], '/api/v1/inventory/items/item-1/receive', 'POST')).toBe(false);
   });
 
