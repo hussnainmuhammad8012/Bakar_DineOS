@@ -158,6 +158,7 @@ export default function OrdersPage() {
         </div>
       </div>
       <OrderDetailsModal
+        key={selectedOrderId ?? 'closed'}
         orderId={selectedOrderId}
         onClose={() => setSelectedOrderId(null)}
       />
