@@ -153,7 +153,12 @@ export async function middleware(request: NextRequest) {
         { status: 503 },
       );
     }
-    if (!refreshedTokens) return unauthorized(request);
+    if (!refreshedTokens) {
+      const response = unauthorized(request);
+      response.cookies.delete('access_token');
+      response.cookies.delete('refresh_token');
+      return response;
+    }
 
     accessToken = refreshedTokens.accessToken;
     try {
