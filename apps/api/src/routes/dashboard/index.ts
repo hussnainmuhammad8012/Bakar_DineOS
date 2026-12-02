@@ -3,10 +3,12 @@ import { getPool } from "@pos/db/client";
 
 const dashboardRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get("/kpis", async (req, reply) => {
-    const { tenantId } = req.authUser;
+    const { tenantId, outletScope } = req.authUser;
     if (!tenantId) return reply.code(401).send({ error: "UNAUTHORIZED" });
 
-    // For Pakistan timezone
+    // A tenant-wide dashboard is only valid for users whose token explicitly
+    // grants all outlets. Scoped users must never receive tenant-wide totals.
+    const outletIds = outletScope === "all" ? null : outletScope;
     const tz = "Asia/Karachi";
 
     try {
@@ -22,6 +24,7 @@ const dashboardRoutes: FastifyPluginAsync = async (fastify) => {
           FROM orders
           WHERE tenant_id = $1
             AND status NOT IN ('voided', 'cancelled')
+            AND ($3::uuid[] IS NULL OR outlet_id = ANY($3::uuid[]))
         )
         SELECT
           COALESCE(revenue_today, 0)::float as revenue_today,
@@ -29,14 +32,14 @@ const dashboardRoutes: FastifyPluginAsync = async (fastify) => {
           COALESCE(revenue_last_week, 0)::float as revenue_last_week,
           COALESCE(orders_today, 0)::int as orders_today,
           CASE WHEN orders_today > 0 THEN (COALESCE(revenue_today, 0) / orders_today)::float ELSE 0 END as aov,
-          1.2::float as table_turnover -- Placeholder for now
+          1.2::float as table_turnover -- Placeholder until table-session analytics are connected.
         FROM stats
-      `,
-        [tenantId, tz],
+        `,
+        [tenantId, tz, outletIds],
       );
 
       return reply.send(rows[0]);
-    } catch (err: any) {
+    } catch (err: unknown) {
       req.log.error({ err }, "Failed to fetch dashboard KPIs");
       return reply.code(500).send({ error: "Internal Server Error" });
     }
