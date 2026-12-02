@@ -189,3 +189,11 @@ export async function blockToken(
   // SET key 1 EX ttl — expires automatically after remaining token lifetime
   await redis.set(blocklistKey(jti), "1", "EX", ttlSeconds);
 }
+
+
+/** Return whether a token identifier has been revoked. */
+export async function isTokenBlocked(jti: string): Promise<boolean> {
+  if (!jti) return false;
+  const redis = getRedis();
+  return (await redis.exists(blocklistKey(jti))) > 0;
+}
