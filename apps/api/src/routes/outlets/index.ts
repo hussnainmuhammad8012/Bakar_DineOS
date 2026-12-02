@@ -152,4 +152,5 @@ export default async function outletsRoutes(fastify: FastifyInstance) {
         return { outlets: data };
       },
     );
-  });}
+  });
+}
