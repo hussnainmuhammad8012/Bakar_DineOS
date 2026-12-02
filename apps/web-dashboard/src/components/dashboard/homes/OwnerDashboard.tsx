@@ -42,6 +42,10 @@ export default function OwnerDashboard({ roleLabel = 'Business overview' }: { ro
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
+  const isInventoryWorkspace = roleLabel === 'Inventory workspace';
+  const canViewOrders = !isInventoryWorkspace && roleLabel !== 'Brand management';
+  const canViewFinancials = !isInventoryWorkspace;
+
   useEffect(() => {
     const controller = new AbortController();
 
@@ -50,28 +54,48 @@ export default function OwnerDashboard({ roleLabel = 'Business overview' }: { ro
       setError('');
 
       try {
-        const [kpiResponse, outletResponse, orderResponse] = await Promise.all([
-          fetch('/api/dashboard/kpis', { credentials: 'same-origin', signal: controller.signal }),
-          fetch('/api/outlets/status', { credentials: 'same-origin', signal: controller.signal }),
-          fetch('/api/orders?limit=8', { credentials: 'same-origin', signal: controller.signal }),
-        ]);
-
-        if ([kpiResponse, outletResponse, orderResponse].some((response) => response.status === 401)) {
+        const outletResponse = await fetch('/api/outlets/status', {
+          credentials: 'same-origin',
+          signal: controller.signal,
+          cache: 'no-store',
+        });
+        if (outletResponse.status === 401) {
           throw new Error('Your session has expired. Sign in again to continue.');
         }
-        if (!kpiResponse.ok || !outletResponse.ok || !orderResponse.ok) {
-          throw new Error('Some dashboard data could not be loaded. Refresh the page to retry.');
+        if (!outletResponse.ok) throw new Error('Branch status could not be loaded.');
+        const outletData = await outletResponse.json();
+        setOutlets(outletData.outlets ?? []);
+
+        if (canViewFinancials) {
+          const response = await fetch('/api/dashboard/kpis', {
+            credentials: 'same-origin',
+            signal: controller.signal,
+            cache: 'no-store',
+          });
+          if (response.status === 401) {
+            throw new Error('Your session has expired. Sign in again to continue.');
+          }
+          if (!response.ok) throw new Error('Business metrics could not be loaded.');
+          setKpis(await response.json());
+        } else {
+          setKpis(null);
         }
 
-        const [kpiData, outletData, orderData] = await Promise.all([
-          kpiResponse.json(),
-          outletResponse.json(),
-          orderResponse.json(),
-        ]);
-
-        setKpis(kpiData);
-        setOutlets(outletData.outlets ?? []);
-        setOrders(orderData.data ?? []);
+        if (canViewOrders) {
+          const response = await fetch('/api/orders?limit=8', {
+            credentials: 'same-origin',
+            signal: controller.signal,
+            cache: 'no-store',
+          });
+          if (response.status === 401) {
+            throw new Error('Your session has expired. Sign in again to continue.');
+          }
+          if (!response.ok) throw new Error('Recent orders could not be loaded.');
+          const orderData = await response.json();
+          setOrders(orderData.data ?? []);
+        } else {
+          setOrders([]);
+        }
       } catch (loadError) {
         if (!controller.signal.aborted) {
           setError(loadError instanceof Error ? loadError.message : 'Dashboard data could not be loaded.');
@@ -83,7 +107,7 @@ export default function OwnerDashboard({ roleLabel = 'Business overview' }: { ro
 
     loadDashboard();
     return () => controller.abort();
-  }, []);
+  }, [canViewFinancials, canViewOrders]);
 
   const onlineCount = useMemo(() => outlets.filter((outlet) => outlet.is_online).length, [outlets]);
   const revenueDelta = kpis && kpis.revenue_yesterday > 0
@@ -97,7 +121,9 @@ export default function OwnerDashboard({ roleLabel = 'Business overview' }: { ro
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-400">{roleLabel}</p>
           <h1 className="mt-2 text-2xl font-bold tracking-tight text-white">Restaurant overview</h1>
           <p className="mt-1 text-sm text-slate-400">
-            A live snapshot of sales activity, recent orders and branch connectivity.
+            {isInventoryWorkspace
+              ? 'Branch connectivity and operational visibility for inventory work.'
+              : 'A live snapshot of sales activity, recent orders and branch connectivity.'}
           </p>
         </div>
         <p className="text-xs text-slate-500">Pakistan Standard Time · PKR</p>
@@ -109,40 +135,63 @@ export default function OwnerDashboard({ roleLabel = 'Business overview' }: { ro
         </div>
       )}
 
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <MetricCard
-          label="Today's revenue"
-          value={loading ? 'Loading…' : money(kpis?.revenue_today ?? 0)}
-          detail={revenueDelta === null ? 'Compared with yesterday' : `${Math.abs(revenueDelta).toFixed(1)}% vs yesterday`}
-          icon={<Wallet className="h-5 w-5" />}
-          trend={revenueDelta === null ? null : revenueDelta >= 0 ? 'up' : 'down'}
-        />
-        <MetricCard
-          label="Orders today"
-          value={loading ? 'Loading…' : (kpis?.orders_today ?? 0).toLocaleString('en-PK')}
-          detail="Orders recorded today"
-          icon={<ClipboardList className="h-5 w-5" />}
-        />
-        <MetricCard
-          label="Average order value"
-          value={loading ? 'Loading…' : money(kpis?.aov ?? 0)}
-          detail="Today's revenue divided by orders"
-          icon={<Activity className="h-5 w-5" />}
-        />
-        <MetricCard
-          label="Branches online"
-          value={loading ? 'Loading…' : `${onlineCount} / ${outlets.length}`}
-          detail="Heartbeat received in the last 5 minutes"
-          icon={<Store className="h-5 w-5" />}
-        />
-      </section>
+      {isInventoryWorkspace ? (
+        <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <MetricCard
+            label="Branches online"
+            value={loading ? 'Loading…' : String(onlineCount)}
+            detail="Branches reporting a recent heartbeat"
+            icon={<Store className="h-5 w-5" />}
+          />
+          <MetricCard
+            label="Branches monitored"
+            value={loading ? 'Loading…' : String(outlets.length)}
+            detail="Within your permitted outlet scope"
+            icon={<Activity className="h-5 w-5" />}
+          />
+          <MetricCard
+            label="Stock operations"
+            value="Inventory"
+            detail="Use the inventory workspace to receive and adjust stock"
+            icon={<ClipboardList className="h-5 w-5" />}
+          />
+        </section>
+      ) : (
+        <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <MetricCard
+            label="Today's revenue"
+            value={loading ? 'Loading…' : money(kpis?.revenue_today ?? 0)}
+            detail={revenueDelta === null ? 'Compared with yesterday' : `${Math.abs(revenueDelta).toFixed(1)}% vs yesterday`}
+            icon={<Wallet className="h-5 w-5" />}
+            trend={revenueDelta === null ? null : revenueDelta >= 0 ? 'up' : 'down'}
+          />
+          <MetricCard
+            label="Orders today"
+            value={loading ? 'Loading…' : (kpis?.orders_today ?? 0).toLocaleString('en-PK')}
+            detail="Orders recorded today"
+            icon={<ClipboardList className="h-5 w-5" />}
+          />
+          <MetricCard
+            label="Average order value"
+            value={loading ? 'Loading…' : money(kpis?.aov ?? 0)}
+            detail="Today's revenue divided by orders"
+            icon={<Activity className="h-5 w-5" />}
+          />
+          <MetricCard
+            label="Branches online"
+            value={loading ? 'Loading…' : `${onlineCount} / ${outlets.length}`}
+            detail="Heartbeat received in the last 5 minutes"
+            icon={<Store className="h-5 w-5" />}
+          />
+        </section>
+      )}
 
-      <section className="grid gap-6 xl:grid-cols-[1.1fr_1.9fr]">
+      <section className={`grid gap-6 ${canViewOrders ? 'xl:grid-cols-[1.1fr_1.9fr]' : 'xl:grid-cols-1'}`}>
         <div className="card overflow-hidden">
           <div className="flex items-center justify-between border-b border-slate-700/50 px-5 py-4">
             <div>
               <h2 className="font-semibold text-slate-100">Branch status</h2>
-              <p className="mt-1 text-xs text-slate-500">Connectivity and active orders</p>
+              <p className="mt-1 text-xs text-slate-500">Connectivity and permitted outlet activity</p>
             </div>
             <span className="rounded-full bg-slate-800 px-2.5 py-1 text-xs text-slate-300">
               {outlets.length} branches
@@ -157,7 +206,7 @@ export default function OwnerDashboard({ roleLabel = 'Business overview' }: { ro
               <div key={outlet.id} className="flex items-center justify-between gap-3 px-5 py-4">
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium text-slate-200">{outlet.name}</p>
-                  <p className="mt-1 text-xs text-slate-500">{outlet.active_orders} active orders</p>
+                  {canViewOrders && <p className="mt-1 text-xs text-slate-500">{outlet.active_orders} active orders</p>}
                 </div>
                 <span className={`inline-flex shrink-0 items-center gap-2 rounded-full px-2.5 py-1 text-xs ${outlet.is_online ? 'bg-emerald-500/10 text-emerald-400' : 'bg-slate-700/50 text-slate-400'}`}>
                   <span className={`h-1.5 w-1.5 rounded-full ${outlet.is_online ? 'bg-emerald-400' : 'bg-slate-500'}`} />
@@ -168,42 +217,44 @@ export default function OwnerDashboard({ roleLabel = 'Business overview' }: { ro
           </div>
         </div>
 
-        <div className="card overflow-hidden">
-          <div className="border-b border-slate-700/50 px-5 py-4">
-            <h2 className="font-semibold text-slate-100">Recent orders</h2>
-            <p className="mt-1 text-xs text-slate-500">Latest orders across your permitted outlets</p>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="data-table min-w-[620px]">
-              <thead>
-                <tr>
-                  <th>Order</th>
-                  <th>Time</th>
-                  <th>Type</th>
-                  <th className="text-right">Total</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {loading ? (
-                  <tr><td colSpan={5} className="py-8 text-center text-slate-500">Loading orders…</td></tr>
-                ) : orders.length === 0 ? (
-                  <tr><td colSpan={5} className="py-8 text-center text-slate-500">No orders found.</td></tr>
-                ) : orders.map((order) => (
-                  <tr key={order.id}>
-                    <td className="font-mono text-xs text-slate-300">
-                      {order.bill_number ?? order.order_number ?? order.id.slice(-8)}
-                    </td>
-                    <td className="text-xs text-slate-400">{new Date(order.created_at).toLocaleTimeString('en-PK', { hour: '2-digit', minute: '2-digit' })}</td>
-                    <td className="text-xs capitalize text-slate-400">{(order.order_type ?? '').replaceAll('_', ' ')}</td>
-                    <td className="text-right text-xs font-medium tabular-nums text-slate-200">{money(order.total_pkr)}</td>
-                    <td><span className="badge badge-gray capitalize">{order.status}</span></td>
+        {canViewOrders && (
+          <div className="card overflow-hidden">
+            <div className="border-b border-slate-700/50 px-5 py-4">
+              <h2 className="font-semibold text-slate-100">Recent orders</h2>
+              <p className="mt-1 text-xs text-slate-500">Latest orders across your permitted outlets</p>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="data-table min-w-[620px]">
+                <thead>
+                  <tr>
+                    <th>Order</th>
+                    <th>Time</th>
+                    <th>Type</th>
+                    <th className="text-right">Total</th>
+                    <th>Status</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {loading ? (
+                    <tr><td colSpan={5} className="py-8 text-center text-slate-500">Loading orders…</td></tr>
+                  ) : orders.length === 0 ? (
+                    <tr><td colSpan={5} className="py-8 text-center text-slate-500">No orders found.</td></tr>
+                  ) : orders.map((order) => (
+                    <tr key={order.id}>
+                      <td className="font-mono text-xs text-slate-300">
+                        {order.bill_number ?? order.order_number ?? order.id.slice(-8)}
+                      </td>
+                      <td className="text-xs text-slate-400">{new Date(order.created_at).toLocaleTimeString('en-PK', { hour: '2-digit', minute: '2-digit' })}</td>
+                      <td className="text-xs capitalize text-slate-400">{(order.order_type ?? '').replaceAll('_', ' ')}</td>
+                      <td className="text-right text-xs font-medium tabular-nums text-slate-200">{money(order.total_pkr)}</td>
+                      <td><span className="badge badge-gray capitalize">{order.status}</span></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
-        </div>
+        )}
       </section>
     </div>
   );
