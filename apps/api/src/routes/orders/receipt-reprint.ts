@@ -11,6 +11,13 @@ import { auditWrite } from "../../middleware/audit-write.ts";
 
 const WEB_DASHBOARD_TERMINAL_ID = "00000000-0000-4000-8000-000000000000";
 
+export function resolveReprintTerminalId(deviceId: unknown): string {
+  return typeof deviceId === "string" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(deviceId)
+    ? deviceId
+    : WEB_DASHBOARD_TERMINAL_ID;
+}
+
 export const registerReceiptReprintRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post("/:id/reprint", async (request, reply) => {
     const { tenantId, id: userId, deviceId, roleKeys, outletScope } = request.authUser;
@@ -89,11 +96,7 @@ export const registerReceiptReprintRoutes: FastifyPluginAsync = async (fastify) 
       // ── Reprint logs (MISSING_FEATURES_REGISTER §8) ────────────────────────
       // reprint_logs.terminal_id is a UUID. Browser dashboard sessions do not
       // have a POS device ID, so record the documented web-terminal sentinel.
-      const terminalId =
-        typeof deviceId === "string" &&
-        /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(deviceId)
-          ? deviceId
-          : WEB_DASHBOARD_TERMINAL_ID;
+      const terminalId = resolveReprintTerminalId(deviceId);
       await client.query(
         `INSERT INTO reprint_logs (id, tenant_id, outlet_id, order_id, actor_id, terminal_id, reprint_type, occurred_at)
          VALUES ($1, $2, $3, $4, $5, $6, $7, now())`,
