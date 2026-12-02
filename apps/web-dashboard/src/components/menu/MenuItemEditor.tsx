@@ -302,7 +302,7 @@ export default function MenuItemEditor({ item, categories, onClose }: MenuItemEd
         )}
         <button
           onClick={() => saveMutation.mutate(formData)}
-          disabled={saveMutation.isPending || !formData.name}
+          disabled={saveMutation.isPending || !formData.name?.trim() || !formData.category_id || categories.length === 0 || Number(formData.base_price ?? 0) < 0 || Number(formData.tax_rate ?? 0) < 0 || Number(formData.tax_rate ?? 0) > 50 || !isValidImageUrl(formData.image_url)}
           className="btn btn-primary flex-1 gap-2"
         >
           {saveMutation.isPending ? (
