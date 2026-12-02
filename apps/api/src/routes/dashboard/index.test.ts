@@ -29,7 +29,9 @@ async function buildTestServer(outletScope: "all" | string[]) {
 }
 
 describe("dashboard KPI outlet scope", () => {
-  afterEach(() => vi.clearAllMocks());
+  afterEach(() => {
+    vi.clearAllMocks();
+  });
 
   it("passes the user's assigned outlet IDs into the KPI query", async () => {
     const query = vi.fn().mockResolvedValue({ rows: [{ revenue_today: 0 }] });
