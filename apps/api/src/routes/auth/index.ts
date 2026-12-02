@@ -285,13 +285,13 @@ export default async function authRoutes(fastify: FastifyInstance) {
 
         const accessToken = signAccessToken({
           ctx: "dashboard",
-          payload: { ...tokenPayload, jti, token_type: "access" },
+          payload: { ...tokenPayload, token_type: "access" },
           expiresIn: "24h",
         });
 
         const refreshToken = signAccessToken({
           ctx: "dashboard",
-          payload: { ...tokenPayload, jti: randomUUID(), token_type: "refresh" },
+          payload: { ...tokenPayload, token_type: "refresh" },
           expiresIn: "30d",
         });
 
