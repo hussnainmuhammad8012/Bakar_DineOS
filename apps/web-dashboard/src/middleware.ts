@@ -60,14 +60,16 @@ async function refreshDashboardSession(
     if (!response.ok) return null;
 
     const data = await response.json();
-    if (typeof data.access_token !== 'string' || !data.access_token) return null;
+    if (
+      typeof data.access_token !== 'string' ||
+      !data.access_token ||
+      typeof data.refresh_token !== 'string' ||
+      !data.refresh_token
+    ) return null;
 
     return {
       accessToken: data.access_token,
-      refreshToken:
-        typeof data.refresh_token === 'string' && data.refresh_token
-          ? data.refresh_token
-          : undefined,
+      refreshToken: data.refresh_token,
     };
   } catch {
     return null;
