@@ -36,7 +36,7 @@ const loginSchema = z.object({
 });
 
 /** Derive JWT outlet_scope from role assignments (null outlet = tenant-wide). */
-async function computeOutletScope(
+export async function computeOutletScope(
   db: ReturnType<typeof getDb>,
   userId: string,
   tenantId: string,
@@ -53,7 +53,7 @@ async function computeOutletScope(
   const ids = (res.rows as { outlet_id: string }[])
     .map((r) => r.outlet_id)
     .filter(Boolean);
-  if (ids.length === 0) return "all";
+  if (ids.length === 0) return [];
   return ids;
 }
 
