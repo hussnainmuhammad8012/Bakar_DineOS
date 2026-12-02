@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import Fastify from 'fastify';
-import { registerAuthMiddleware } from './auth.ts';
+import { blockToken, registerAuthMiddleware } from './auth.ts';
 import * as authPkg from '@pos/auth';
 import * as redisModule from '../redis.ts';
 
@@ -150,5 +150,30 @@ describe('Auth Middleware', () => {
 
     expect(response.statusCode).toBe(401);
     expect(JSON.parse(response.payload).error.code).toBe('TOKEN_REVOKED');
+  });
+
+  it('atomically consumes a refresh token only once', async () => {
+    const mockRedisSet = vi.fn().mockResolvedValue('OK');
+    vi.mocked(redisModule.getRedis).mockReturnValue({
+      set: mockRedisSet,
+    } as any);
+
+    await expect(blockToken('refresh-jti', 120)).resolves.toBe(true);
+    expect(mockRedisSet).toHaveBeenCalledWith(
+      'jwt:blocklist:refresh-jti',
+      '1',
+      'EX',
+      120,
+      'NX',
+    );
+  });
+
+  it('rejects refresh-token consumption when another request already won', async () => {
+    const mockRedisSet = vi.fn().mockResolvedValue(null);
+    vi.mocked(redisModule.getRedis).mockReturnValue({
+      set: mockRedisSet,
+    } as any);
+
+    await expect(blockToken('refresh-jti', 120)).resolves.toBe(false);
   });
 });
