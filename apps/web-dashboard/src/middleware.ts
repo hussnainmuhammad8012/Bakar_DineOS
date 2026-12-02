@@ -1,55 +1,90 @@
 /**
- * Next.js middleware (Part 8.1)
+ * Next.js edge middleware for the tenant web dashboard.
  *
- * Validates the access_token cookie on every protected route.
- * Redirects to /login on missing/expired token.
- * Refresh is attempted via /auth/refresh before redirect.
+ * The API supports either RS256 dashboard keys or an HS256 dashboard secret.
+ * Mirror that contract here and fail closed when authentication is not
+ * configured. The verified cookie is forwarded as a Bearer token to the
+ * same-origin API rewrite; it is never trusted from client-supplied headers.
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { jwtVerify, importSPKI } from 'jose';
 
-const PUBLIC_KEY = process.env.JWT_PUBLIC_KEY?.replace(/\\n/g, '\n') || '';
+const DASHBOARD_PUBLIC_KEY =
+  process.env.JWT_PUBLIC_KEY_DASHBOARD?.replace(/\\n/g, '\n') ??
+  process.env.JWT_PUBLIC_KEY?.replace(/\\n/g, '\n') ??
+  '';
+const DASHBOARD_SECRET =
+  process.env.JWT_SECRET_DASHBOARD ?? process.env.JWT_SECRET ?? '';
 
-const PUBLIC_PATHS = ['/login', '/auth/refresh', '/api/health', '/api/auth'];
+const PUBLIC_PATHS = ['/login', '/api/auth/', '/api/health'];
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  // Allow public paths
-  if (PUBLIC_PATHS.some(p => pathname.startsWith(p))) {
-    return NextResponse.next();
-  }
-
-  // Also allow Next.js internals
-  if (pathname.startsWith('/_next') || pathname.startsWith('/favicon')) {
+  if (
+    PUBLIC_PATHS.some((path) =>
+      path.endsWith('/') ? pathname.startsWith(path) : pathname === path,
+    ) ||
+    pathname.startsWith('/_next/') ||
+    pathname === '/favicon.ico'
+  ) {
     return NextResponse.next();
   }
 
   const token = request.cookies.get('access_token')?.value;
+  if (!token) return redirectToLogin(request);
 
-  if (!token) {
-    return redirectToLogin(request);
+  if (!DASHBOARD_PUBLIC_KEY && !DASHBOARD_SECRET) {
+    return NextResponse.json(
+      { error: 'Dashboard authentication is not configured.' },
+      { status: 503 },
+    );
   }
 
   try {
-    // If no public key is configured, fallback to skip verification in dev
-    // (In production this would be a hard error)
-    if (!PUBLIC_KEY) {
-      console.warn('JWT_PUBLIC_KEY not configured, skipping verification');
-      return NextResponse.next();
+    const verificationKey = DASHBOARD_PUBLIC_KEY
+      ? await importSPKI(DASHBOARD_PUBLIC_KEY, 'RS256')
+      : new TextEncoder().encode(DASHBOARD_SECRET);
+
+    const { payload, protectedHeader } = await jwtVerify(
+      token,
+      verificationKey,
+      {
+        algorithms: [DASHBOARD_PUBLIC_KEY ? 'RS256' : 'HS256'],
+        issuer: 'dine-os',
+        audience: 'dashboard',
+      },
+    );
+
+    if (
+      payload.ctx !== 'dashboard' ||
+      typeof payload.sub !== 'string' ||
+      typeof payload.tenant_id !== 'string' ||
+      !payload.tenant_id ||
+      payload.outlet_scope === undefined ||
+      !Array.isArray(payload.role_keys) ||
+      !payload.role_keys.every((role) => typeof role === 'string')
+    ) {
+      return redirectToLogin(request);
     }
 
-    const { payload } = await jwtVerify(token, await importSPKI(PUBLIC_KEY, 'RS256'));
-
-    // Attach claims to request headers for Server Components
     const requestHeaders = new Headers(request.headers);
-    requestHeaders.set('x-user-id', String(payload['sub'] ?? ''));
-    requestHeaders.set('x-tenant-id', String(payload['tenant_id'] ?? ''));
-    requestHeaders.set('x-role-keys', JSON.stringify(payload['role_keys'] ?? []));
-    requestHeaders.set('x-outlet-scope', String(payload['outlet_scope'] ?? ''));
+    requestHeaders.set('x-user-id', payload.sub);
+    requestHeaders.set('x-tenant-id', payload.tenant_id);
+    requestHeaders.set('x-role-keys', JSON.stringify(payload.role_keys));
+    requestHeaders.set(
+      'x-outlet-scope',
+      typeof payload.outlet_scope === 'string'
+        ? payload.outlet_scope
+        : JSON.stringify(payload.outlet_scope),
+    );
+    // The cookie is HttpOnly. The same-origin rewrite forwards this verified
+    // credential to Fastify, whose own JWT middleware verifies it again.
+    requestHeaders.set('authorization', `Bearer ${token}`);
+    requestHeaders.set('x-auth-context', String(protectedHeader.alg));
+
     return NextResponse.next({ request: { headers: requestHeaders } });
-  } catch (err: any) {
-    // Token invalid or expired — try silent refresh
+  } catch {
     return redirectToLogin(request);
   }
 }
