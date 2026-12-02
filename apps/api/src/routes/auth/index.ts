@@ -100,13 +100,53 @@ export default async function authRoutes(fastify: FastifyInstance) {
         return reply.code(401).send({ error: "Refresh token has expired." });
       }
 
+      // Re-check the account and role assignments on every refresh. A
+      // disabled user or removed role must not keep a month-long session alive.
+      const db = getDb();
+      const userResult = await db.execute(sql`
+        SELECT
+          u.id,
+          u.tenant_id,
+          u.is_active,
+          u.is_blocked,
+          COALESCE(
+            array_agg(ur.role_key) FILTER (WHERE ur.role_key IS NOT NULL),
+            ARRAY[]::text[]
+          ) AS role_keys
+        FROM users u
+        LEFT JOIN user_role_assignments ur
+          ON ur.user_id = u.id AND ur.tenant_id = u.tenant_id
+        WHERE u.id = ${userId} AND u.tenant_id = ${tenantId}
+        GROUP BY u.id
+        LIMIT 1
+      `);
+      const currentUser = userResult.rows[0] as {
+        id: string;
+        tenant_id: string;
+        is_active: boolean;
+        is_blocked: boolean;
+        role_keys: string[];
+      } | undefined;
+
+      if (!currentUser || currentUser.is_active === false || currentUser.is_blocked === true) {
+        return reply.code(401).send({ error: "Account is unavailable." });
+      }
+
+      const currentRoleKeys = currentUser.role_keys ?? [];
+      const currentOutletScope = await computeOutletScope(
+        db,
+        userId,
+        tenantId,
+        currentRoleKeys,
+      );
+
       await blockToken(jti, remainingTtl);
 
       const claims = {
         sub: userId,
         tenant_id: tenantId,
-        role_keys: roleKeys as string[],
-        outlet_scope: outletScope as "all" | string[],
+        role_keys: currentRoleKeys,
+        outlet_scope: currentOutletScope,
       };
       const accessToken = signAccessToken({
         ctx: "dashboard",
