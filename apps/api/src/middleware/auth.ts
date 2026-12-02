@@ -215,11 +215,13 @@ export function registerAuthMiddleware(fastify: FastifyInstance) {
 export async function blockToken(
   jti: string,
   ttlSeconds: number,
-): Promise<void> {
-  if (!jti || ttlSeconds <= 0) return;
+): Promise<boolean> {
+  if (!jti || ttlSeconds <= 0) return false;
   const redis = getRedis();
-  // SET key 1 EX ttl — expires automatically after remaining token lifetime
-  await redis.set(blocklistKey(jti), "1", "EX", ttlSeconds);
+  // NX makes refresh-token consumption atomic across tabs and server instances.
+  // A token can be consumed only once, even when requests arrive concurrently.
+  const result = await redis.set(blocklistKey(jti), "1", "EX", ttlSeconds, "NX");
+  return result === "OK";
 }
 
 
