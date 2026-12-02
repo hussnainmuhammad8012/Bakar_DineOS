@@ -7,6 +7,12 @@ describe('dashboard route permissions', () => {
     expect(isDashboardRouteAllowed(['accountant'], '/api/v1/menu/items', 'POST')).toBe(false);
   });
 
+  it('allows finance roles to use tax APIs but not menu editing', () => {
+    expect(isDashboardRouteAllowed(['accountant'], '/api/v1/tax', 'GET')).toBe(true);
+    expect(isDashboardRouteAllowed(['accountant'], '/api/v1/tax/returns', 'POST')).toBe(true);
+    expect(isDashboardRouteAllowed(['cashier'], '/api/v1/tax', 'GET')).toBe(false);
+  });
+
   it('restricts destructive outlet and user operations to owners/admins', () => {
     expect(isDashboardRouteAllowed(['outlet_manager'], '/api/v1/outlets/branch-1', 'PATCH')).toBe(false);
     expect(isDashboardRouteAllowed(['outlet_manager'], '/api/v1/users/user-1', 'DELETE')).toBe(false);
