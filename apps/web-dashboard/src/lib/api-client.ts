@@ -1,9 +1,9 @@
 /**
  * Same-origin API client for the tenant dashboard.
  *
- * Requests go through the Next.js rewrite at /api/backend. Middleware verifies
- * the HttpOnly access-token cookie and forwards it as a Bearer credential to
- * Fastify, avoiding browser-side API host configuration and CORS coupling.
+ * Requests pass through Next middleware, which validates the HttpOnly access
+ * cookie and forwards it to Fastify. A 401 triggers one refresh attempt using
+ * the HttpOnly refresh cookie, then retries the original request once.
  */
 import { useAuthStore } from '@/store/auth';
 
@@ -21,11 +21,10 @@ async function request<T>(
   const { token, ...fetchOptions } = options;
   let effectiveToken = token;
 
-  // Explicit tokens are retained for server-rendered callers during the
-  // migration. Browser requests normally authenticate through the HttpOnly
-  // cookie handled by Next middleware.
+  // Explicit tokens are retained for existing client components during the
+  // transition. The current browser auth store intentionally holds no token.
   if (!effectiveToken && typeof window !== 'undefined') {
-    effectiveToken = useAuthStore.getState().token || undefined;
+    effectiveToken = useAuthStore.getState().token ?? undefined;
   }
 
   const headers = new Headers(fetchOptions.headers);
@@ -35,24 +34,45 @@ async function request<T>(
   if (effectiveToken) headers.set('Authorization', `Bearer ${effectiveToken}`);
 
   const normalizedPath = path.startsWith('/') ? path : `/${path}`;
-  const res = await fetch(`/api/backend/v1${normalizedPath}`, {
-    ...fetchOptions,
-    headers,
-    credentials: 'same-origin',
-  });
+  const url = `/api/backend/v1${normalizedPath}`;
 
-  if (!res.ok) {
+  const send = () =>
+    fetch(url, {
+      ...fetchOptions,
+      headers,
+      credentials: 'same-origin',
+      cache: 'no-store',
+    });
+
+  let response = await send();
+
+  if (response.status === 401 && !normalizedPath.startsWith('/auth/')) {
+    const refreshResponse = await fetch('/api/auth/refresh', {
+      method: 'POST',
+      credentials: 'same-origin',
+      cache: 'no-store',
+    }).catch(() => null);
+
+    if (refreshResponse?.ok) {
+      // Next middleware reads the newly rotated HttpOnly cookie and replaces
+      // any stale Authorization header while forwarding the retry upstream.
+      headers.delete('Authorization');
+      response = await send();
+    }
+  }
+
+  if (!response.ok) {
     let body: unknown;
     try {
-      body = await res.json();
+      body = await response.json();
     } catch {
       // Some infrastructure errors return an empty or non-JSON response.
     }
-    throw new ApiError(res.status, `API ${res.status}: ${normalizedPath}`, body);
+    throw new ApiError(response.status, `API ${response.status}: ${normalizedPath}`, body);
   }
 
-  if (res.status === 204) return undefined as T;
-  return res.json() as Promise<T>;
+  if (response.status === 204) return undefined as T;
+  return response.json() as Promise<T>;
 }
 
 export const apiClient = {
