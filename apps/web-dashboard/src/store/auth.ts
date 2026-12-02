@@ -28,6 +28,12 @@ export const useAuthStore = create<AuthState>()(
     {
       name: 'dine-os-auth',
       partialize: (state) => ({ user: state.user, token: null }),
+      // Discard any access token persisted by older dashboard versions.
+      merge: (persistedState, currentState) => ({
+        ...currentState,
+        ...(persistedState as Partial<AuthState>),
+        token: null,
+      }),
     },
   ),
 );
