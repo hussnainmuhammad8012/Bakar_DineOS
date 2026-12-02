@@ -26,6 +26,7 @@
  *   sub  – subject (user id or device id)
  *   iat  – issued-at
  *   exp  – expiry
+ *   token_type – access (default) or refresh (when explicitly requested)
  *   ... plus any additional caller-provided payload fields
  */
 
@@ -44,6 +45,7 @@ export interface DineTokenClaims {
   aud: JwtContext;
   ctx: JwtContext;
   jti: string;
+  token_type: 'access' | 'refresh';
   sub: string;
   iat: number;
   exp: number;
