@@ -25,6 +25,11 @@ describe('dashboard route permissions', () => {
     expect(isDashboardRouteAllowed(['accountant'], '/api/v1/inventory/items/item-1/receive', 'POST')).toBe(false);
   });
 
+  it('keeps owner-only recipe administration out of manager APIs', () => {
+    expect(isDashboardRouteAllowed(['owner'], '/api/v1/recipes', 'GET')).toBe(true);
+    expect(isDashboardRouteAllowed(['outlet_manager'], '/api/v1/recipes', 'GET')).toBe(false);
+  });
+
   it('does not impose dashboard policy on unrelated or unlisted routes', () => {
     expect(isDashboardRouteAllowed(['cashier'], '/api/v1/shifts/active', 'GET')).toBe(true);
   });
