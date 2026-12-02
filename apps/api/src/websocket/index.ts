@@ -75,7 +75,7 @@ export function authenticateSocket(auth: Record<string, unknown>): SocketData {
     Array.isArray(rawScope) &&
     rawScope.every((outletId) => typeof outletId === 'string')
   ) {
-    outletIds = rawScope;
+    outletIds = rawScope as string[];
   } else if (typeof claims.outlet_id === 'string') {
     outletIds = [claims.outlet_id];
   } else if (context === 'superadmin') {
