@@ -79,7 +79,10 @@ export function registerAuthMiddleware(fastify: FastifyInstance) {
     const isPublic =
       path === "/health" ||
       path === "/ready" ||
-      path.startsWith("/api/v1/auth/") ||
+      path === "/api/v1/auth/login" ||
+      path === "/api/v1/auth/refresh" ||
+      path === "/api/v1/auth/logout" ||
+      path === "/api/v1/auth/me" ||
       path.startsWith("/api/v1/webhooks/");
 
     if (isPublic) return;
