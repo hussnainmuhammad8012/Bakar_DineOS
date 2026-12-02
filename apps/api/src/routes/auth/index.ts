@@ -224,19 +224,24 @@ export default async function authRoutes(fastify: FastifyInstance) {
         context !== "superadmin"
       ) return;
 
+      let claims;
       try {
-        const claims = verifyAccessToken(rawToken, context as JwtContext);
-        if (claims.token_type !== "access" && claims.token_type !== "refresh") return;
-
-        const jti = claims.jti;
-        const exp = claims.exp;
-        if (!jti || !exp) return;
-
-        const remainingTtl = exp - Math.floor(Date.now() / 1000);
-        if (remainingTtl > 0) await blockToken(jti, remainingTtl);
+        claims = verifyAccessToken(rawToken, context as JwtContext);
       } catch {
         // Invalid or expired credentials are already unusable.
+        return;
       }
+
+      if (claims.token_type !== "access" && claims.token_type !== "refresh") return;
+
+      const jti = claims.jti;
+      const exp = claims.exp;
+      if (!jti || !exp) return;
+
+      const remainingTtl = exp - Math.floor(Date.now() / 1000);
+      // Keep Redis failures visible to the outer handler so logout never
+      // reports a successful server-side revocation when the blocklist is down.
+      if (remainingTtl > 0) await blockToken(jti, remainingTtl);
     };
 
     try {
