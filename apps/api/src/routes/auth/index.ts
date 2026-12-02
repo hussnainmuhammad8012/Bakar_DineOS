@@ -188,6 +188,19 @@ export default async function authRoutes(fastify: FastifyInstance) {
       }
     }
 
+    // Revoke the refresh credential too, otherwise a copied refresh token
+    // could recreate an access session after the browser clears its cookies.
+    const refreshToken = (request.body as { refresh_token?: unknown } | undefined)?.refresh_token;
+    if (typeof refreshToken === "string" && refreshToken) {
+      const refreshClaims = jwt.decode(refreshToken) as Record<string, unknown> | null;
+      const refreshJti = refreshClaims?.["jti"] as string | undefined;
+      const refreshExp = refreshClaims?.["exp"] as number | undefined;
+      if (refreshJti && refreshExp) {
+        const remainingTtl = refreshExp - Math.floor(Date.now() / 1000);
+        if (remainingTtl > 0) await blockToken(refreshJti, remainingTtl);
+      }
+    }
+
     const u = request.authUser;
     if (u) {
       try {
