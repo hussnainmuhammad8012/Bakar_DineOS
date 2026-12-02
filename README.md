@@ -27,7 +27,7 @@ The Next.js dashboard currently includes these principal areas:
 | Dashboard | Role-specific owner, manager, accountant, brand and auditor views |
 | Outlets | Outlet connectivity and active-order monitoring |
 | Menu | Category and menu-item creation, editing and activation |
-| Orders | Recent order list, status filters and periodic refresh |
+| Orders | Recent order list, status filters, order detail view and audited duplicate-receipt reprint |
 | Inventory | Inventory catalogue, outlet stock, receiving and adjustments |
 | Reports | Report catalogue, date filters and report execution |
 | Finance | Navigation into finance submodules |
@@ -171,9 +171,9 @@ This is an actively developed portfolio project, not a claim of a fully audited 
 
 Known boundaries to keep visible during review:
 
-- The order list is available; order detail, receipt reprint and void actions are not yet wired into the dashboard.
+- Order detail and audited duplicate-receipt reprint are available in the dashboard. The void/cancel approval workflow remains outside the current dashboard UI.
 - Finance submodules have separate routes; the finance landing page is navigation, not a consolidated accounting statement.
-- Dashboard realtime updates are intentionally disabled until the Socket.io handshake can authenticate the HttpOnly dashboard cookie without exposing a bearer token to browser JavaScript. The API socket gateway now verifies signed JWTs and limits outlet room membership to the verified token scope.
+- Dashboard realtime updates are intentionally disabled until the Socket.io handshake can authenticate the HttpOnly dashboard cookie without exposing a bearer token to browser JavaScript. The API socket gateway verifies signed JWTs and limits outlet room membership to the verified token scope.
 - Database migrations and the complete application stack must be exercised against a clean local environment before a production deployment.
 - Integrations such as FBR/PRA, payment providers and delivery partners require real credentials, certification and sandbox/production validation.
 
