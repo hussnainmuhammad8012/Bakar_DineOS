@@ -148,9 +148,13 @@ export default async function ordersRoutes(fastify: FastifyInstance) {
       outletScope,
       async (db) => {
         const rows = await db.execute(sql`
-        SELECT o.*, u.full_name as cashier_name
+        SELECT o.*, u.full_name as cashier_name, ft.name as table_name
         FROM orders o
         LEFT JOIN users u ON o.cashier_user_id = u.id
+        LEFT JOIN floor_tables ft
+          ON ft.id = o.table_id
+          AND ft.tenant_id = o.tenant_id
+          AND ft.outlet_id = o.outlet_id
         WHERE 1=1
           ${q.outlet_id ? sql`AND o.outlet_id = ${q.outlet_id}` : sql``}
           ${statusFilter}
@@ -468,7 +472,13 @@ export default async function ordersRoutes(fastify: FastifyInstance) {
         // B-007: RLS on the connection already filters by tenant; the explicit
         // tenant_id check here is belt-and-braces defence in depth.
         const order = await db.execute(sql`
-        SELECT * FROM orders WHERE id = ${id} AND tenant_id = ${tenantId}
+        SELECT o.*, ft.name as table_name
+        FROM orders o
+        LEFT JOIN floor_tables ft
+          ON ft.id = o.table_id
+          AND ft.tenant_id = o.tenant_id
+          AND ft.outlet_id = o.outlet_id
+        WHERE o.id = ${id} AND o.tenant_id = ${tenantId}
       `);
         if (!order.rows[0]) return null;
 
