@@ -144,7 +144,13 @@ export default async function authRoutes(fastify: FastifyInstance) {
         currentRoleKeys,
       );
 
-      await blockToken(jti, remainingTtl);
+      // Consume the refresh token with Redis SET NX. The earlier blocklist
+      // read is only a fast rejection; this atomic write closes the race where
+      // two tabs or API instances refresh the same token at the same time.
+      const consumed = await blockToken(jti, remainingTtl);
+      if (!consumed) {
+        return reply.code(401).send({ error: "Refresh token has already been used." });
+      }
 
       const claims = {
         sub: userId,
