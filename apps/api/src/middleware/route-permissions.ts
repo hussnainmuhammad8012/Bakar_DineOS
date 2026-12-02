@@ -67,6 +67,12 @@ const POLICIES: readonly RoutePolicy[] = [
     destructive: OWNER,
   },
   {
+    prefix: '/api/v1/tax',
+    read: ['owner', 'admin', 'accountant'],
+    write: ['owner', 'admin', 'accountant'],
+    destructive: OWNER,
+  },
+  {
     prefix: '/api/v1/cash',
     read: ['owner', 'admin', 'outlet_manager', 'manager', 'accountant', 'cashier'],
     write: ['owner', 'admin', 'outlet_manager', 'manager', 'cashier'],
