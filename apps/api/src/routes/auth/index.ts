@@ -18,6 +18,7 @@ import jwt from "jsonwebtoken";
 import {
   signAccessToken,
   verifyAccessToken,
+  type JwtContext,
   authLoginAuditEntry,
   authLogoutAuditEntry,
   verifyPassword,
@@ -211,14 +212,31 @@ export default async function authRoutes(fastify: FastifyInstance) {
     const refreshToken = (request.body as { refresh_token?: unknown } | undefined)?.refresh_token;
 
     const revoke = async (rawToken: string) => {
-      // Decode without verifying so an expired credential can still be revoked
-      // until its natural expiry window has elapsed.
-      const claims = jwt.decode(rawToken) as Record<string, unknown> | null;
-      const jti = claims?.["jti"] as string | undefined;
-      const exp = claims?.["exp"] as number | undefined;
-      if (!jti || !exp) return;
-      const remainingTtl = exp - Math.floor(Date.now() / 1000);
-      if (remainingTtl > 0) await blockToken(jti, remainingTtl);
+      // Verify the signature before trusting a caller-supplied JTI. Expired
+      // tokens no longer authenticate, so they do not need a blocklist entry.
+      const decoded = jwt.decode(rawToken);
+      if (!decoded || typeof decoded === "string") return;
+
+      const context = decoded.ctx ?? decoded.aud;
+      if (
+        context !== "dashboard" &&
+        context !== "pos" &&
+        context !== "superadmin"
+      ) return;
+
+      try {
+        const claims = verifyAccessToken(rawToken, context as JwtContext);
+        if (claims.token_type !== "access" && claims.token_type !== "refresh") return;
+
+        const jti = claims.jti;
+        const exp = claims.exp;
+        if (!jti || !exp) return;
+
+        const remainingTtl = exp - Math.floor(Date.now() / 1000);
+        if (remainingTtl > 0) await blockToken(jti, remainingTtl);
+      } catch {
+        // Invalid or expired credentials are already unusable.
+      }
     };
 
     try {
