@@ -24,7 +24,7 @@ interface SocketData {
   device_id?: string;
 }
 
-function authenticateSocket(auth: Record<string, unknown>): SocketData {
+export function authenticateSocket(auth: Record<string, unknown>): SocketData {
   const token = auth.token;
   if (typeof token !== 'string' || !token) {
     throw new Error('Authentication Error: Missing access token');
