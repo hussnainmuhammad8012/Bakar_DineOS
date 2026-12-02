@@ -27,7 +27,8 @@ const POLICIES: readonly RoutePolicy[] = [
     prefix: '/api/v1/orders',
     read: [...MANAGERS, 'accountant', 'auditor', 'cashier'],
     write: [...MANAGERS, 'cashier'],
-    destructive: OWNER,
+    // The void route separately requires a valid, single-use, dual-approval token.
+    destructive: MANAGERS,
   },
   {
     prefix: '/api/v1/menu',
