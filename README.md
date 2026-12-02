@@ -173,7 +173,7 @@ Known boundaries to keep visible during review:
 
 - Order detail and audited duplicate-receipt reprint are available in the dashboard. The void/cancel approval workflow remains outside the current dashboard UI.
 - Finance submodules have separate routes; the finance landing page is navigation, not a consolidated accounting statement.
-- Core dashboard API domains enforce role policies at the API boundary. Additional route groups outside the supported web dashboard domains still need a complete permission audit.
+- Dashboard-context API requests are default-denied unless their route group has an explicit role policy. POS-device and separate superadmin authentication contexts remain outside this web-release authorization matrix and need their own review.
 - Dashboard realtime updates are intentionally disabled until the Socket.io handshake can authenticate the HttpOnly dashboard cookie without exposing a bearer token to browser JavaScript. The API socket gateway verifies signed JWTs, checks token revocation and limits outlet room membership to the verified token scope.
 - Database migrations and the complete application stack must be exercised against a clean local environment before a production deployment.
 - Integrations such as FBR/PRA, payment providers and delivery partners require real credentials, certification and sandbox/production validation.
