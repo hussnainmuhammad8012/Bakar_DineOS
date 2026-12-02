@@ -22,6 +22,7 @@ describe('authenticateSocket', () => {
       payload: {
         sub: 'user-1',
         tenant_id: 'tenant-1',
+        token_type: 'access',
         role_keys: ['outlet_manager'],
         outlet_scope: [
           '7b7a51ef-13f0-4c7c-9e64-2b16ac28c0a9',
@@ -70,6 +71,7 @@ describe('authenticateSocket', () => {
       payload: {
         sub: 'user-1',
         tenant_id: 'tenant-1',
+        token_type: 'access',
         role_keys: ['owner'],
         outlet_scope: 'all',
         token_type: 'refresh',
