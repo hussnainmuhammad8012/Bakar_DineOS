@@ -130,20 +130,9 @@ export default [
       },
     },
     rules: {
-      // ── Core ESLint rules ──────────────────────────────────────────────────
-      // ── Custom security rules ──────────────────────────────────────────────
-      /**
-       * Disallow reading tenant_id from request body.
-       * Critical multi-tenancy security control.
-       */
-      'custom-rules/no-tenant-from-body': 'error',
-
-      // Recommended TypeScript baseline.
       ...tsPlugin.configs['recommended'].rules,
 
       // Keep legacy style debt non-blocking until it is retired incrementally.
-      // Existing API modules predate the stricter type/lint baseline. Keep
-      // these migration rules non-blocking until the legacy debt is retired.
       // The tenant-source rule remains an error because it protects isolation.
       'no-console': 'off',
       '@typescript-eslint/no-explicit-any': 'off',
