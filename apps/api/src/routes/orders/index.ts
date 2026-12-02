@@ -113,8 +113,14 @@ export default async function ordersRoutes(fastify: FastifyInstance) {
   await registerReceiptReprintRoutes(fastify, {});
 
   // ── GET /api/v1/orders ──────────────────────────────────────────────────────
-  fastify.get("/", async (request: FastifyRequest) => {
+  fastify.get("/", async (request: FastifyRequest, reply) => {
     const { tenantId, id: userId, roleKeys, outletScope } = request.authUser;
+    const orderReadRoles = new Set([
+      "owner", "admin", "outlet_manager", "manager", "accountant", "auditor",
+    ]);
+    if (!roleKeys.some((role) => orderReadRoles.has(role))) {
+      return reply.code(403).send({ error: "FORBIDDEN" });
+    }
     const q = OrderQuerySchema.parse((request as any).query);
 
     // Map mobile aliases → DB enum values and validate against known enum
