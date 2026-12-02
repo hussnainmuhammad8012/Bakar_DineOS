@@ -10,9 +10,10 @@ interface AuthUser {
 }
 
 interface AuthState {
-  token: string | null;
+  /** Access tokens are HttpOnly cookies and must never be persisted in JS storage. */
+  token: null;
   user: AuthUser | null;
-  setAuth: (token: string, user: AuthUser) => void;
+  setAuth: (_token: string, user: AuthUser) => void;
   logout: () => void;
 }
 
@@ -21,11 +22,12 @@ export const useAuthStore = create<AuthState>()(
     (set) => ({
       token: null,
       user: null,
-      setAuth: (token, user) => set({ token, user }),
+      setAuth: (_token, user) => set({ token: null, user }),
       logout: () => set({ token: null, user: null }),
     }),
     {
       name: 'dine-os-auth',
-    }
-  )
+      partialize: (state) => ({ user: state.user, token: null }),
+    },
+  ),
 );
