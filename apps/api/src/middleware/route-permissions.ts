@@ -43,7 +43,7 @@ const POLICIES: readonly RoutePolicy[] = [
   },
   {
     prefix: '/api/v1/outlets',
-    read: [...MANAGERS, 'brand_manager', 'brand_hq'],
+    read: [...MANAGERS, 'brand_manager', 'brand_hq', 'store_keeper', 'inventory'],
     write: OWNER,
     destructive: OWNER,
   },
