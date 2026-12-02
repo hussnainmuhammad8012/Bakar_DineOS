@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useMutation, useQueryClient, useQuery } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api-client';
-import { X, Save, Trash2, Camera, ChefHat } from 'lucide-react';
+import { X, Save, Trash2, ChefHat, Image as ImageIcon } from 'lucide-react';
 import { clsx } from 'clsx';
 import Link from 'next/link';
 
@@ -91,9 +91,6 @@ export default function MenuItemEditor({ item, categories, onClose }: MenuItemEd
       qc.invalidateQueries({ queryKey: ['menu-items'] });
       onClose();
     },
-    onError: (err: any) => {
-      console.error('Save menu item failed:', err?.message ?? err);
-    },
   });
 
   const deleteMutation = useMutation({
@@ -118,16 +115,25 @@ export default function MenuItemEditor({ item, categories, onClose }: MenuItemEd
       </div>
 
       <div className="flex-1 space-y-4 overflow-y-auto py-4 pr-1 scrollbar-thin">
-        {/* Image Placeholder */}
-        <div className="group relative flex h-32 w-full cursor-pointer items-center justify-center rounded-brand border-2 border-dashed border-slate-700 bg-slate-800/20 hover:border-brand-500/50">
+        <div className="flex h-32 w-full items-center justify-center overflow-hidden rounded-brand border border-slate-700 bg-slate-800/30">
           {formData.image_url ? (
-            <img src={formData.image_url} alt="Item" className="h-full w-full rounded-brand object-cover" />
+            <img src={formData.image_url} alt={formData.name || 'Menu item preview'} className="h-full w-full object-cover" />
           ) : (
-            <div className="text-center">
-              <Camera className="mx-auto h-6 w-6 text-slate-500" />
-              <p className="mt-1 text-xs text-slate-500">Upload Image</p>
+            <div className="text-center text-slate-500">
+              <ImageIcon className="mx-auto h-6 w-6" />
+              <p className="mt-1 text-xs">Add an image URL below to preview</p>
             </div>
           )}
+        </div>
+        <div>
+          <label className="mb-1 block text-xs font-medium text-slate-400">Image URL</label>
+          <input
+            type="url"
+            className="input w-full"
+            placeholder="https://cdn.example.com/menu-item.jpg"
+            value={formData.image_url ?? ''}
+            onChange={(e) => setFormData({ ...formData, image_url: e.target.value || null })}
+          />
         </div>
 
         <div>
@@ -254,8 +260,13 @@ export default function MenuItemEditor({ item, categories, onClose }: MenuItemEd
         </div>
 
         {saveMutation.isError && (
-          <p className="rounded border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-400">
-            Failed to save — please try again.
+          <p role="alert" className="rounded border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-400">
+            Failed to save: {(saveMutation.error as Error).message}
+          </p>
+        )}
+        {deleteMutation.isError && (
+          <p role="alert" className="rounded border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-400">
+            Failed to delete: {(deleteMutation.error as Error).message}
           </p>
         )}
       </div>
@@ -269,6 +280,7 @@ export default function MenuItemEditor({ item, categories, onClose }: MenuItemEd
               }
             }}
             className="btn btn-ghost border-red-500/50 text-red-400 hover:bg-red-500/10"
+            disabled={deleteMutation.isPending}
             title="Delete Item"
           >
             <Trash2 className="h-4 w-4" />
