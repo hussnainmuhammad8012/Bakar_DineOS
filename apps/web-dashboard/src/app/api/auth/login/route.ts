@@ -50,7 +50,7 @@ export async function POST(request: Request) {
         httpOnly: true,
         secure,
         sameSite: 'lax',
-        maxAge: 60 * 60 * 24 * 7,
+        maxAge: 60 * 60 * 24 * 30,
         path: '/',
       });
     }
