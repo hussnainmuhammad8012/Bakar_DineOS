@@ -25,6 +25,16 @@ interface MenuItemEditorProps {
   onClose: () => void;
 }
 
+function isValidImageUrl(value: string | null | undefined): boolean {
+  if (!value) return true;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' || url.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
 export default function MenuItemEditor({ item, categories, onClose }: MenuItemEditorProps) {
   const qc = useQueryClient();
   const [formData, setFormData] = useState<Partial<MenuItem>>({});
@@ -135,6 +145,10 @@ export default function MenuItemEditor({ item, categories, onClose }: MenuItemEd
             onChange={(e) => setFormData({ ...formData, image_url: e.target.value || null })}
           />
         </div>
+
+        {!isValidImageUrl(formData.image_url) && (
+          <p role="alert" className="text-xs text-red-400">Enter a valid HTTP or HTTPS image URL.</p>
+        )}
 
         <div>
           <label className="mb-1 block text-xs font-medium text-slate-400">Name</label>
