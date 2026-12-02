@@ -1,112 +1,198 @@
-# DINE OS — Multi-Tenant Restaurant POS SaaS (Pakistan)
+# DineOS
 
-An offline-first, multi-tenant SaaS POS platform for Pakistani restaurants. Supports three ownership architectures (single-owner, partnership, franchise), full inventory + recipe deduction, FBR/PRA fiscal compliance, own-fleet + third-party delivery, KDS + kitchen printers, and a super-admin control plane.
+**A web-based restaurant operations platform for multi-branch food businesses.**
+
+DineOS brings restaurant operations into one browser-based workspace: branch visibility, menu management, order monitoring, inventory control, reporting, and the services that support those workflows.
+
+> **Portfolio release scope:** the supported product in this release is the web platform. The repository also contains earlier desktop and mobile experiments, but they are not part of the supported web release, its build pipeline, or the deployment instructions below.
+
+## Product overview
+
+DineOS is designed around the operational model of a restaurant business:
+
+- A tenant can operate one or more outlets.
+- Staff access is role-aware and scoped to their permitted tenant/outlets.
+- Menu items and categories are centrally managed.
+- Inventory quantities and weighted-average cost are tracked at outlet level.
+- Orders are recorded and monitored through the tenant API.
+- Reports provide operational and financial views over business data.
+- Background workers process asynchronous jobs such as queued operations and notifications.
+
+### Web application
+
+The Next.js dashboard currently includes these principal areas:
+
+| Area | Web capability |
+| --- | --- |
+| Dashboard | Role-specific owner, manager, accountant, brand and auditor views |
+| Outlets | Outlet connectivity and active-order monitoring |
+| Menu | Category and menu-item creation, editing and activation |
+| Orders | Recent order list, status filters and periodic refresh |
+| Inventory | Inventory catalogue, outlet stock, receiving and adjustments |
+| Reports | Report catalogue, date filters and report execution |
+| Finance | Navigation into finance submodules |
+
+The interface is built for operational use, with dense data tables, status indicators, branch context, and role-specific navigation.
 
 ## Architecture
 
-- **Backend**: Node.js 20 + TypeScript + Fastify 4
-- **Desktop POS**: Electron 30 + React 18 + Vite
-- **Web Dashboard**: Next.js 14 (App Router)
-- **Mobile**: React Native 0.74 + Expo SDK 51
-- **Database**: PostgreSQL 16 (cloud) + SQLite/SQLCipher (local device)
-- **Cache / Queues**: Redis 7.2 + BullMQ 5
-- **ORM**: Drizzle ORM
-- **Validation**: Zod 3
-- **Monorepo**: pnpm workspaces + Turborepo
-
-## Repository Structure
-
+```mermaid
+flowchart LR
+  U[Restaurant owner / manager] --> W[Next.js web dashboard]
+  W -->|same-origin API proxy| A[Fastify tenant API]
+  A --> P[(PostgreSQL)]
+  A --> R[(Redis)]
+  A --> Q[BullMQ queues]
+  Q --> WK[Background worker]
+  WK --> P
+  WK --> R
 ```
+
+| Layer | Technology | Responsibility |
+| --- | --- | --- |
+| Web | Next.js 14, React 18, TypeScript | Dashboard, server routes, browser experience |
+| API | Fastify 4, TypeScript | Authentication, tenant APIs and business workflows |
+| Data | PostgreSQL 16, Drizzle ORM | Relational data, migrations and tenant isolation |
+| Queue/cache | Redis 7, BullMQ | Rate limiting, queues and asynchronous work |
+| Validation | Zod | Request and domain input validation |
+| Monorepo | pnpm workspaces, Turborepo | Shared packages and application tooling |
+
+### Key engineering decisions
+
+- **Tenant isolation:** tenant-aware database access uses PostgreSQL row-level security and the shared database client.
+- **Context-specific authentication:** dashboard, POS and super-admin tokens use distinct JWT contexts. The web middleware verifies dashboard-context tokens before protected pages are served.
+- **Server-held credentials:** browser login and refresh endpoints set HttpOnly cookies. The dashboard does not need to read access tokens from local storage.
+- **Same-origin API access:** dashboard API calls use a Next.js rewrite to the Fastify API, reducing browser CORS and origin configuration.
+- **Domain packages:** validation, authentication, tax, recipes, reporting and shared types are kept outside the UI where possible.
+
+## Repository layout
+
+```text
 apps/
-  api/              # Tenant API (Fastify)
-  superadmin-api/   # Platform control plane (Fastify)
-  web-dashboard/    # Owner/manager web app (Next.js)
-  superadmin-web/   # Super-admin control panel (Next.js)
-  pos-desktop/      # Cashier POS (Electron + React)
-  kds-desktop/      # Kitchen Display System (Electron + React)
-  mobile/           # Owner/manager mobile (React Native + Expo)
-  worker/           # BullMQ background workers
+  api/                 Fastify tenant API
+  worker/              BullMQ background worker
+  web-dashboard/       Next.js restaurant dashboard
+  superadmin-api/      Platform administration API
+  superadmin-web/      Platform administration web UI
+  pos-desktop/         Legacy desktop client, outside web release scope
+  kds-desktop/         Legacy desktop client, outside web release scope
+  mobile/              Legacy mobile client, outside web release scope
 packages/
-  db/               # Drizzle schema + migrations + RLS
-  types/            # Shared TypeScript types
-  validators/       # Zod schemas for every API domain
-  auth/             # JWT, RBAC, PIN hashing, license-key crypto
-  sync-protocol/    # Sync envelope, ULID, HLC clock, conflict rules
-  tax-engine/       # GST, service charge, FBR/PRA adapters
-  recipe-engine/    # Inventory deduction, recipe resolution
-  reports-engine/   # SQL builders for 45+ reports
-  ui-pos/           # POS-optimized React components
-  ui-dashboard/     # Dashboard React components (Tailwind + Radix)
-  i18n/             # English + Urdu translations, RTL helpers
-  logger/           # Pino wrapper with tenant/device context
-  feature-flags/    # Feature flag evaluation
-  printer/          # node-thermal-printer wrapper, ESC/POS templates
-  websocket-events/ # Typed event names + payload schemas
-  config/           # ESLint, Prettier, tsconfig-base
-infra/
-  docker/           # Dockerfiles per service
-  compose/          # docker-compose.yml (dev)
-  caddy/            # Caddyfile
-  github-actions/   # Reusable workflow YAMLs
+  auth/                JWT, password and authorization utilities
+  db/                  Drizzle schema, migrations and tenant database client
+  validators/          Zod API contracts
+  recipe-engine/       Recipe and stock deduction domain logic
+  tax-engine/          Tax and order calculation logic
+  reports-engine/      Report catalogue and query builders
+  sync-protocol/       Device sync primitives retained in the monorepo
+  ...                  Shared domain and infrastructure packages
 docs/
-  adrs/             # Architecture Decision Records
-  runbooks/         # On-call procedures
-  api/              # OpenAPI 3.1 spec
-  legal/            # Legal document stubs
+  adrs/                Architecture decision records
+  runbooks/            Operational documentation
+  api/                 API documentation
 ```
 
-## Prerequisites
+## Run locally
 
-- Node.js 20 LTS (`nvm use` or `fnm use`)
-- pnpm 9 (`corepack enable && corepack prepare pnpm@9.4.0 --activate`)
-- Docker + Docker Compose (for local Postgres, Redis, MinIO)
+### Requirements
 
-## Setup
+- Node.js 20 LTS
+- pnpm 9.4.0 (Corepack recommended)
+- PostgreSQL 16
+- Redis 7
+
+### 1. Install
 
 ```bash
-# 1. Clone and install
-git clone <repo-url> pos-platform
-cd pos-platform
 corepack enable
+corepack prepare pnpm@9.4.0 --activate
 pnpm install
-
-# 2. Configure environment
-cp .env.example .env
-# Edit .env — at minimum set DATABASE_URL, REDIS_URL, JWT_* keys
-
-# 3. Start infrastructure
-cd infra/compose
-docker compose up -d postgres redis minio
-
-# 4. Run migrations
-pnpm --filter=@pos/db migrate
-
-# 5. Start all services in dev mode
-pnpm dev
-
-# Or start individual apps:
-pnpm --filter=api dev          # API on :4000
-pnpm --filter=web-dashboard dev # Dashboard on :3000
 ```
 
-## Development Commands
+### 2. Configure environment
+
+Copy `.env.example` to `.env` and configure the values for your local services.
+
+At minimum, the web release needs:
+
+- `DATABASE_URL` and `DATABASE_DIRECT_URL`
+- `REDIS_URL`
+- `COOKIE_SIGNING_SECRET` (at least 32 characters)
+- `JWT_SECRET_DASHBOARD`, `JWT_SECRET_POS`, and `JWT_SECRET_SUPERADMIN` for local HS256 development
+- `API_INTERNAL_URL` for the Next.js server-to-server API connection
+- `NEXT_PUBLIC_WS_URL` if dashboard realtime sockets are enabled
+
+For production, use independently generated secrets or the supported context-specific RS256 key pairs. Never reuse the example values or commit a real `.env` file.
+
+### 3. Start infrastructure and migrate
 
 ```bash
-pnpm typecheck   # TypeScript check across all packages
-pnpm lint        # ESLint across all packages
-pnpm format      # Prettier format
-pnpm test        # Vitest unit tests
-pnpm build       # Production build (all packages)
+docker compose -f docker-compose.dev.yml up -d postgres redis
+pnpm db:migrate
 ```
 
-## Multi-Tenancy
+### 4. Start the web release
 
-All tenant data is isolated via PostgreSQL Row-Level Security (RLS). Every tenant-scoped query runs inside a transaction with `SET LOCAL app.current_tenant_id = '<uuid>'`. The `withTenant()` helper in `@pos/db` enforces this — no raw queries outside the wrapper.
+```bash
+pnpm dev:web
+```
 
-## Offline-First
+This starts the tenant API, worker and web dashboard. The dashboard runs on port 3000 and the API defaults to port 4000.
 
-Each POS device runs a local SQLCipher-encrypted SQLite database. A sync engine with Hybrid Logical Clocks (HLC) and idempotent push/pull handles synchronisation, including conflict resolution for up to 3-4 days of offline operation.
+### 5. Quality commands
 
-## License
+```bash
+pnpm typecheck:web
+pnpm lint:web
+pnpm test:web
+pnpm build:web
+```
 
-Proprietary — Copyright © 2024 Royals Group. All rights reserved.
+These commands target the web release rather than attempting to build the legacy desktop/mobile clients.
+
+## Deployment notes
+
+Deploy the web dashboard, tenant API and worker as separate services. PostgreSQL and Redis must be reachable by the API/worker. Configure the same API origin for the Next.js rewrite and the login/refresh/logout server routes.
+
+Required deployment configuration includes:
+
+- A production API origin via `API_INTERNAL_URL` (or `API_URL`)
+- A production dashboard JWT verification key/secret matching the API issuer
+- A cookie signing secret of at least 32 characters
+- Database and Redis connection strings
+- HTTPS at the public edge so secure HttpOnly cookies can be used
+- A websocket origin if realtime updates are enabled
+
+The `/ready` API endpoint is a process liveness check. The `/health` endpoint checks PostgreSQL and Redis readiness.
+
+## Current release boundaries
+
+This is an actively developed portfolio project, not a claim of a fully audited commercial deployment. The web release has a broad domain foundation, but some product workflows still need end-to-end verification and UI completion.
+
+Known boundaries to keep visible during review:
+
+- The order list is available; order detail, receipt reprint and void actions are not yet wired into the dashboard.
+- Finance submodules have separate routes; the finance landing page is navigation, not a consolidated accounting statement.
+- Realtime socket deployment depends on a correctly configured websocket endpoint.
+- Database migrations and the complete application stack must be exercised against a clean local environment before a production deployment.
+- Integrations such as FBR/PRA, payment providers and delivery partners require real credentials, certification and sandbox/production validation.
+
+The CI workflow checks the supported API, worker, shared packages and tenant dashboard. A green CI run is a prerequisite for release, not a substitute for production acceptance testing.
+
+## Security and data handling
+
+- Never commit `.env`, private keys, database backups, real customer data, receipts, logs containing personal information, or production exports.
+- Use tenant-scoped database access for all tenant business data.
+- Keep dashboard tokens in HttpOnly cookies and validate them on the server.
+- Keep production secrets in a secrets manager and rotate any credential that may have been exposed.
+- Review the repository for historical data artifacts before changing its visibility.
+
+## Ownership
+
+DineOS is an independently owned project by **Hussnain Muhammad**.
+
+**Proprietary.** All rights reserved. No license to copy, distribute, sublicense or commercially use this software is granted by making the repository visible.
+
+---
+
+*Built as a practical restaurant operations platform, with a focus on multi-tenant architecture, reliable business workflows and maintainable full-stack engineering.*
