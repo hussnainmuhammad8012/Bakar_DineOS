@@ -24,7 +24,7 @@ export async function POST() {
     });
 
     const data = await res.json();
-    if (!res.ok || !data.access_token) {
+    if (!res.ok || !data.access_token || !data.refresh_token) {
       const response = NextResponse.json(
         { error: 'Refresh failed' },
         { status: 401 },
