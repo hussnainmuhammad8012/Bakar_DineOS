@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api-client';
-import { Eye, RotateCcw, Printer } from 'lucide-react';
+import { Eye, RotateCcw } from 'lucide-react';
 import { clsx } from 'clsx';
 import OrderDetailsModal from '@/components/orders/OrderDetailsModal';
 
