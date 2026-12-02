@@ -133,6 +133,9 @@ export default async function authRoutes(fastify: FastifyInstance) {
       }
 
       const currentRoleKeys = currentUser.role_keys ?? [];
+      if (currentRoleKeys.length === 0) {
+        return reply.code(401).send({ error: "No access role is assigned to this account." });
+      }
       const currentOutletScope = await computeOutletScope(
         db,
         userId,
@@ -282,7 +285,7 @@ export default async function authRoutes(fastify: FastifyInstance) {
           SELECT
             u.*,
             COALESCE(
-              array_agg(ur.role_key) FILTER (WHERE ur.role_key IS NOT NULL),
+              array_agg(ur.role_key) FILTER (WHERE ur.role_key IS NOT NULL AND ur.role_key <> ''),
               ARRAY[]::text[]
             ) AS role_keys
           FROM users u
