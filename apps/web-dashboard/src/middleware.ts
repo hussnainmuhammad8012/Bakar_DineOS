@@ -19,7 +19,7 @@ const API_BASE = (
   process.env.API_URL ??
   process.env.NEXT_PUBLIC_API_URL ??
   'http://127.0.0.1:4000'
-).replace(/\\/$/, '');
+).replace(/\/$/, '');
 
 const PUBLIC_PATHS = ['/login', '/forbidden', '/api/auth/', '/api/health'];
 
@@ -115,7 +115,7 @@ export async function middleware(request: NextRequest) {
     return NextResponse.json(
       { error: 'Dashboard authentication is not configured.' },
       { status: 503 },
-      );
+    );
   }
 
   const isApiRequest = pathname.startsWith('/api/');
