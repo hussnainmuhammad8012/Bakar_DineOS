@@ -39,7 +39,12 @@ describe('dashboard route permissions', () => {
     expect(isDashboardRouteAllowed(['outlet_manager'], '/api/v1/recipes', 'GET')).toBe(false);
   });
 
-  it('does not impose dashboard policy on unrelated or unlisted routes', () => {
-    expect(isDashboardRouteAllowed(['cashier'], '/api/v1/shifts/active', 'GET')).toBe(true);
+  it('default-denies unclassified API routes for dashboard tokens', () => {
+    expect(isDashboardRouteAllowed(['owner'], '/api/v1/unknown-admin-route', 'GET')).toBe(false);
+    expect(isDashboardRouteAllowed(['cashier'], '/api/v1/unknown-admin-route', 'POST')).toBe(false);
+  });
+
+  it('does not impose dashboard policy on unrelated non-API routes', () => {
+    expect(isDashboardRouteAllowed(['cashier'], '/health', 'GET')).toBe(true);
   });
 });
