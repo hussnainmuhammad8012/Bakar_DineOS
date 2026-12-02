@@ -224,7 +224,7 @@ export default async function authRoutes(fastify: FastifyInstance) {
         context !== "superadmin"
       ) return;
 
-      let claims;
+      let claims: ReturnType<typeof verifyAccessToken>;
       try {
         claims = verifyAccessToken(rawToken, context as JwtContext);
       } catch {
