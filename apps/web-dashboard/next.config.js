@@ -15,12 +15,19 @@ const nextConfig = {
       { protocol: 'https', hostname: '**.cloudflare.com' },
     ],
   },
-  // Browser traffic stays same-origin; the server forwards it to Fastify.
+  // Keep browser API calls on the dashboard origin. The specific /api/backend
+  // prefix is used by apiClient; the fallback supports existing dashboard
+  // components that call /api/<domain> directly. Next route handlers (login,
+  // refresh, logout, onboarding and outlet picker) take precedence.
   async rewrites() {
     return [
       {
         source: '/api/backend/:path*',
         destination: `${apiOrigin}/api/:path*`,
+      },
+      {
+        source: '/api/:path*',
+        destination: `${apiOrigin}/api/v1/:path*`,
       },
     ];
   },
