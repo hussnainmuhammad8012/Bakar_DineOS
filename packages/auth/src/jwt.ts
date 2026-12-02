@@ -136,6 +136,7 @@ export function signAccessToken(options: SignOptions): string {
 
   const claims: Record<string, unknown> = {
     ...payload,
+    token_type: payload.token_type ?? 'access',
     iss: 'dine-os',
     aud: ctx,
     ctx,
