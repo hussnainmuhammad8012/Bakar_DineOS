@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import {
   LayoutDashboard, ShoppingCart, UtensilsCrossed, Users,
   BarChart3, Settings, PackageSearch, Shield, Star, MessageSquare,
-  ChevronLeft, ChefHat, Building2, Wallet, ClipboardCheck,
+  ChevronLeft, ChefHat, Building2, Wallet, ClipboardCheck, Tags,
 } from 'lucide-react';
 import { clsx } from 'clsx';
 import { useState } from 'react';
@@ -23,6 +23,7 @@ interface NavItem {
 const navItems: NavItem[] = [
   { href: '/home',       icon: LayoutDashboard, label: 'Dashboard', roles: ['owner','admin','outlet_manager','manager','accountant','auditor','store_keeper','inventory','brand_hq','brand_manager'] },
   { href: '/outlets',    icon: Building2,       label: 'Outlets',   roles: ['owner','admin','brand_hq','brand_manager'] },
+  { href: '/brands',     icon: Tags,             label: 'Brands',    roles: ['owner','admin','brand_hq','brand_manager'] },
   { href: '/orders',     icon: ShoppingCart,    label: 'Orders',    roles: ['owner','admin','outlet_manager','manager','accountant','auditor'] },
   { href: '/menu',       icon: UtensilsCrossed, label: 'Menu',      roles: ['owner','admin','outlet_manager','manager','brand_hq','brand_manager'] },
   { href: '/recipes',    icon: ChefHat,         label: 'Recipes',   roles: ['owner','admin'] },
