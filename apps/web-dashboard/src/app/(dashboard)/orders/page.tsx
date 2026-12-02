@@ -26,7 +26,7 @@ export default function OrdersPage() {
     queryKey: ['orders', status],
     queryFn: () =>
       apiClient.get<OrderListResponse>(
-        `/orders?status=${status === 'all' ? '' : status}&limit=50`,
+        `/orders?${status === 'all' ? '' : `status=${status}&`}limit=50`,
       ),
     refetchInterval: 15_000,
   });
