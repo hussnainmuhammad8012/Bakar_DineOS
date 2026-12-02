@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { AlertCircle, Loader2, Printer, RefreshCw } from 'lucide-react';
 import { apiClient } from '@/lib/api-client';
+import { useAuthStore } from '@/store/auth';
 import { Modal } from '@/components/ui/Modal';
 
 type OrderItem = {
@@ -153,6 +154,11 @@ export default function OrderDetailsModal({
   orderId: string | null;
   onClose: () => void;
 }) {
+  const roleKeys = useAuthStore((state) => state.user?.role_keys ?? []);
+  const canReprint = roleKeys.some((role) =>
+    ['owner', 'admin', 'outlet_manager', 'manager', 'cashier'].includes(role),
+  );
+
   const { data: order, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['order-detail', orderId],
     queryFn: () => apiClient.get<OrderDetail>(`/orders/${orderId}`),
@@ -212,14 +218,16 @@ export default function OrderDetailsModal({
               <p className="text-sm font-semibold text-slate-100">Items ({itemCount})</p>
               <p className="text-xs text-slate-500">{new Date(order.created_at).toLocaleString()}</p>
             </div>
-            <button
-              onClick={() => reprint.mutate()}
-              disabled={reprint.isPending}
-              className="btn btn-outline border-slate-700 text-slate-200"
-            >
-              {reprint.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-              Reprint receipt
-            </button>
+            {canReprint && (
+              <button
+                onClick={() => reprint.mutate()}
+                disabled={reprint.isPending}
+                className="btn btn-outline border-slate-700 text-slate-200"
+              >
+                {reprint.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+                Reprint receipt
+              </button>
+            )}
           </div>
 
           <div className="overflow-x-auto rounded-xl border border-slate-700/60">
