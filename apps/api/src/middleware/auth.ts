@@ -82,7 +82,6 @@ export function registerAuthMiddleware(fastify: FastifyInstance) {
       path === "/api/v1/auth/login" ||
       path === "/api/v1/auth/refresh" ||
       path === "/api/v1/auth/logout" ||
-      path === "/api/v1/auth/me" ||
       path.startsWith("/api/v1/webhooks/");
 
     if (isPublic) return;
