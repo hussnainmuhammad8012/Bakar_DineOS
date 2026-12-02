@@ -13,7 +13,6 @@ interface MenuItem {
   description: string | null;
   base_price: number;
   category_id: string;
-  tax_rate: number;
   image_url: string | null;
   is_active: boolean;
   sort_order?: number;
@@ -57,7 +56,6 @@ export default function MenuItemEditor({ item, categories, onClose }: MenuItemEd
         description: item.description ?? '',
         base_price:  Number(item.base_price ?? 0),
         category_id: item.category_id,
-        tax_rate:    Number((item as any).tax_rate ?? 0),
         image_url:   item.image_url ?? null,
         is_active:   item.is_active ?? true,
         sort_order:  (item as any).sort_order ?? 0,
@@ -68,7 +66,6 @@ export default function MenuItemEditor({ item, categories, onClose }: MenuItemEd
         description: '',
         base_price:  0,
         category_id: categories[0]?.id ?? '',
-        tax_rate:    0,
         is_active:   true,
         sort_order:  0,
       });
@@ -84,7 +81,6 @@ export default function MenuItemEditor({ item, categories, onClose }: MenuItemEd
         name:        data.name,
         category_id: data.category_id,
         base_price:  Number(data.base_price ?? 0),
-        tax_rate:    Number(data.tax_rate ?? 0),
         is_active:   data.is_active ?? true,
         sort_order:  data.sort_order ?? 0,
         description: data.description || null,
@@ -174,30 +170,16 @@ export default function MenuItemEditor({ item, categories, onClose }: MenuItemEd
           </select>
         </div>
 
-        <div className="grid grid-cols-2 gap-4">
-          <div>
-            <label className="mb-1 block text-xs font-medium text-slate-400">Base Price (PKR)</label>
-            <input
-              type="number"
-              min="0"
-              step="0.01"
-              className="input w-full"
-              value={formData.base_price ?? 0}
-              onChange={e => setFormData({ ...formData, base_price: Number(e.target.value) })}
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-medium text-slate-400">Tax Rate (%)</label>
-            <input
-              type="number"
-              min="0"
-              max="50"
-              step="0.1"
-              className="input w-full"
-              value={formData.tax_rate ?? 0}
-              onChange={e => setFormData({ ...formData, tax_rate: Number(e.target.value) })}
-            />
-          </div>
+        <div>
+          <label className="mb-1 block text-xs font-medium text-slate-400">Base Price (PKR)</label>
+          <input
+            type="number"
+            min="0"
+            step="0.01"
+            className="input w-full"
+            value={formData.base_price ?? 0}
+            onChange={e => setFormData({ ...formData, base_price: Number(e.target.value) })}
+          />
         </div>
 
         <div>
@@ -302,7 +284,7 @@ export default function MenuItemEditor({ item, categories, onClose }: MenuItemEd
         )}
         <button
           onClick={() => saveMutation.mutate(formData)}
-          disabled={saveMutation.isPending || !formData.name?.trim() || !formData.category_id || categories.length === 0 || Number(formData.base_price ?? 0) < 0 || Number(formData.tax_rate ?? 0) < 0 || Number(formData.tax_rate ?? 0) > 50 || !isValidImageUrl(formData.image_url)}
+          disabled={saveMutation.isPending || !formData.name?.trim() || !formData.category_id || categories.length === 0 || Number(formData.base_price ?? 0) < 0 || !isValidImageUrl(formData.image_url)}
           className="btn btn-primary flex-1 gap-2"
         >
           {saveMutation.isPending ? (
