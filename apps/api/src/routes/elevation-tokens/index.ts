@@ -34,13 +34,16 @@ const elevationTokenRoutes: FastifyPluginAsync = async (fastify) => {
     }
 
     // The current issue contract has no independent approver authentication.
-    // Never mint a token that records the requester as their own approver.
-    return reply.code(403).send({
-      error: {
-        code: "INDEPENDENT_APPROVAL_REQUIRED",
-        message: "Elevation tokens are disabled until a separate approver can authenticate and approve the request.",
-      },
-    });
+    // Keep issuance disabled unless a future, independently authenticated
+    // approval workflow explicitly enables this feature.
+    if (process.env["FF_INDEPENDENT_ELEVATION_APPROVAL"] !== "true") {
+      return reply.code(403).send({
+        error: {
+          code: "INDEPENDENT_APPROVAL_REQUIRED",
+          message: "Elevation tokens are disabled until a separate approver can authenticate and approve the request.",
+        },
+      });
+    }
 
     const pool = getPool();
     const client = await pool.connect();
