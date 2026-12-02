@@ -18,7 +18,7 @@ const OWNER = ['owner', 'admin'] as const;
 const MANAGERS = ['owner', 'admin', 'outlet_manager', 'manager'] as const;
 const ANALYTICS = [
   'owner', 'admin', 'outlet_manager', 'manager',
-  'accountant', 'auditor', 'brand_manager',
+  'accountant', 'auditor', 'brand_manager', 'brand_hq',
 ] as const;
 
 const POLICIES: readonly RoutePolicy[] = [
