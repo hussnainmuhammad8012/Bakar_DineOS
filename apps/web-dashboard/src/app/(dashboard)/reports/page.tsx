@@ -89,7 +89,11 @@ export default function ReportsPage() {
       const raw = value !== null && typeof value === 'object'
         ? JSON.stringify(value)
         : String(value ?? '');
-      return `"${raw.replace(/"/g, '""')}"`;
+      // Prevent exported text from being interpreted as a spreadsheet formula.
+      const safe = typeof value === 'string' && /^[\\s]*[=+@-]/.test(raw)
+        ? `'${raw}`
+        : raw;
+      return `"${safe.replace(/"/g, '""')}"`;
     };
     const csv = [
       keys.map(escapeCsv).join(','),
@@ -106,7 +110,7 @@ export default function ReportsPage() {
     document.body.appendChild(link);
     link.click();
     link.remove();
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   return (
