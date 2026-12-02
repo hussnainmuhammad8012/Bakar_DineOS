@@ -110,7 +110,7 @@ export default async function authRoutes(fastify: FastifyInstance) {
           u.is_active,
           u.is_blocked,
           COALESCE(
-            array_agg(ur.role_key) FILTER (WHERE ur.role_key IS NOT NULL),
+            array_agg(ur.role_key) FILTER (WHERE ur.role_key IS NOT NULL AND ur.role_key <> ''),
             ARRAY[]::text[]
           ) AS role_keys
         FROM users u
@@ -315,6 +315,9 @@ export default async function authRoutes(fastify: FastifyInstance) {
         // B-005: issue a 'dashboard' context token for web/manager login.
         // The token carries iss:'dine-os', aud:'dashboard', ctx:'dashboard'.
         const roleKeys = (user.role_keys as string[]) || [];
+        if (roleKeys.length === 0) {
+          return reply.code(403).send({ error: "No access role is assigned to this account." });
+        }
         const outletScope = await computeOutletScope(
           db,
           user.id as string,
