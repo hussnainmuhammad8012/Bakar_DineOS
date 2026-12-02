@@ -26,6 +26,7 @@ pnpm dev:web
 - [ ] Login creates HttpOnly access and refresh cookies; neither token is readable from browser JavaScript.
 - [ ] A protected page without an access cookie redirects to login.
 - [ ] An invalid or expired access token cannot render a protected page.
+- [ ] An expired/missing access cookie is refreshed server-side when a protected page is requested, without exposing tokens to browser JavaScript.
 - [ ] Refresh rotates the refresh token; replaying the old refresh token is rejected.
 - [ ] Logout revokes the active token and clears both browser cookies.
 - [ ] A user with no outlet assignments receives an empty outlet scope, never tenant-wide access.
