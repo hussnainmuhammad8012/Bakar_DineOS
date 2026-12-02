@@ -56,8 +56,8 @@ const POLICIES: readonly RoutePolicy[] = [
   { prefix: '/api/v1/reports', read: ANALYTICS, write: ANALYTICS },
   {
     prefix: '/api/v1/recipes',
-    read: [...MANAGERS, 'brand_manager', 'brand_hq'],
-    write: [...MANAGERS, 'brand_manager', 'brand_hq'],
+    read: OWNER,
+    write: OWNER,
     destructive: OWNER,
   },
   {
@@ -98,8 +98,8 @@ const POLICIES: readonly RoutePolicy[] = [
   },
   {
     prefix: '/api/v1/loyalty',
-    read: ['owner', 'admin', 'outlet_manager', 'manager', 'brand_manager', 'brand_hq'],
-    write: ['owner', 'admin', 'outlet_manager', 'brand_manager', 'brand_hq'],
+    read: OWNER,
+    write: OWNER,
     destructive: OWNER,
   },
   {
@@ -110,8 +110,8 @@ const POLICIES: readonly RoutePolicy[] = [
   },
   {
     prefix: '/api/v1/promotions',
-    read: ['owner', 'admin', 'brand_manager', 'brand_hq'],
-    write: ['owner', 'admin', 'brand_manager', 'brand_hq'],
+    read: OWNER,
+    write: OWNER,
     destructive: OWNER,
   },
   {
