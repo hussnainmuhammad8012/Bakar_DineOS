@@ -26,7 +26,7 @@ export async function POST(request: Request) {
       );
     }
 
-    if (!data.access_token || !data.user) {
+    if (!data.access_token || !data.refresh_token || !data.user) {
       return NextResponse.json(
         { error: 'Authentication service returned an invalid response.' },
         { status: 502 },
