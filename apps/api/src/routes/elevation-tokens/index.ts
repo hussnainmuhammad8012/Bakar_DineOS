@@ -5,7 +5,7 @@
  * GET  /elevation-tokens/active — List active tokens for session
  */
 import type { FastifyPluginAsync } from "fastify";
-import { getPool } from "@pos/db/client";
+import { assertTenantContext, getPool } from "@pos/db/client";
 import { ElevationTokenConsumeSchema } from "@pos/validators/api/elevation";
 import { verifyElevationToken } from "@pos/auth";
 import { auditWrite } from "../../middleware/audit-write.ts";
@@ -24,7 +24,7 @@ const elevationTokenRoutes: FastifyPluginAsync = async (fastify) => {
 
   // POST /elevation-tokens/:id/consume
   fastify.post("/:id/consume", async (request, reply) => {
-    const { tenantId, id: userId } = request.authUser;
+    const { tenantId, id: userId, roleKeys, outletScope } = request.authUser;
     const { id } = (request as any).params as { id: string };
     const body = ElevationTokenConsumeSchema.parse(request.body);
 
@@ -48,13 +48,25 @@ const elevationTokenRoutes: FastifyPluginAsync = async (fastify) => {
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
+      await client.query("SET LOCAL ROLE pos_app");
+      await client.query(
+        `SELECT
+          set_config('app.current_tenant_id', $1, true),
+          set_config('app.current_user_id', $2, true),
+          set_config('app.current_role', $3, true),
+          set_config('app.is_superadmin', 'false', true),
+          set_config('app.current_outlet_scope', $4, true)`,
+        [tenantId, userId, roleKeys[0] ?? "cashier", Array.isArray(outletScope) ? outletScope.join(",") : outletScope],
+      );
+      await assertTenantContext(client);
 
-      // Check DB record
+      // Lock the token row so concurrent requests cannot both consume it.
       const dbRes = await client.query(
         `SELECT id, tenant_id, consumed_at, is_revoked, expires_at
          FROM elevation_tokens
          WHERE id = $1 AND tenant_id = $2
-         LIMIT 1`,
+         LIMIT 1
+         FOR UPDATE`,
         [id, tenantId],
       );
       const dbRow = dbRes.rows[0] as Record<string, unknown> | undefined;
@@ -84,12 +96,20 @@ const elevationTokenRoutes: FastifyPluginAsync = async (fastify) => {
       }
 
       // Mark consumed
-      await client.query(
+      const consumed = await client.query(
         `UPDATE elevation_tokens
          SET consumed_at = NOW(), consumed_for_action = $1
-         WHERE id = $2 AND tenant_id = $3`,
+         WHERE id = $2 AND tenant_id = $3
+           AND consumed_at IS NULL AND is_revoked = false
+           AND expires_at > NOW()`,
         [body.action, id, tenantId],
       );
+      if (consumed.rowCount !== 1) {
+        await client.query("ROLLBACK");
+        return reply.code(409).send({
+          error: { code: "ELEVATION_TOKEN_CONSUMPTION_CONFLICT", message: "Token was already consumed or is no longer usable." },
+        });
+      }
 
       await auditWrite(client as any, {
         tenant_id: tenantId,
