@@ -39,6 +39,11 @@ describe('dashboard route permissions', () => {
     expect(isDashboardRouteAllowed(['outlet_manager'], '/api/v1/recipes', 'GET')).toBe(false);
   });
 
+  it('keeps the incomplete elevation-token flow unavailable to dashboard clients', () => {
+    expect(isDashboardRouteAllowed(['owner'], '/api/v1/elevation-tokens', 'POST')).toBe(false);
+    expect(isDashboardRouteAllowed(['manager'], '/api/v1/elevation-tokens/active', 'GET')).toBe(false);
+  });
+
   it('default-denies unclassified API routes for dashboard tokens', () => {
     expect(isDashboardRouteAllowed(['owner'], '/api/v1/unknown-admin-route', 'GET')).toBe(false);
     expect(isDashboardRouteAllowed(['cashier'], '/api/v1/unknown-admin-route', 'POST')).toBe(false);
