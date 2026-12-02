@@ -121,6 +121,68 @@ const POLICIES: readonly RoutePolicy[] = [
     write: ['owner', 'admin', 'brand_manager', 'brand_hq'],
     destructive: OWNER,
   },
+  {
+    prefix: '/api/v1/floor',
+    read: [...MANAGERS, 'cashier'],
+    write: MANAGERS,
+    destructive: OWNER,
+  },
+  {
+    prefix: '/api/v1/shifts',
+    read: [...MANAGERS, 'cashier'],
+    write: MANAGERS,
+    destructive: OWNER,
+  },
+  {
+    prefix: '/api/v1/riders',
+    read: MANAGERS,
+    write: MANAGERS,
+    destructive: OWNER,
+  },
+  {
+    prefix: '/api/v1/delivery',
+    read: [...MANAGERS, 'cashier', 'rider'],
+    write: [...MANAGERS, 'cashier', 'rider'],
+    destructive: MANAGERS,
+  },
+  {
+    prefix: '/api/v1/devices',
+    read: OWNER,
+    write: OWNER,
+    destructive: OWNER,
+  },
+  {
+    prefix: '/api/v1/registers',
+    read: [...MANAGERS, 'cashier', 'accountant'],
+    write: [...MANAGERS, 'cashier'],
+    destructive: OWNER,
+  },
+  {
+    prefix: '/api/v1/notifications',
+    read: [
+      'owner', 'admin', 'outlet_manager', 'manager', 'accountant',
+      'auditor', 'store_keeper', 'inventory', 'brand_manager',
+      'brand_hq', 'cashier', 'rider',
+    ],
+    write: [
+      'owner', 'admin', 'outlet_manager', 'manager', 'accountant',
+      'auditor', 'store_keeper', 'inventory', 'brand_manager',
+      'brand_hq', 'cashier', 'rider',
+    ],
+    destructive: OWNER,
+  },
+  {
+    prefix: '/api/v1/tenants',
+    read: OWNER,
+    write: OWNER,
+    destructive: OWNER,
+  },
+  {
+    prefix: '/api/v1/aggregator',
+    read: OWNER,
+    write: OWNER,
+    destructive: OWNER,
+  },
   { prefix: '/api/v1/theme', read: MANAGERS, write: OWNER, destructive: OWNER },
 ];
 
