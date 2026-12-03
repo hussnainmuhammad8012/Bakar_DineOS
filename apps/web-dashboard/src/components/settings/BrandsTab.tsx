@@ -8,7 +8,7 @@ import { Modal } from '@/components/ui/Modal';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { CreateBrandSchema } from '@pos/validators/api/brands';
-import { z } from 'zod';
+import type { z } from 'zod';
 
 type BrandFormData = z.infer<typeof CreateBrandSchema>;
 
