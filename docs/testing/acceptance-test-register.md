@@ -189,3 +189,45 @@ These are source-review findings, not browser-test results. Rechecked against co
 **Release gate:** Super Admin must remain unavailable for real privileged operations until MFA is genuinely enrolled and verified, the dedicated JWT signing key is mandatory, default seed credentials are removed, and session handling is hardened. Do not treat the login-page smoke test as authentication acceptance.
 
 Do not mark any item as passed until implementation and evidence support that conclusion.
+
+## Portfolio workflow coverage snapshot — 2026-12-03
+
+This section is the current evidence boundary for the portfolio walkthrough. The scenarios above are planned acceptance cases, not implied passes.
+
+| Workflow group | Scope | Current status | Why |
+|---|---|---|---|
+| Platform setup | Super Admin client, plan/license and tenant provisioning | BLOCKED | Real Super Admin authentication has an MFA bypass; provisioning has not been exercised end to end |
+| Organization | Business tenant, brands, branches and staff/outlet scope | NOT RUN | Needs synthetic tenant and role accounts |
+| Menu | Categories, items, variants and price snapshots | NOT RUN | Needs isolated database and browser workflow execution |
+| Recipes | Recipe setup, ingredient mapping and unit handling | NOT RUN | Needs synthetic ingredients and recipe test cases |
+| Purchasing and raw materials | Suppliers, purchase/receiving, stock ledger and costing | NOT RUN | Needs isolated stock data; no writes against existing business records |
+| Inventory | Adjustments, transfers, waste, recipe consumption and valuation | NOT RUN | Needs isolated database and reconciliation evidence |
+| Orders and payments | Order lifecycle, discounts/tax, duplicate submission, payment and receipts | NOT RUN | Needs test cashier/account and synthetic menu/stock data |
+| Reports | Branch/date filters, sales totals, inventory and CSV export | NOT RUN | Must reconcile against known synthetic transactions |
+| Tenant security | Cross-tenant and cross-outlet read/write attempts | NOT RUN | Needs at least two synthetic tenants and role-scoped users |
+| Super Admin security | MFA, token context, secrets, allowlist and session handling | FAIL / RELEASE BLOCKER | Source review found MFA bypass and insecure JWT fallback; see findings below |
+| Browser smoke | API health and login-page rendering/validation | PASS | Four existing Playwright checks passed twice; this is not business workflow coverage |
+
+### Intended end-to-end demonstration scenario
+
+Once an isolated test environment and safe test identities exist, execute one coherent scenario and capture evidence at each stage:
+
+1. Create a synthetic client business in Super Admin.
+2. Confirm the client can enter its own Business Portal tenant context.
+3. Create a brand and two branches.
+4. Create a menu category, item and at least one variant.
+5. Create a recipe linking the menu item to raw materials with explicit units.
+6. Record a supplier/purchase receipt for those raw materials.
+7. Verify on-hand quantities and weighted-average cost.
+8. Create an order for multiple units of the menu item.
+9. Verify order totals, payment, receipt and ingredient consumption.
+10. Verify branch inventory after the order.
+11. Run date- and branch-filtered reports and reconcile them to the synthetic order/payment/stock ledger.
+12. Attempt cross-branch and cross-tenant access using restricted accounts and confirm denial.
+13. Verify relevant actions are audited.
+
+The scenario must be run on a dedicated test database with fictional records. If a required UI or API action does not exist, record it as BLOCKED or FAIL and do not simulate a successful result by editing the database behind the application.
+
+### Current execution constraint
+
+The assistant can inspect and update repository files through the connected GitHub integration, but cannot interact with the user's localhost browser or local PostgreSQL instance in this session. The Playwright runner is configured to use services already running on the user's machine. Therefore, source inspection and test design can be completed here; browser/database execution requires terminal output or test artifacts from the local environment.
