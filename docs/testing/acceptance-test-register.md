@@ -18,7 +18,7 @@
 | ENV-001 | Isolated database | Dedicated test database; never point destructive tests at the existing `pos` database | BLOCKED |
 | ENV-002 | Migrations | All migrations apply from an empty database and are repeatable according to migration policy | NOT RUN |
 | ENV-003 | Synthetic tenants | Tenant A and Tenant B with separate outlets and users | NOT RUN |
-| ENV-004 | Browser runner | Playwright Chromium can reach Business Portal and Super Admin Portal | IMPLEMENTED; LOCAL RUN PENDING |
+| ENV-004 | Browser runner | Playwright Chromium can reach Business Portal and Super Admin Portal | PASS: 4/4 smoke tests on local environment, commit 09837a8 (2026-12-03) |
 | ENV-005 | Secrets | Required secrets exist in local environment; none are committed or pasted into chat | BLOCKED |
 | ENV-006 | Test accounts | Dedicated owner, manager, cashier, storekeeper, accountant, auditor and platform-admin identities | BLOCKED |
 
@@ -147,15 +147,37 @@
 | WRK-006 | Audit partition extender | Does not attempt partition creation against a non-partitioned table |
 | WRK-007 | Scheduled jobs | Timezone, schedule and tenant scope are correct |
 
-## Initial source-review findings requiring remediation or verification
+## Execution log
 
-These are source-review findings, not browser-test results:
+### 2026-12-03 — Initial local browser smoke run
 
-1. The Super Admin login page currently pre-populates `admin@dine-os.com` and `admin`. The browser suite includes a security assertion that will fail until both fields default to empty.
-2. The Super Admin auth route was previously observed setting `totp_verified: true` without proving MFA completion. Re-verify and remediate before release.
-3. The Super Admin frontend currently stores its bearer token in `localStorage`. Re-verify and remediate before release.
-4. The worker previously logged partition-creation errors because `audit_logs` is not partitioned. Runtime verification remains pending.
-5. The independent second-approver cancellation workflow and dashboard cancellation UI were not implemented in the prior source review.
-6. CI for commit `c4721ba` passed typecheck/lint, unit tests and production build. The workflow does not include the Super Admin apps, so those applications remain outside that CI evidence.
+**Commit tested:** `09837a88569ed0ba6c4aead4f0bdae204b49028d`  
+**Command:** `pnpm test:e2e`  
+**Result:** 4 passed, 0 failed (8.3 seconds).
+
+| Test | Result | Evidence |
+|---|---|---|
+| Main API health, database and Redis | PASS | Playwright terminal output |
+| Business Portal login renders | PASS | Playwright terminal output |
+| Business Portal client-side validation | PASS | Playwright terminal output |
+| Super Admin login defaults are empty | PASS | Playwright terminal output |
+
+This is smoke-test evidence only. It does not validate successful authentication, role authorization, MFA, session security, or business workflows.
+
+## Current source-review findings requiring remediation or verification
+
+These are source-review findings, not browser-test results. Rechecked against commit `09837a8` on 2026-12-03:
+
+1. **MFA bypass:** `apps/superadmin-api/src/routes/auth/index.ts` sets `totp_verified: true` in the JWT immediately after password validation. The server trusts this claim. No login-time second-factor proof is required.
+2. **MFA provisioning is incomplete:** the `superadmin_users` schema has `totp_secret` and `totp_enabled` columns, but the auth route tree contains only the login route. No enrollment/challenge flow was found in the Super Admin routes.
+3. **JWT secret fallback:** the login route uses the hardcoded fallback `dev-superadmin-secret-do-not-use-in-prod` when `JWT_SECRET_SUPERADMIN` is absent. The shared JWT verifier also permits fallback to generic `JWT_SECRET`; Super Admin should require a dedicated key.
+4. **Browser token storage:** the login page writes the bearer token to `localStorage`; the dashboard layout and API client read it from there. This exposes the credential to JavaScript executing in the origin.
+5. **Unwired security module:** `apps/superadmin-api/src/middleware/security.ts` contains an `X-TOTP-Code` hook, but `server.ts` does not import/register that module. The active server instead checks only the JWT `totp_verified` claim.
+6. **Default seed credentials:** `packages/db/src/seeds/superadmin-seed.ts` contains a hardcoded `admin@dine-os.com` / `admin` seed password and prints the credentials. This must not ship as a usable default.
+7. The worker previously logged partition-creation errors because `audit_logs` is not partitioned. Runtime verification remains pending.
+8. The independent second-approver cancellation workflow and dashboard cancellation UI were not implemented in the prior source review.
+9. CI for commit `c4721ba` passed typecheck/lint, unit tests and production build. The workflow does not include the Super Admin apps, so those applications remain outside that CI evidence.
+
+**Release gate:** Super Admin must remain unavailable for real privileged operations until MFA is genuinely enrolled and verified, the dedicated JWT signing key is mandatory, default seed credentials are removed, and session handling is hardened. Do not treat the login-page smoke test as authentication acceptance.
 
 Do not mark any item as passed until implementation and evidence support that conclusion.
