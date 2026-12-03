@@ -8,7 +8,7 @@ import { Modal } from '@/components/ui/Modal';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { CreateOutletSchema } from '@pos/validators/api/outlets';
-import { z } from 'zod';
+import type { z } from 'zod';
 
 type OutletFormData = z.infer<typeof CreateOutletSchema>;
 
