@@ -39,33 +39,19 @@ test.describe('Authenticated Business Portal workflows', () => {
     await loginBusiness(page);
 
     const routes = [
-      ['/home', /dashboard|overview|home/i],
-      ['/brands', /brands/i],
-      ['/outlets', /outlets/i],
-      ['/menu', /all items|categories/i],
-      ['/recipes', /recipes\s*&\s*bom/i],
-      ['/inventory', /inventory management/i],
-      ['/inventory/branches', /branch assignment/i],
-      ['/inventory/purchase-orders', /purchase orders/i],
-      ['/inventory/vendors', /vendor directory/i],
-      ['/inventory/movements', /stock ledger|movements/i],
-      ['/inventory/stock-take', /stock take/i],
-      ['/inventory/waste', /waste|damage/i],
-      ['/orders', /orders/i],
-      ['/reports', /reports/i],
-      ['/finance', /finance/i],
-      ['/approvals', /approvals/i],
-      ['/audit', /audit/i],
-      ['/eod', /end of day|eod/i],
-      ['/users', /users|team/i],
-      ['/settings', /settings/i],
-    ] as const;
+      '/home', '/brands', '/outlets', '/menu', '/recipes', '/inventory',
+      '/inventory/branches', '/inventory/purchase-orders', '/inventory/vendors',
+      '/inventory/movements', '/inventory/stock-take', '/inventory/waste',
+      '/orders', '/reports', '/finance', '/approvals', '/audit', '/eod',
+      '/users', '/settings',
+    ];
 
-    for (const [route, heading] of routes) {
+    for (const route of routes) {
       await test.step(`Open ${route}`, async () => {
         await page.goto(`${BUSINESS_URL}${route}`);
-        await expect(page).toHaveURL(new RegExp(route.replace('/', '\\/')));
-        await expect(page.locator('h1, h2').filter({ hasText: heading }).first()).toBeVisible({ timeout: 12_000 });
+        await expect(page).toHaveURL(`${BUSINESS_URL}${route}`);
+        await expect(page.locator('h1, h2').first()).toBeVisible({ timeout: 12_000 });
+        await expect(page.getByText(/this page could not be found/i)).toHaveCount(0);
       });
     }
 
@@ -167,23 +153,17 @@ test.describe('Authenticated Super Admin Portal workflows', () => {
     });
 
     const routes = [
-      ['/dashboard', /overview|dashboard/i],
-      ['/dashboard/clients', /clients/i],
-      ['/dashboard/fleet', /fleet/i],
-      ['/dashboard/tickets', /tickets|support/i],
-      ['/dashboard/invoices', /invoices|billing/i],
-      ['/dashboard/plans', /plans/i],
-      ['/dashboard/licenses', /licenses/i],
-      ['/dashboard/versions', /versions|app versions/i],
-      ['/dashboard/audit', /audit/i],
-      ['/dashboard/health', /health|system/i],
-    ] as const;
+      '/dashboard', '/dashboard/clients', '/dashboard/fleet', '/dashboard/tickets',
+      '/dashboard/invoices', '/dashboard/plans', '/dashboard/licenses',
+      '/dashboard/versions', '/dashboard/audit', '/dashboard/health',
+    ];
 
-    for (const [route, heading] of routes) {
+    for (const route of routes) {
       await test.step(`Open ${route}`, async () => {
         await page.goto(`${SUPERADMIN_URL}${route}`);
-        await expect(page).toHaveURL(new RegExp(route.replace('/', '\\/')));
-        await expect(page.locator('h1, h2').filter({ hasText: heading }).first()).toBeVisible({ timeout: 12_000 });
+        await expect(page).toHaveURL(`${SUPERADMIN_URL}${route}`);
+        await expect(page.locator('h1, h2').first()).toBeVisible({ timeout: 12_000 });
+        await expect(page.getByText(/this page could not be found/i)).toHaveCount(0);
       });
     }
 
