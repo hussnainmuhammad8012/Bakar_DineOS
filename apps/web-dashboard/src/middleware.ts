@@ -6,7 +6,7 @@
  * refresh cookie so normal page navigation does not prematurely end a session.
  * Fastify independently verifies and authorizes every API request.
  */
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse, type NextRequest } from 'next/server';
 import { jwtVerify, importSPKI, type JWTPayload } from 'jose';
 import { canAccess } from '@/lib/rbac';
 
