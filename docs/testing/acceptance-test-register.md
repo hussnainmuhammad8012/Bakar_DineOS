@@ -164,6 +164,14 @@
 
 This is smoke-test evidence only. It does not validate successful authentication, role authorization, MFA, session security, or business workflows.
 
+### Repeatability check — same local environment
+
+**Command:** `pnpm test:e2e`  
+**Result:** 4 passed, 0 failed (7.9 seconds).  
+**Commit pulled before run:** `1874382a582f6009ff3b762149f6280290466c73`.
+
+The same four smoke checks passed on the second consecutive run. This confirms repeatability for these checks only; it does not increase workflow coverage.
+
 ## Current source-review findings requiring remediation or verification
 
 These are source-review findings, not browser-test results. Rechecked against commit `09837a8` on 2026-12-03:
