@@ -1,199 +1,149 @@
 # DineOS
 
-**A web-based restaurant operations platform for multi-branch food businesses.**
+**A multi-tenant restaurant operations platform for food businesses managing one or more branches.**
 
-DineOS brings restaurant operations into one browser-based workspace: branch visibility, menu management, order monitoring, inventory control, reporting, and the services that support those workflows.
+DineOS brings platform administration and restaurant operations into one system. It is organized around two web portals:
 
-> **Portfolio release scope:** the supported target here is the tenant-facing web dashboard, Fastify API and background worker. The repository also contains a separate platform-admin web console plus earlier desktop/mobile clients; those applications remain outside this release's CI and deployment target and need their own acceptance pass.
+- **Super Admin Portal:** manages the DineOS platform, client businesses, plans, licenses, invoices, support tickets, fleet operations and platform audit activity.
+- **Business Portal:** helps restaurant owners and staff manage brands, branches, menus, recipes, raw-material inventory, orders, payments, receipts and reports.
+
+> **Project status:** Active portfolio project. The repository contains a broad set of business modules and supporting services. Full cross-portal workflows, financial calculations, tenant boundaries and privileged Super Admin security still require end-to-end acceptance testing. See the [acceptance test register](docs/testing/acceptance-test-register.md).
 
 ## Product overview
 
-DineOS is designed around the operational model of a restaurant business:
+### Super Admin Portal
+- Client/business account administration
+- Subscription plans and licenses
+- Platform dashboard and operational visibility
+- Fleet/device operations
+- Invoices and support tickets
+- Platform audit activity
+- Version and platform administration areas
 
-- A tenant can operate one or more outlets.
-- Staff access is role-aware and scoped to their permitted tenant/outlets.
-- Menu items and categories are centrally managed.
-- Inventory quantities and weighted-average cost are tracked at outlet level.
-- Orders are recorded and monitored through the tenant API.
-- Reports provide operational and financial views over business data.
-- Background workers process asynchronous jobs such as queued operations and notifications.
+### Business Portal
+- Tenant, brand and branch context
+- Role-aware dashboards and outlet visibility
+- Menu categories, items and variants
+- Recipes and ingredient definitions
+- Raw-material catalogue and inventory movements
+- Stock receiving, adjustments and purchasing-related operations
+- Order monitoring, order details and receipts
+- Reports and CSV exports
+- Finance, approvals, audit and end-of-day areas
 
-### Web application
+The exact availability of each action depends on implementation, user role, tenant configuration and release state. The acceptance register distinguishes existing screens from verified workflows.
 
-The Next.js dashboard currently includes these principal areas:
+## How it fits together
 
-| Area | Web capability |
-| --- | --- |
-| Dashboard | Role-specific owner, manager, accountant, brand and auditor views |
-| Outlets | Outlet connectivity and active-order monitoring |
-| Menu | Category and menu-item creation, editing and activation |
-| Orders | Recent order list, status filters, order detail view and audited duplicate-receipt reprint |
-| Inventory | Inventory catalogue, outlet stock, receiving and adjustments |
-| Reports | Report catalogue, date filters, report execution and CSV export |
-| Finance | Navigation into finance submodules |
-
-The interface is built for operational use, with dense data tables, status indicators, branch context, and role-specific navigation.
+A client business (tenant) uses DineOS to manage one or more restaurant branches. The business defines its menu, connects sellable items to recipes, tracks the ingredients held at each branch, records customer orders and payments, and reviews operational reports. Authorized users can access only the tenant and outlets permitted by their role.
 
 ## Architecture
 
-```mermaid
-flowchart LR
-  U[Restaurant owner / manager] --> W[Next.js web dashboard]
-  W -->|same-origin API proxy| A[Fastify tenant API]
-  A --> P[(PostgreSQL)]
-  A --> R[(Redis)]
-  A --> Q[BullMQ queues]
-  Q --> WK[Background worker]
-  WK --> P
-  WK --> R
-```
+- **Web portals:** Next.js 14, React 18 and TypeScript.
+- **Business API:** Fastify 4 and TypeScript for restaurant operations.
+- **Super Admin API:** a separate Fastify service for platform administration.
+- **Database:** PostgreSQL 16 with Drizzle ORM.
+- **Cache and background jobs:** Redis 7 and BullMQ.
+- **Validation:** Zod.
+- **Monorepo:** pnpm workspaces and Turborepo.
+- **Testing:** Vitest and Playwright.
 
-| Layer | Technology | Responsibility |
-| --- | --- | --- |
-| Web | Next.js 14, React 18, TypeScript | Dashboard, server routes, browser experience |
-| API | Fastify 4, TypeScript | Authentication, tenant APIs and business workflows |
-| Data | PostgreSQL 16, Drizzle ORM | Relational data, migrations and tenant isolation |
-| Queue/cache | Redis 7, BullMQ | Rate limiting, queues and asynchronous work |
-| Validation | Zod | Request and domain input validation |
-| Monorepo | pnpm workspaces, Turborepo | Shared packages and application tooling |
+### Main domain packages
+- packages/db: database schema, migrations and tenant-aware database access.
+- packages/auth: authentication and token utilities.
+- packages/recipe-engine: recipe and ingredient-related domain logic.
+- packages/tax-engine: tax and order calculation logic.
+- packages/reports-engine: report definitions and query building.
+- packages/validators: shared request validation contracts.
 
-### Key engineering decisions
+### Repository layout
 
-- **Tenant isolation:** tenant-aware database access uses PostgreSQL row-level security and the shared database client. Users with no outlet assignments receive an empty scope rather than tenant-wide access.
-- **Context-specific authentication:** dashboard, POS and super-admin tokens use distinct JWT contexts. The web middleware verifies dashboard-context tokens before protected pages are served.
-- **Server-held credentials:** browser login and refresh endpoints set HttpOnly cookies. Access tokens are not passed into dashboard client components.
-- **Same-origin API access:** dashboard API calls use a Next.js rewrite to the Fastify API, reducing browser CORS and origin configuration.
-- **Domain packages:** validation, authentication, tax, recipes, reporting and shared types are kept outside the UI where possible.
+    apps/
+      api/                 Business API
+      worker/              Background job worker
+      web-dashboard/       Business Portal
+      superadmin-api/      Platform administration API
+      superadmin-web/      Super Admin Portal
+      e2e/                 Playwright browser tests
+      pos-desktop/         Desktop POS client
+      kds-desktop/         Kitchen display client
+      mobile/              Mobile client
+    packages/
+      auth/                Authentication utilities
+      db/                  Database schema and access
+      recipe-engine/       Recipe and ingredient logic
+      tax-engine/          Tax and order calculations
+      reports-engine/      Reporting logic
+      validators/          Shared validation
+    docs/
+      portfolio/           Portfolio and release notes
+      testing/              Acceptance test register
 
-## Repository layout
-
-```text
-apps/
-  api/                 Fastify tenant API
-  worker/              BullMQ background worker
-  web-dashboard/       Next.js restaurant dashboard
-  superadmin-api/      Separate platform administration API (not in this release target)
-  superadmin-web/      Separate platform administration UI (not in this release target)
-  pos-desktop/         Legacy desktop client, outside web release scope
-  kds-desktop/         Legacy desktop client, outside web release scope
-  mobile/              Legacy mobile client, outside web release scope
-packages/
-  auth/                JWT, password and authorization utilities
-  db/                  Drizzle schema, migrations and tenant database client
-  validators/          Zod API contracts
-  recipe-engine/       Recipe and stock deduction domain logic
-  tax-engine/          Tax and order calculation logic
-  reports-engine/      Report catalogue and query builders
-  sync-protocol/       Device sync primitives retained in the monorepo
-  ...                  Shared domain and infrastructure packages
-docs/
-  adrs/                Architecture decision records
-  runbooks/            Operational documentation
-  api/                 API documentation
-```
-
-## Run locally
+## Local development
 
 ### Requirements
-
-- Node.js 20 LTS
-- pnpm 9.4.0 (Corepack recommended)
+- Node.js 20+
+- pnpm 9.4.0
 - PostgreSQL 16
 - Redis 7
+- Docker Desktop (recommended)
 
-### 1. Install
+### Install dependencies
 
-```bash
-corepack enable
-corepack prepare pnpm@9.4.0 --activate
-pnpm install
-```
+    corepack enable
+    corepack prepare pnpm@9.4.0 --activate
+    pnpm install
 
-### 2. Configure environment
+### Configure environment
 
-Copy `.env.example` to `.env` and configure the values for your local services.
+Copy .env.example to .env and configure local database, Redis, cookie and context-specific authentication settings. Never commit real credentials or share secret values.
 
-At minimum, the web release needs:
+### Start infrastructure and migrate
 
-- `DATABASE_URL` and `DATABASE_DIRECT_URL`
-- `REDIS_URL`
-- `COOKIE_SIGNING_SECRET` (at least 32 characters)
-- `JWT_SECRET_DASHBOARD`, `JWT_SECRET_POS`, and `JWT_SECRET_SUPERADMIN` for local HS256 development
-- `API_INTERNAL_URL` for the Next.js server-to-server API connection
-- Dashboard realtime is currently disabled; no browser websocket token is exposed
+    docker compose -f docker-compose.dev.yml up -d postgres redis
+    pnpm db:migrate
 
-For production, use independently generated secrets or the supported context-specific RS256 key pairs. Never reuse the example values or commit a real `.env` file.
+### Start the web applications and services
 
-### 3. Start infrastructure and migrate
+    pnpm dev:web
 
-```bash
-docker compose -f docker-compose.dev.yml up -d postgres redis
-pnpm db:migrate
-```
+The development command starts the Business Portal, Super Admin Portal, both APIs and the worker.
 
-### 4. Start the web release
+| Application | Local address |
+|---|---|
+| Business Portal | http://localhost:3000 |
+| Super Admin Portal | http://localhost:3001 |
+| Business API | http://localhost:4000 |
+| Super Admin API | http://localhost:4001 |
 
-```bash
-pnpm dev:web
-```
+### Quality commands
 
-This starts the tenant API, worker and web dashboard. The dashboard runs on port 3000 and the API defaults to port 4000.
+    pnpm typecheck:web
+    pnpm lint:web
+    pnpm test:web
+    pnpm build:web
+    pnpm test:e2e
 
-### 5. Quality commands
+The web quality scripts currently target the business API, worker, Business Portal and selected shared packages. They do not establish that the Super Admin applications have passed the same checks. Playwright uses already-running local services and does not create, migrate or seed a test database.
 
-```bash
-pnpm typecheck:web
-pnpm lint:web
-pnpm test:web
-pnpm build:web
-```
+## Testing and evidence
 
-These commands target the web release rather than attempting to build the legacy desktop/mobile clients. The manual browser and database acceptance checklist is in `docs/portfolio/web-release-acceptance.md`.
+- [Acceptance test register](docs/testing/acceptance-test-register.md): scenarios, expected outcomes and execution status.
+- [Project understanding guide](docs/project-understanding-guide.md): plain-English explanation of the business, modules, architecture and interview talking points.
 
-## Deployment notes
+Current browser evidence is limited to API health and login-page smoke checks. Branch creation, recipe-to-stock deduction, purchasing, order/payment lifecycle and report reconciliation must be tested against a dedicated synthetic database before being described as verified.
 
-Deploy the web dashboard, tenant API and worker as separate services. PostgreSQL and Redis must be reachable by the API/worker. Configure the same API origin for the Next.js rewrite and the login/refresh/logout server routes.
+## Known release boundaries
 
-Required deployment configuration includes:
+- Super Admin authentication has a source-reviewed MFA bypass and insecure secret fallback that must be fixed before real privileged use.
+- Full cross-portal tenant provisioning and branch setup need end-to-end verification.
+- Recipe-to-stock deduction, weighted-average costing, purchasing, order/payment lifecycle and report reconciliation need database-backed acceptance evidence.
+- The dashboard cancellation/second-approver flow was previously identified as incomplete.
+- Realtime, external tax/payment/delivery integrations and production deployment require their own configuration and validation.
+- A successful login-page smoke test is not proof of secure authentication or authorization.
 
-- A production API origin via `API_INTERNAL_URL` (or `API_URL`)
-- A production dashboard JWT verification key/secret matching the API issuer
-- A cookie signing secret of at least 32 characters
-- Database and Redis connection strings
-- HTTPS at the public edge so secure HttpOnly cookies can be used
-- A websocket origin if realtime updates are enabled
+## Project ownership
 
-The `/ready` API endpoint is a process liveness check. The `/health` endpoint checks PostgreSQL and Redis readiness.
-
-## Current release boundaries
-
-This is an actively developed portfolio project, not a claim of a fully audited commercial deployment. The web release has a broad domain foundation, but some product workflows still need end-to-end verification and UI completion.
-
-Known boundaries to keep visible during review:
-
-- Order detail and audited duplicate-receipt reprint are available in the dashboard. The void/cancel approval workflow remains outside the current dashboard UI.
-- Finance submodules have separate routes; the finance landing page is navigation, not a consolidated accounting statement.
-- Dashboard-context API requests are default-denied unless their route group has an explicit role policy. POS-device and separate superadmin authentication contexts remain outside this web-release authorization matrix and need their own review.
-- Dashboard realtime updates are intentionally disabled until the Socket.io handshake can authenticate the HttpOnly dashboard cookie without exposing a bearer token to browser JavaScript. The API socket gateway verifies signed JWTs, checks token revocation and limits outlet room membership to the verified token scope.
-- Database migrations and the complete application stack must be exercised against a clean local environment before a production deployment.
-- Integrations such as FBR/PRA, payment providers and delivery partners require real credentials, certification and sandbox/production validation.
-
-The CI workflow checks the supported API, worker, shared packages and tenant dashboard. A green CI run is a prerequisite for release, not a substitute for production acceptance testing.
-
-## Security and data handling
-
-- Never commit `.env`, private keys, database backups, real customer data, receipts, logs containing personal information, or production exports.
-- Use tenant-scoped database access for all tenant business data.
-- Keep dashboard tokens in HttpOnly cookies and validate them on the server.
-- Keep production secrets in a secrets manager and rotate any credential that may have been exposed.
-- Review the repository for historical data artifacts before changing its visibility.
-
-## Ownership
-
-DineOS is an independently owned project by **Hussnain Muhammad**.
+Independently developed as a portfolio project by **Hussnain Muhammad**.
 
 **Proprietary.** All rights reserved. No license to copy, distribute, sublicense or commercially use this software is granted by making the repository visible.
-
----
-
-*Built as a practical restaurant operations platform, with a focus on multi-tenant architecture, reliable business workflows and maintainable full-stack engineering.*
