@@ -108,6 +108,30 @@ test.describe('Authenticated Business Portal workflows', () => {
     await page.getByRole('button', { name: 'Add Item' }).click();
     await expect(page.getByText(rawMaterialName)).toBeVisible({ timeout: 15_000 });
 
+    // Assign the raw material to a real test branch with opening stock.
+    await page.goto(`${BUSINESS_URL}/inventory/branches`);
+    const branchChoices = page.locator('div.flex.flex-wrap.gap-3.justify-center button');
+    await expect(branchChoices.first(), 'A branch must exist for stock assignment').toBeVisible({ timeout: 12_000 });
+    await branchChoices.first().click();
+    const assignmentSelect = page.locator('select').first();
+    await assignmentSelect.selectOption({ label: `${rawMaterialName} (SKU-${suffix}) · kg` });
+    await page.locator('input[placeholder="0"]').fill('100');
+    await page.locator('input[placeholder="0.00"]').fill('500');
+    await page.getByRole('button', { name: /assign to/i }).click();
+    await expect(page.getByText('Item assigned successfully!')).toBeVisible({ timeout: 15_000 });
+
+    // Receive another batch at a different cost and verify weighted-average costing.
+    await page.goto(`${BUSINESS_URL}/inventory`);
+    const branchPicker = page.locator('button').filter({ hasText: /./ });
+    const receiveRow = page.locator('tr').filter({ hasText: rawMaterialName });
+    await expect(receiveRow).toBeVisible({ timeout: 15_000 });
+    await receiveRow.getByRole('button', { name: /receive/i }).click();
+    await expect(page.getByText('Receive Stock')).toBeVisible();
+    await page.locator('input[type="number"]').first().fill('50');
+    await page.locator('input[type="number"]').nth(1).fill('600');
+    await page.getByRole('button', { name: 'Confirm Receipt' }).click();
+    await expect(receiveRow).toContainText(/533\.3/, { timeout: 15_000 });
+
     // Recipe linking menu item to the raw material
     await page.goto(`${BUSINESS_URL}/recipes`);
     await page.getByRole('button', { name: /new recipe/i }).click();
