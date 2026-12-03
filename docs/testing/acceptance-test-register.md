@@ -18,7 +18,7 @@
 | ENV-001 | Isolated database | Dedicated test database; never point destructive tests at the existing `pos` database | BLOCKED |
 | ENV-002 | Migrations | All migrations apply from an empty database and are repeatable according to migration policy | NOT RUN |
 | ENV-003 | Synthetic tenants | Tenant A and Tenant B with separate outlets and users | NOT RUN |
-| ENV-004 | Browser runner | Playwright Chromium can reach Business Portal and Super Admin Portal | NOT RUN |
+| ENV-004 | Browser runner | Playwright Chromium can reach Business Portal and Super Admin Portal | IMPLEMENTED; LOCAL RUN PENDING |
 | ENV-005 | Secrets | Required secrets exist in local environment; none are committed or pasted into chat | BLOCKED |
 | ENV-006 | Test accounts | Dedicated owner, manager, cashier, storekeeper, accountant, auditor and platform-admin identities | BLOCKED |
 
@@ -147,15 +147,15 @@
 | WRK-006 | Audit partition extender | Does not attempt partition creation against a non-partitioned table |
 | WRK-007 | Scheduled jobs | Timezone, schedule and tenant scope are correct |
 
-## Known release blockers observed during initial source review
+## Initial source-review findings requiring remediation or verification
 
-These are source-review findings, not yet runtime test results:
+These are source-review findings, not browser-test results:
 
-1. Super Admin login page contains prefilled administrator credentials.
-2. Super Admin auth route hardcodes `totp_verified: true` into the issued token rather than proving MFA completion.
-3. Super Admin frontend stores the bearer token in `localStorage`.
-4. The worker previously logged partition-creation errors because `audit_logs` is not partitioned.
-5. The independent second-approver cancellation workflow and dashboard cancellation UI are not implemented.
-6. The current CI run failed on an unsupported ESLint suppression in the Brands page. The suppression was removed in a follow-up commit; a fresh CI run is still required.
+1. The Super Admin login page currently pre-populates `admin@dine-os.com` and `admin`. The browser suite includes a security assertion that will fail until both fields default to empty.
+2. The Super Admin auth route was previously observed setting `totp_verified: true` without proving MFA completion. Re-verify and remediate before release.
+3. The Super Admin frontend currently stores its bearer token in `localStorage`. Re-verify and remediate before release.
+4. The worker previously logged partition-creation errors because `audit_logs` is not partitioned. Runtime verification remains pending.
+5. The independent second-approver cancellation workflow and dashboard cancellation UI were not implemented in the prior source review.
+6. CI for commit `c4721ba` passed typecheck/lint, unit tests and production build. The workflow does not include the Super Admin apps, so those applications remain outside that CI evidence.
 
-Do not mark any of these as passed until implementation and evidence support that conclusion.
+Do not mark any item as passed until implementation and evidence support that conclusion.
