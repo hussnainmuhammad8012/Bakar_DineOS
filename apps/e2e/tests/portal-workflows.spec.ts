@@ -45,6 +45,12 @@ test.describe('Authenticated Business Portal workflows', () => {
       ['/menu', /all items|categories/i],
       ['/recipes', /recipes\s*&\s*bom/i],
       ['/inventory', /inventory management/i],
+      ['/inventory/branches', /branch assignment/i],
+      ['/inventory/purchase-orders', /purchase orders/i],
+      ['/inventory/vendors', /vendor directory/i],
+      ['/inventory/movements', /stock ledger|movements/i],
+      ['/inventory/stock-take', /stock take/i],
+      ['/inventory/waste', /waste|damage/i],
       ['/orders', /orders/i],
       ['/reports', /reports/i],
       ['/finance', /finance/i],
@@ -122,7 +128,6 @@ test.describe('Authenticated Business Portal workflows', () => {
 
     // Receive another batch at a different cost and verify weighted-average costing.
     await page.goto(`${BUSINESS_URL}/inventory`);
-    const branchPicker = page.locator('button').filter({ hasText: /./ });
     const receiveRow = page.locator('tr').filter({ hasText: rawMaterialName });
     await expect(receiveRow).toBeVisible({ timeout: 15_000 });
     await receiveRow.getByRole('button', { name: /receive/i }).click();
