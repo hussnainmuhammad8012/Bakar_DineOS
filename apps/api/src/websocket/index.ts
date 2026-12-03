@@ -122,10 +122,11 @@ export async function authenticateSocket(
     tenant_id: typeof tenantId === 'string' ? tenantId : '',
     role: role || (context === 'superadmin' ? 'superadmin' : 'staff'),
     context,
-    outlet_id: outletId,
+    ...(outletId !== undefined ? { outlet_id: outletId } : {}),
     outlet_ids: outletIds,
-    device_id:
-      typeof claims.device_id === 'string' ? claims.device_id : undefined,
+    ...(typeof claims.device_id === 'string'
+      ? { device_id: claims.device_id }
+      : {}),
   };
 }
 
