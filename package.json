@@ -23,7 +23,7 @@
     "typecheck:web": "pnpm --filter api typecheck && pnpm --filter worker typecheck && pnpm --filter web-dashboard typecheck && pnpm --filter @pos/db typecheck && pnpm --filter @pos/auth typecheck && pnpm --filter @pos/validators typecheck && pnpm --filter @pos/types typecheck",
     "lint:web": "pnpm --filter api lint && pnpm --filter web-dashboard lint",
     "test:web": "pnpm --filter api test && pnpm --filter web-dashboard test && pnpm --filter @pos/auth test && pnpm --filter @pos/validators test",
-    "dev:web": "pnpm --parallel --filter api --filter worker --filter web-dashboard dev"
+    "dev:web": "pnpm --parallel --filter api --filter worker --filter web-dashboard --filter superadmin-api --filter superadmin-web dev"
   },
   "devDependencies": {
     "@commitlint/cli": "^19.3.0",
