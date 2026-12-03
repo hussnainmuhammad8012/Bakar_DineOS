@@ -201,7 +201,6 @@ export default function BrandsPage() {
               <div className="flex items-start justify-between gap-3">
                 <div className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-brand bg-brand-500/10">
                   {brand.logo_url ? (
-                    // eslint-disable-next-line @next/next/no-img-element
                     <img src={brand.logo_url} alt="" className="h-full w-full object-cover" />
                   ) : (
                     <Building2 className="h-5 w-5 text-brand-400" />
