@@ -231,3 +231,22 @@ The scenario must be run on a dedicated test database with fictional records. If
 ### Current execution constraint
 
 The assistant can inspect and update repository files through the connected GitHub integration, but cannot interact with the user's localhost browser or local PostgreSQL instance in this session. The Playwright runner is configured to use services already running on the user's machine. Therefore, source inspection and test design can be completed here; browser/database execution requires terminal output or test artifacts from the local environment.
+
+### Authenticated portal workflow suite — implemented, execution pending
+
+**Test file:** `apps/e2e/tests/portal-workflows.spec.ts`  
+**Status:** IMPLEMENTED / NOT RUN  
+**Execution requirement:** local test-account environment variables documented in `apps/e2e/README.md`.
+
+Implemented browser coverage:
+- Business Portal login using a configured test account.
+- Main business module route checks, including brands, outlets, menu, recipes, inventory, purchasing, vendors, stock ledger, stock take, waste, orders, reports, finance, approvals, audit, EOD, users and settings.
+- Synthetic data workflow: create a brand, menu category, menu item and raw-material catalogue item.
+- Select a branch, assign the raw material with opening stock, receive a second batch at a different cost and check the displayed weighted-average cost.
+- Create a recipe linked to the synthetic menu item and raw material.
+- Super Admin login using a configured test account and route checks for clients, fleet, tickets, invoices, plans, licenses, versions, audit and health.
+- Capture HTTP 5xx responses during the authenticated portal journeys.
+
+The test creates persistent synthetic records with an `e2e-` timestamp suffix. It does not delete them. It does not yet create or pay a customer order, perform a cancellation/refund, or reconcile a generated report against a known order. Those workflows remain NOT RUN and require a separate order-entry/POS test path plus report assertions. The Super Admin browser test does not prove MFA; the known MFA bypass remains a release blocker.
+
+No results from this new suite are marked PASS until the user runs it locally and provides the Playwright output.
