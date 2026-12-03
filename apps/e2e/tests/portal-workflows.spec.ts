@@ -114,7 +114,7 @@ test.describe('Authenticated Business Portal workflows', () => {
     await page.getByPlaceholder('e.g. Spicy Zinger Burger Recipe').fill(recipeName);
     const recipeForm = page.locator('form').filter({ has: page.getByPlaceholder('e.g. Spicy Zinger Burger Recipe') });
     await recipeForm.locator('select').nth(0).selectOption({ label: menuItemName });
-    await recipeForm.locator('select').nth(1).selectOption({ label: new RegExp(rawMaterialName) });
+    await recipeForm.locator('select').nth(1).selectOption({ label: `${rawMaterialName} (kg)` });
     await recipeForm.locator('input[placeholder="0.00"]').fill('0.15');
     await recipeForm.getByRole('button', { name: 'Create Recipe' }).click();
     await expect(page.getByText(recipeName)).toBeVisible({ timeout: 15_000 });
