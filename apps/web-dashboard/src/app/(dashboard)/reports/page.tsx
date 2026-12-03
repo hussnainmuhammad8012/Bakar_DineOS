@@ -84,7 +84,11 @@ export default function ReportsPage() {
   const handleDownload = () => {
     if (!reportKey || reportRows.length === 0) return;
 
-    const keys = [...new Set(reportRows.flatMap((row: Record<string, unknown>) => Object.keys(row)))];
+    const keys: string[] = Array.from(
+      new Set<string>(
+        reportRows.flatMap((row: Record<string, unknown>) => Object.keys(row)),
+      ),
+    );
     const escapeCsv = (value: unknown) => {
       const raw = value !== null && typeof value === 'object'
         ? JSON.stringify(value)
