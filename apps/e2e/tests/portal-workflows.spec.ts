@@ -48,7 +48,7 @@ test.describe('Authenticated Business Portal workflows', () => {
 
     for (const route of routes) {
       await test.step(`Open ${route}`, async () => {
-        await page.goto(`${BUSINESS_URL}${route}`);
+        await page.goto(`${BUSINESS_URL}${route}`, { waitUntil: 'domcontentloaded', timeout: 30_000 });
         await expect(page).toHaveURL(`${BUSINESS_URL}${route}`);
         await expect(page.locator('h1, h2').first()).toBeVisible({ timeout: 12_000 });
         await expect(page.getByText(/this page could not be found/i)).toHaveCount(0);
@@ -72,8 +72,8 @@ test.describe('Authenticated Business Portal workflows', () => {
     // Brand creation
     await page.goto(`${BUSINESS_URL}/brands`);
     await page.getByRole('button', { name: /add brand/i }).click();
-    await page.getByPlaceholder('e.g. Bakar').fill(brandName);
-    await page.getByPlaceholder('e.g. bakar').fill(suffix);
+    await page.getByRole('textbox', { name: 'Brand name' }).fill(brandName);
+    await page.getByRole('textbox', { name: 'URL slug' }).fill(suffix);
     await page.getByRole('button', { name: 'Create brand' }).click();
     await expect(page.getByText(brandName)).toBeVisible({ timeout: 15_000 });
 
@@ -160,7 +160,7 @@ test.describe('Authenticated Super Admin Portal workflows', () => {
 
     for (const route of routes) {
       await test.step(`Open ${route}`, async () => {
-        await page.goto(`${SUPERADMIN_URL}${route}`);
+        await page.goto(`${SUPERADMIN_URL}${route}`, { waitUntil: 'domcontentloaded', timeout: 30_000 });
         await expect(page).toHaveURL(`${SUPERADMIN_URL}${route}`);
         await expect(page.locator('h1, h2').first()).toBeVisible({ timeout: 12_000 });
         await expect(page.getByText(/this page could not be found/i)).toHaveCount(0);
