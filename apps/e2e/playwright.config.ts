@@ -1,14 +1,30 @@
 import { defineConfig, devices } from '@playwright/test';
 
+/**
+ * The application stack is started separately with `pnpm dev:web`.
+ * E2E tests deliberately reuse the running local services and never start,
+ * stop, migrate, seed, or mutate the database by themselves.
+ */
 export default defineConfig({
   testDir: './tests',
-  fullyParallel: true,
+  fullyParallel: false,
   forbidOnly: !!process.env.CI,
-  retries: process.env.CI ? 2 : 0,
-  workers: process.env.CI ? 1 : undefined,
-  reporter: 'html',
+  retries: process.env.CI ? 1 : 0,
+  workers: 1,
+  timeout: 30_000,
+  expect: {
+    timeout: 8_000,
+  },
+  reporter: [
+    ['list'],
+    ['html', { outputFolder: 'playwright-report', open: 'never' }],
+  ],
+  outputDir: 'test-results',
   use: {
-    trace: 'on-first-retry',
+    ...devices['Desktop Chrome'],
+    trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
+    video: 'retain-on-failure',
   },
   projects: [
     {
@@ -16,10 +32,4 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
     },
   ],
-  webServer: {
-    command: 'pnpm --filter web-dashboard dev',
-    url: 'http://localhost:3000',
-    reuseExistingServer: !process.env.CI,
-    cwd: '../../', // Run from the root of the monorepo
-  },
 });
