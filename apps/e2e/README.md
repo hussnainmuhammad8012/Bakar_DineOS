@@ -1,83 +1,110 @@
 # DineOS browser acceptance tests
 
-These tests use the existing local development stack. They do not start or stop
-services, create test users, seed data, migrate the database, or mutate business
-records.
+These Playwright tests use the existing local development stack. They do not
+start or stop services, run migrations, seed the database, or create test
+identities.
 
 ## Prerequisites
 
 - Node.js 20+
 - pnpm 9+
-- DineOS development services running with `pnpm dev:web`
+- Docker development dependencies running
+- DineOS APIs and portals running with `pnpm run dev:web`
 - Chromium installed for the Playwright version in the lockfile
 
-## First-time browser setup
+Expected local services:
 
-From the repository root:
+| Service | URL |
+| --- | --- |
+| Business Portal | http://localhost:3000 |
+| Super Admin Portal | http://localhost:3001 |
+| Business API | http://localhost:4000 |
+| Super Admin API | http://localhost:4001 |
 
-```powershell
+First-time browser setup, from the repository root:
+
+```cmd
 pnpm --filter e2e exec playwright install chromium
 ```
 
-## Run the smoke and security-entry checks
+Start the local stack in one CMD window:
 
-Keep the application services running, then from the repository root:
+```cmd
+pnpm run db:up
+pnpm run dev:web
+```
 
-```powershell
+Run the tests in another CMD window:
+
+```cmd
 pnpm test:e2e
 ```
+
+## Test coverage
+
+The four tests that run without credentials cover:
+
+1. Business API health, including database and Redis status.
+2. Business Portal login page rendering.
+3. Client-side validation for malformed login input.
+4. Super Admin login page rendering and the absence of prefilled privileged credentials.
+
+Three additional authenticated tests run only when their matching environment
+variables are present:
+
+- Business Portal core-module navigation.
+- A synthetic Business workflow that creates a brand, menu category, menu item,
+  raw material, branch stock assignment, stock receipt and linked recipe.
+- Super Admin authentication and platform-module navigation.
+
+The authenticated Business workflow **writes records to the configured
+database**. It does not delete those records afterward. Generated names include
+an `e2e-` timestamp suffix so they can be identified. Run it only against your
+dedicated local test database, never a live or shared business database. Existing
+records are not intentionally edited or deleted.
+
+## Enable authenticated tests in Windows CMD
+
+Set these variables in the same CMD window where you will run Playwright.
+Use dedicated local test-account credentials. Do not put credentials in source
+files, commit them, or paste them into chat.
+
+```cmd
+set "E2E_BUSINESS_EMAIL=your-business-test-email"
+set "E2E_BUSINESS_PASSWORD=your-business-test-password"
+set "E2E_SUPERADMIN_EMAIL=your-superadmin-test-email"
+set "E2E_SUPERADMIN_PASSWORD=your-superadmin-test-password"
+pnpm test:e2e
+```
+
+The variables apply only to that CMD window. If they are not set, the three
+authenticated tests are reported as skipped, not passed.
 
 Optional URL overrides:
 
-```powershell
-$env:E2E_BUSINESS_URL = "http://127.0.0.1:3000"
-$env:E2E_SUPERADMIN_URL = "http://127.0.0.1:3001"
-$env:E2E_API_URL = "http://127.0.0.1:4000"
+```cmd
+set "E2E_BUSINESS_URL=http://127.0.0.1:3000"
+set "E2E_SUPERADMIN_URL=http://127.0.0.1:3001"
+set "E2E_API_URL=http://127.0.0.1:4000"
 pnpm test:e2e
 ```
 
-## Reports and evidence
+## Reports and failure evidence
 
 - HTML report: `apps/e2e/playwright-report/index.html`
 - Screenshots, videos and traces on failures: `apps/e2e/test-results/`
 
 Open the HTML report:
 
-```powershell
+```cmd
 pnpm test:e2e:report
 ```
 
-## Safety boundary
+## Known limitation
 
-The initial suite is intentionally read-only. It checks portal entry pages,
-client-side login validation and the main API health endpoint. It does not
-attempt a real login, create or alter records, issue payments, change inventory,
-or touch the database.
-
-Business-workflow tests must remain blocked until a dedicated isolated test
-database and synthetic test identities are provisioned. Never point destructive
-acceptance tests at the existing development/business database.
-
-## Authenticated portal workflow tests
-
-The authenticated suite is enabled when the relevant local test-account environment variables are present. It never stores credentials in the repository or in the test source.
-
-PowerShell example (enter your own test-account values locally; do not paste them into chat or commit them):
-
-```powershell
-$env:E2E_BUSINESS_EMAIL = "your-business-test-account-email"
-$env:E2E_BUSINESS_PASSWORD = "your-business-test-account-password"
-$env:E2E_SUPERADMIN_EMAIL = "your-superadmin-test-account-email"
-$env:E2E_SUPERADMIN_PASSWORD = "your-superadmin-test-account-password"
-pnpm test:e2e
-```
-
-The suite:
-- Logs into the Business Portal and visits the main business modules.
-- Creates uniquely named synthetic brand, menu category, menu item, raw-material and recipe records.
-- Logs into Super Admin and visits the platform administration modules.
-- Fails when a visited portal returns HTTP 5xx responses.
-
-These workflow tests create records in the configured test database and intentionally do not delete them. Names include an `e2e-` timestamp suffix so the generated records can be identified and reviewed. The current Super Admin test does not verify MFA; the known MFA bypass remains a security release blocker.
-
-The authenticated tests are skipped when their matching environment variables are absent. The original four smoke tests remain runnable without test-account credentials.
+The current Super Admin authentication implementation has a known MFA/TOTP
+verification gap: the login token is marked as TOTP-verified without a real
+second-factor challenge. The Super Admin E2E test checks the existing local
+workflow and module navigation only. It does not prove that MFA is correctly
+implemented. This is acceptable as a documented development limitation for
+local testing, but must be fixed before production use.
