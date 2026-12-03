@@ -1,0 +1,161 @@
+# DineOS Web and Platform Acceptance Test Register
+
+**Target branch:** `portfolio/web-only-completion`  
+**Scope:** Business dashboard, API, PostgreSQL, Redis/worker, and separate Super Admin portal/API.  
+**Rule:** Existing development/business records are read-only during acceptance. All create/update/delete, stock, payment, cancellation, and tenant-isolation tests must use an isolated test database and synthetic test tenants.
+
+## Result rules
+
+- **PASS:** browser response, API response, and persisted database state all match the expected result.
+- **FAIL:** any layer contradicts the expected result, a security boundary is bypassed, or data is corrupted.
+- **BLOCKED:** prerequisites or a required workflow are absent. A blocked feature is not a pass.
+- Every executed case must record environment, build/commit, starting state, steps, expected result, actual result, evidence, and final status.
+
+## Environment gates
+
+| ID | Gate | Acceptance condition | Initial status |
+|---|---|---|---|
+| ENV-001 | Isolated database | Dedicated test database; never point destructive tests at the existing `pos` database | BLOCKED |
+| ENV-002 | Migrations | All migrations apply from an empty database and are repeatable according to migration policy | NOT RUN |
+| ENV-003 | Synthetic tenants | Tenant A and Tenant B with separate outlets and users | NOT RUN |
+| ENV-004 | Browser runner | Playwright Chromium can reach Business Portal and Super Admin Portal | NOT RUN |
+| ENV-005 | Secrets | Required secrets exist in local environment; none are committed or pasted into chat | BLOCKED |
+| ENV-006 | Test accounts | Dedicated owner, manager, cashier, storekeeper, accountant, auditor and platform-admin identities | BLOCKED |
+
+## Authentication and authorization
+
+| ID | Scenario | Expected result |
+|---|---|---|
+| AUTH-001 | Valid dashboard login | Access granted only to active account with assigned role |
+| AUTH-002 | Invalid email/password | Generic 401; no token or session created |
+| AUTH-003 | Disabled/blocked account | Login denied |
+| AUTH-004 | Refresh rotation | First refresh succeeds; replay of same refresh token is rejected |
+| AUTH-005 | Logout | Access and refresh credentials are revoked; subsequent use is rejected |
+| AUTH-006 | Expired access with valid refresh cookie | Server-side refresh succeeds without exposing tokens to browser JavaScript |
+| AUTH-007 | Expired/invalid refresh | Session cleared and user returned to login |
+| AUTH-008 | Refresh service unavailable | 503 behavior; valid session is not falsely treated as invalid |
+| AUTH-009 | Role permission matrix | UI visibility and API authorization agree |
+| AUTH-010 | Missing outlet assignment | User receives no outlet access, not tenant-wide access |
+| AUTH-011 | Cross-outlet access | User cannot read or mutate another unauthorized outlet's records |
+| AUTH-012 | Unclassified dashboard API route | Default deny |
+| AUTH-013 | POS token against dashboard API | Rejected |
+| AUTH-014 | Refresh token against access-only route | Rejected |
+
+## Tenant and organization isolation
+
+| ID | Scenario | Expected result |
+|---|---|---|
+| TEN-001 | Tenant A reads its records | Only Tenant A records returned |
+| TEN-002 | Tenant A requests Tenant B record ID | Not found/denied; no data leakage |
+| TEN-003 | Spoof tenant header/body | Authenticated tenant context remains authoritative |
+| TEN-004 | Cross-tenant brand/menu lookup | No cross-tenant results |
+| TEN-005 | Cross-tenant order/receipt lookup | No cross-tenant results |
+| TEN-006 | Tenant deactivation | Access follows documented suspension policy |
+| TEN-007 | User role removal during session | Refresh rechecks current roles and denies stale access |
+
+## Brands, menu and recipes
+
+| ID | Scenario | Expected result |
+|---|---|---|
+| BRD-001 | List brands | Only active brands in current tenant are returned |
+| BRD-002 | Create brand | Valid brand persisted once and visible after reload |
+| BRD-003 | Duplicate slug | Conflict/validation response; no duplicate record |
+| BRD-004 | Invalid/blank brand name or slug | Validation error; no database mutation |
+| BRD-005 | Update/deactivate brand | Correct tenant-scoped row changes; deactivated brand hidden from active list |
+| MENU-001 | Create/update category and item | Changes persist and render after reload |
+| MENU-002 | Item availability toggle | API and UI state agree |
+| MENU-003 | Price update | New orders use new price; historical order lines retain captured price |
+| MENU-004 | Invalid price/quantity | Validation rejects invalid values |
+| MENU-005 | Menu variant/modifier | Valid selection affects order price correctly |
+| REC-001 | Recipe ingredient mapping | Ingredient quantities and units persist correctly |
+| REC-002 | Missing/insufficient ingredient | Order/production behavior follows configured stock policy |
+
+## Inventory and costing
+
+| ID | Scenario | Expected result |
+|---|---|---|
+| INV-001 | Receive stock | Quantity, cost and movement history reconcile |
+| INV-002 | Weighted average cost | 100 kg @ Rs 500 + 50 kg @ Rs 600 = 150 kg at Rs 533.333…/kg, subject to configured rounding |
+| INV-003 | Consume recipe stock | Each ingredient movement matches recipe quantity × sold quantity |
+| INV-004 | Manual adjustment | Reason, actor, quantity delta and audit record persist |
+| INV-005 | Transfer between outlets | Source decreases and destination increases exactly once |
+| INV-006 | Waste/spoilage | Stock decreases with reason and audit history |
+| INV-007 | Negative stock boundary | Configured policy is enforced consistently in UI and API |
+| INV-008 | Duplicate receiving request | Idempotency prevents duplicate stock addition |
+| INV-009 | Concurrent stock mutation | No lost update or impossible negative balance |
+| INV-010 | Tenant/outlet isolation | Inventory cannot be read or mutated outside assigned scope |
+
+## Orders, payments and receipts
+
+| ID | Scenario | Expected result |
+|---|---|---|
+| ORD-001 | Create order with one item | Correct order, line item, price snapshot and state |
+| ORD-002 | Multiple items/quantities | Subtotal equals sum of captured line totals |
+| ORD-003 | Discount and tax | Totals match configured calculation rules and rounding |
+| ORD-004 | Duplicate submit/double click | One logical order/payment only |
+| ORD-005 | Refresh during submission | No duplicate order |
+| ORD-006 | Invalid/empty order | Rejected without partial records |
+| ORD-007 | Unauthorized discount | API rejects even if UI is bypassed |
+| ORD-008 | Order completion stock deduction | Inventory movements reconcile with recipe rules |
+| PAY-001 | Successful payment | Payment and order state transition persist atomically |
+| PAY-002 | Failed payment | No false paid status |
+| PAY-003 | Payment retry | Idempotent; no duplicate charge record |
+| RCP-001 | Receipt view/reprint | Correct order, totals, outlet and audit entry |
+| RCP-002 | Cross-outlet receipt | Denied unless actor has authorized scope |
+| RCP-003 | Historical receipt after menu price change | Original captured prices remain unchanged |
+| VOID-001 | Self-approval attempt | Rejected |
+| VOID-002 | Independent approval | Must require a distinct authorized approver and valid approval proof |
+| VOID-003 | Approval replay | Rejected atomically; order is not voided twice |
+
+## Finance, close-of-day and reports
+
+| ID | Scenario | Expected result |
+|---|---|---|
+| FIN-001 | Record expense | Correct outlet, category, amount, actor and audit record |
+| FIN-002 | Payment method totals | Reconcile with successful payment records |
+| FIN-003 | Cash reconciliation | Opening + cash sales - cash refunds/expenses = expected closing cash |
+| FIN-004 | Close business day | Closing totals reconcile with orders, payments and expenses |
+| FIN-005 | Reopen/correct closed day | Only permitted role and explicit audit trail |
+| REP-001 | Date-filtered report | Inclusive/exclusive date boundaries are correct |
+| REP-002 | CSV export | Escaping, UTF-8, BOM and formula-injection protection work |
+| REP-003 | Report role scope | Results respect role, tenant and outlet permissions |
+
+## Super Admin security and platform operations
+
+| ID | Scenario | Expected result |
+|---|---|---|
+| SA-001 | Super Admin login | Valid platform-admin identity required |
+| SA-002 | MFA challenge | Token is issued only after a real successful MFA verification |
+| SA-003 | Dashboard/POS token used on Super Admin API | Rejected |
+| SA-004 | Missing/invalid Super Admin token | 401 |
+| SA-005 | IP allowlist configured | Requests outside allowlist denied |
+| SA-006 | Platform tenant list | Only intended platform-wide data is returned |
+| SA-007 | Cross-tenant action | Explicit authorization and audit event required |
+| SA-008 | Privileged action audit | Actor, target, action and outcome recorded |
+| SA-009 | Browser session storage | Bearer credentials are not exposed in localStorage/sessionStorage |
+| SA-010 | Default credentials | No shipped/default master credentials or prefilled secret values |
+
+## Worker, Redis and resilience
+
+| ID | Scenario | Expected result |
+|---|---|---|
+| WRK-001 | Queue job success | Job completes and persisted outcome matches |
+| WRK-002 | Transient job failure | Retry policy runs without duplicate side effects |
+| WRK-003 | Permanent job failure | Job reaches failed/dead-letter state and is observable |
+| WRK-004 | Redis interruption | API/worker fails safely and recovers without corrupting state |
+| WRK-005 | Duplicate job delivery | Idempotency prevents duplicate business effects |
+| WRK-006 | Audit partition extender | Does not attempt partition creation against a non-partitioned table |
+| WRK-007 | Scheduled jobs | Timezone, schedule and tenant scope are correct |
+
+## Known release blockers observed during initial source review
+
+These are source-review findings, not yet runtime test results:
+
+1. Super Admin login page contains prefilled administrator credentials.
+2. Super Admin auth route hardcodes `totp_verified: true` into the issued token rather than proving MFA completion.
+3. Super Admin frontend stores the bearer token in `localStorage`.
+4. The worker previously logged partition-creation errors because `audit_logs` is not partitioned.
+5. The independent second-approver cancellation workflow and dashboard cancellation UI are not implemented.
+6. The current CI run failed on an unsupported ESLint suppression in the Brands page. The suppression was removed in a follow-up commit; a fresh CI run is still required.
+
+Do not mark any of these as passed until implementation and evidence support that conclusion.
