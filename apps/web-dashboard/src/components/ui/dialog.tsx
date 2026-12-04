@@ -33,7 +33,6 @@ export const DialogContent = React.forwardRef<HTMLDivElement, React.HTMLAttribut
     
     // Find Title and Description
     let title = 'Dialog';
-    let contentChildren: React.ReactNode[] = [];
     
     React.Children.forEach(children, (child) => {
       if (React.isValidElement(child) && child.type === DialogHeader) {
@@ -42,9 +41,7 @@ export const DialogContent = React.forwardRef<HTMLDivElement, React.HTMLAttribut
                title = (headerChild as React.ReactElement).props.children;
            }
         });
-        contentChildren.push(child);
       } else {
-        contentChildren.push(child);
       }
     });
 

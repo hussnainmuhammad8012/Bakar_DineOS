@@ -1,112 +1,163 @@
-# DINE OS — Multi-Tenant Restaurant POS SaaS (Pakistan)
+# DineOS
 
-An offline-first, multi-tenant SaaS POS platform for Pakistani restaurants. Supports three ownership architectures (single-owner, partnership, franchise), full inventory + recipe deduction, FBR/PRA fiscal compliance, own-fleet + third-party delivery, KDS + kitchen printers, and a super-admin control plane.
+**A multi-tenant restaurant operations platform for managing brands, branches, menus, inventory and day-to-day restaurant workflows.**
+
+DineOS is a TypeScript monorepo containing separate Business and Super Admin web portals, backend services, shared domain packages and client applications. The current portfolio release focuses on the browser-based restaurant operations experience and its supporting APIs.
+
+## Product
+
+### Business Portal
+The Business Portal provides restaurant teams with a shared workspace for operational management:
+
+- Tenant, brand and branch context
+- Role-aware dashboard and outlet navigation
+- Menu categories, items and variants
+- Raw-material catalogue and inventory operations
+- Stock receiving and adjustments
+- Recipes and bill-of-materials (BOM) definitions
+- Order monitoring, order details and receipts
+- Reports, exports, finance and audit areas
+
+### Super Admin Portal
+The platform administration portal contains areas for:
+
+- Client and business administration
+- Subscription plans and licenses
+- Platform dashboard and operational visibility
+- Fleet and device operations
+- Invoices and support tickets
+- Platform audit activity
+- Version and platform administration
+
+The availability of individual actions depends on implementation state, account permissions and tenant configuration. A visible screen should not be interpreted as proof that its complete business workflow has passed acceptance testing.
 
 ## Architecture
 
-- **Backend**: Node.js 20 + TypeScript + Fastify 4
-- **Desktop POS**: Electron 30 + React 18 + Vite
-- **Web Dashboard**: Next.js 14 (App Router)
-- **Mobile**: React Native 0.74 + Expo SDK 51
-- **Database**: PostgreSQL 16 (cloud) + SQLite/SQLCipher (local device)
-- **Cache / Queues**: Redis 7.2 + BullMQ 5
-- **ORM**: Drizzle ORM
-- **Validation**: Zod 3
-- **Monorepo**: pnpm workspaces + Turborepo
+| Layer | Technology |
+|---|---|
+| Web applications | Next.js 14, React 18, TypeScript |
+| Business API | Fastify 4, TypeScript |
+| Super Admin API | Fastify 4, TypeScript |
+| Database | PostgreSQL 16, Drizzle ORM |
+| Cache and background jobs | Redis 7, BullMQ |
+| Validation | Zod |
+| Monorepo | pnpm workspaces, Turborepo |
+| Testing | Vitest, Playwright |
 
-## Repository Structure
+### Repository structure
 
-```
+```text
 apps/
-  api/              # Tenant API (Fastify)
-  superadmin-api/   # Platform control plane (Fastify)
-  web-dashboard/    # Owner/manager web app (Next.js)
-  superadmin-web/   # Super-admin control panel (Next.js)
-  pos-desktop/      # Cashier POS (Electron + React)
-  kds-desktop/      # Kitchen Display System (Electron + React)
-  mobile/           # Owner/manager mobile (React Native + Expo)
-  worker/           # BullMQ background workers
+  api/                 Business API
+  worker/              Background job worker
+  web-dashboard/       Business Portal
+  superadmin-api/      Platform administration API
+  superadmin-web/      Super Admin Portal
+  e2e/                 Playwright browser tests
+  pos-desktop/         Desktop POS client
+  kds-desktop/         Kitchen display client
+  mobile/              Mobile client
+
 packages/
-  db/               # Drizzle schema + migrations + RLS
-  types/            # Shared TypeScript types
-  validators/       # Zod schemas for every API domain
-  auth/             # JWT, RBAC, PIN hashing, license-key crypto
-  sync-protocol/    # Sync envelope, ULID, HLC clock, conflict rules
-  tax-engine/       # GST, service charge, FBR/PRA adapters
-  recipe-engine/    # Inventory deduction, recipe resolution
-  reports-engine/   # SQL builders for 45+ reports
-  ui-pos/           # POS-optimized React components
-  ui-dashboard/     # Dashboard React components (Tailwind + Radix)
-  i18n/             # English + Urdu translations, RTL helpers
-  logger/           # Pino wrapper with tenant/device context
-  feature-flags/    # Feature flag evaluation
-  printer/          # node-thermal-printer wrapper, ESC/POS templates
-  websocket-events/ # Typed event names + payload schemas
-  config/           # ESLint, Prettier, tsconfig-base
-infra/
-  docker/           # Dockerfiles per service
-  compose/          # docker-compose.yml (dev)
-  caddy/            # Caddyfile
-  github-actions/   # Reusable workflow YAMLs
+  auth/                Authentication and token utilities
+  db/                  Database schema, migrations and tenant access
+  recipe-engine/       Recipe and ingredient domain logic
+  tax-engine/          Tax and order calculation logic
+  reports-engine/      Reporting definitions and query building
+  validators/          Shared request validation contracts
+
 docs/
-  adrs/             # Architecture Decision Records
-  runbooks/         # On-call procedures
-  api/              # OpenAPI 3.1 spec
-  legal/            # Legal document stubs
+  portfolio/           Portfolio and release documentation
+  testing/              Acceptance test register
 ```
 
-## Prerequisites
+## How the system fits together
 
-- Node.js 20 LTS (`nvm use` or `fnm use`)
-- pnpm 9 (`corepack enable && corepack prepare pnpm@9.4.0 --activate`)
-- Docker + Docker Compose (for local Postgres, Redis, MinIO)
+A client business operates within its tenant context and manages one or more restaurant branches. Authorized staff maintain menu and ingredient information, manage branch-level inventory, define recipes, record orders and review operational data. The platform separates restaurant operations from platform-level administration.
 
-## Setup
+## Run locally
+
+### Prerequisites
+
+- Node.js 20+
+- pnpm 9.4.0
+- Docker Desktop
+- PostgreSQL 16
+- Redis 7
+
+### Install
 
 ```bash
-# 1. Clone and install
-git clone <repo-url> pos-platform
-cd pos-platform
 corepack enable
+corepack prepare pnpm@9.4.0 --activate
 pnpm install
-
-# 2. Configure environment
-cp .env.example .env
-# Edit .env — at minimum set DATABASE_URL, REDIS_URL, JWT_* keys
-
-# 3. Start infrastructure
-cd infra/compose
-docker compose up -d postgres redis minio
-
-# 4. Run migrations
-pnpm --filter=@pos/db migrate
-
-# 5. Start all services in dev mode
-pnpm dev
-
-# Or start individual apps:
-pnpm --filter=api dev          # API on :4000
-pnpm --filter=web-dashboard dev # Dashboard on :3000
 ```
 
-## Development Commands
+### Configure environment
+
+Copy `.env.example` to `.env` and configure the local database, Redis, cookie and authentication settings required by the services.
+
+Never commit real credentials, tokens or production environment files.
+
+### Start infrastructure and migrate
 
 ```bash
-pnpm typecheck   # TypeScript check across all packages
-pnpm lint        # ESLint across all packages
-pnpm format      # Prettier format
-pnpm test        # Vitest unit tests
-pnpm build       # Production build (all packages)
+docker compose -f docker-compose.dev.yml up -d postgres redis
+pnpm db:migrate
 ```
 
-## Multi-Tenancy
+### Start the web stack
 
-All tenant data is isolated via PostgreSQL Row-Level Security (RLS). Every tenant-scoped query runs inside a transaction with `SET LOCAL app.current_tenant_id = '<uuid>'`. The `withTenant()` helper in `@pos/db` enforces this — no raw queries outside the wrapper.
+```bash
+pnpm dev:web
+```
 
-## Offline-First
+The development command starts the Business Portal, Super Admin Portal, both APIs and the background worker.
 
-Each POS device runs a local SQLCipher-encrypted SQLite database. A sync engine with Hybrid Logical Clocks (HLC) and idempotent push/pull handles synchronisation, including conflict resolution for up to 3-4 days of offline operation.
+| Service | Local URL |
+|---|---|
+| Business Portal | http://localhost:3000 |
+| Super Admin Portal | http://localhost:3001 |
+| Business API | http://localhost:4000 |
+| Super Admin API | http://localhost:4001 |
 
-## License
+## Quality and test commands
 
-Proprietary — Copyright © 2024 Royals Group. All rights reserved.
+```bash
+pnpm typecheck:web
+pnpm lint:web
+pnpm test:web
+pnpm build:web
+pnpm test:e2e
+```
+
+The Playwright suite uses already-running local services. It does not create, migrate or seed a test database. Authenticated workflow tests require the corresponding E2E environment variables and should run only against a dedicated test database.
+
+See:
+- [Acceptance test register](docs/testing/acceptance-test-register.md)
+- [E2E test guide](apps/e2e/README.md)
+- [Project understanding guide](docs/project-understanding-guide.md)
+
+## Verification status and known boundaries
+
+The current browser checks confirmed that the Recipes page loads, the branch inventory page loads and prompts the user to select a branch, and the Super Admin Audit page displays audit logs.
+
+The latest Playwright run passed four smoke tests and failed three authenticated page/workflow checks. Those failures have not been represented as passing or as proof of completed end-to-end business workflows.
+
+The following areas still require dedicated acceptance and security verification before production use:
+
+- Full tenant provisioning and branch setup across both portals
+- Complete inventory receiving, assignment and costing workflows
+- Recipe-to-stock deduction and reconciliation
+- Order and payment lifecycle
+- Report reconciliation against source transactions
+- Super Admin second-factor authentication and privileged access controls
+- Production deployment, secrets management and external integrations
+
+The Super Admin authentication implementation has a known MFA verification gap. It must not be treated as production-secure until that is corrected and independently tested.
+
+## Project
+
+Independently developed as a portfolio project by **Hussnain Muhammad**.
+
+**Proprietary.** All rights reserved. No license to copy, distribute, sublicense or commercially use this software is granted by making the repository visible.

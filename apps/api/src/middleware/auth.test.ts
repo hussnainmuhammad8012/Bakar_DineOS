@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import Fastify from 'fastify';
-import { registerAuthMiddleware } from './auth.ts';
+import { blockToken, registerAuthMiddleware } from './auth.ts';
 import * as authPkg from '@pos/auth';
 import * as redisModule from '../redis.ts';
 
@@ -80,6 +80,7 @@ describe('Auth Middleware', () => {
       tenant_id: 'tenant123',
       jti: 'jti123',
       ctx: 'dashboard',
+      token_type: 'access',
       // outlet_scope is missing intentionally
     } as any);
 
@@ -99,10 +100,11 @@ describe('Auth Middleware', () => {
     vi.mocked(authPkg.verifyAccessToken).mockReturnValue({
       sub: 'user123',
       tenant_id: 'tenant123',
-      outlet_scope: ['outletA'],
+      outlet_scope: ['00000000-0000-4000-8000-000000000001'],
       role_keys: ['admin'],
       jti: 'jti123',
       ctx: 'dashboard',
+      token_type: 'access',
     } as any);
 
     const mockRedisExists = vi.fn().mockResolvedValue(0); // 0 means not in blocklist
@@ -122,7 +124,7 @@ describe('Auth Middleware', () => {
     const parsed = JSON.parse(response.payload);
     expect(parsed.user.id).toBe('user123');
     expect(parsed.user.tenantId).toBe('tenant123');
-    expect(parsed.user.outletScope).toEqual(['outletA']);
+    expect(parsed.user.outletScope).toEqual(['00000000-0000-4000-8000-000000000001']);
     expect(mockRedisExists).toHaveBeenCalledWith('jwt:blocklist:jti123');
   });
 
@@ -130,9 +132,11 @@ describe('Auth Middleware', () => {
     vi.mocked(authPkg.verifyAccessToken).mockReturnValue({
       sub: 'user123',
       tenant_id: 'tenant123',
-      outlet_scope: ['outletA'],
+      outlet_scope: ['00000000-0000-4000-8000-000000000001'],
+      role_keys: ['admin'],
       jti: 'jti123',
       ctx: 'dashboard',
+      token_type: 'access',
     } as any);
 
     const mockRedisExists = vi.fn().mockResolvedValue(1); // 1 means blocked
@@ -150,5 +154,30 @@ describe('Auth Middleware', () => {
 
     expect(response.statusCode).toBe(401);
     expect(JSON.parse(response.payload).error.code).toBe('TOKEN_REVOKED');
+  });
+
+  it('atomically consumes a refresh token only once', async () => {
+    const mockRedisSet = vi.fn().mockResolvedValue('OK');
+    vi.mocked(redisModule.getRedis).mockReturnValue({
+      set: mockRedisSet,
+    } as any);
+
+    await expect(blockToken('refresh-jti', 120)).resolves.toBe(true);
+    expect(mockRedisSet).toHaveBeenCalledWith(
+      'jwt:blocklist:refresh-jti',
+      '1',
+      'EX',
+      120,
+      'NX',
+    );
+  });
+
+  it('rejects refresh-token consumption when another request already won', async () => {
+    const mockRedisSet = vi.fn().mockResolvedValue(null);
+    vi.mocked(redisModule.getRedis).mockReturnValue({
+      set: mockRedisSet,
+    } as any);
+
+    await expect(blockToken('refresh-jti', 120)).resolves.toBe(false);
   });
 });

@@ -15,6 +15,7 @@ import cookie from "@fastify/cookie";
 
 import { registerConventions } from "./middleware/conventions.ts";
 import { registerAuthMiddleware } from "./middleware/auth.ts";
+import { registerRoutePermissions } from "./middleware/route-permissions.ts";
 import { registerRateLimiting } from "./middleware/rate-limit.ts";
 import { registerSecurityHeaders } from "./middleware/security-headers.ts";
 import { registerCors } from "./middleware/cors.ts";
@@ -157,6 +158,7 @@ export const buildServer = async () => {
   // ─── Global conventions & auth middleware ─────────────────────────────────
   registerConventions(server);
   registerAuthMiddleware(server);
+  registerRoutePermissions(server);
   registerTenantGuard(server);
   registerLicenseGate(server);
   registerAuditorWriteBlock(server);

@@ -1,51 +1,45 @@
 import type { Metadata } from 'next';
-import { cookies } from 'next/headers';
+import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import OwnerDashboard from '@/components/dashboard/homes/OwnerDashboard';
-import ManagerDashboard from '@/components/dashboard/homes/ManagerDashboard';
-import AccountantDashboard from '@/components/dashboard/homes/AccountantDashboard';
-import BrandHQDashboard from '@/components/dashboard/homes/BrandHQDashboard';
-import AuditorDashboard from '@/components/dashboard/homes/AuditorDashboard';
-import StoreKeeperDashboard from '@/components/dashboard/homes/StoreKeeperDashboard';
 
-export const metadata: Metadata = { title: 'Dashboard — Dine-OS' };
+export const metadata: Metadata = { title: 'Dashboard — DineOS' };
 
-function decodeJwtPayload(token: string): Record<string, any> | null {
+export default function HomePage() {
+  const requestHeaders = headers();
+  const cookieHeader = requestHeaders.get('cookie') ?? '';
+  const hasAccessCookie = cookieHeader.split(';').some((part) =>
+    part.trim().startsWith('access_token='),
+  );
+
+  if (!hasAccessCookie) redirect('/login');
+
+  // These role claims are injected only after middleware has verified the
+  // dashboard-context JWT. Do not decode an unverified cookie in this page.
+  let roleKeys: string[] = [];
   try {
-    const base64 = token.split('.')[1];
-    if (!base64) return null;
-    const json = Buffer.from(base64, 'base64url').toString('utf-8');
-    return JSON.parse(json);
+    const parsed = JSON.parse(requestHeaders.get('x-role-keys') ?? '[]');
+    if (Array.isArray(parsed)) {
+      roleKeys = parsed.filter((role): role is string => typeof role === 'string');
+    }
   } catch {
-    return null;
+    redirect('/login');
   }
-}
 
-export default async function HomePage() {
-  const cookieStore = cookies();
-  const token = cookieStore.get('access_token')?.value;
-  if (!token) redirect('/login');
+  const roleLabels: Array<[string[], string]> = [
+    [['owner', 'admin'], 'Owner workspace'],
+    [['brand_hq', 'brand_manager'], 'Brand management'],
+    [['outlet_manager', 'manager'], 'Outlet management'],
+    [['accountant'], 'Finance workspace'],
+    [['auditor'], 'Audit workspace'],
+    [['store_keeper', 'inventory'], 'Inventory workspace'],
+  ];
 
-  const payload = decodeJwtPayload(token);
-  const roleKeys: string[] = payload?.role_keys ?? payload?.roles ?? [];
+  const roleLabel = roleLabels.find(([roles]) =>
+    roles.some((role) => roleKeys.includes(role)),
+  )?.[1];
 
-  if (roleKeys.includes('owner') || roleKeys.includes('admin')) {
-    return <OwnerDashboard token={token} />;
-  }
-  if (roleKeys.includes('brand_hq') || roleKeys.includes('brand_manager')) {
-    return <BrandHQDashboard token={token} />;
-  }
-  if (roleKeys.includes('outlet_manager') || roleKeys.includes('manager')) {
-    return <ManagerDashboard token={token} />;
-  }
-  if (roleKeys.includes('accountant')) {
-    return <AccountantDashboard token={token} />;
-  }
-  if (roleKeys.includes('auditor')) {
-    return <AuditorDashboard token={token} />;
-  }
-  if (roleKeys.includes('store_keeper') || roleKeys.includes('inventory')) {
-    return <StoreKeeperDashboard token={token} />;
-  }
-  return <OwnerDashboard token={token} />;
+  if (!roleLabel) redirect('/login');
+
+  return <OwnerDashboard roleLabel={roleLabel} />;
 }

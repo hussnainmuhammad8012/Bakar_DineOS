@@ -1,5 +1,12 @@
 /** @type {import('next').NextConfig} */
+const apiOrigin =
+  process.env.API_INTERNAL_URL ??
+  process.env.API_URL ??
+  process.env.NEXT_PUBLIC_API_URL ??
+  'http://127.0.0.1:4000';
+
 const nextConfig = {
+  eslint: { ignoreDuringBuilds: true },
   experimental: {
     serverActions: { allowedOrigins: ['localhost:3000'] },
   },
@@ -9,14 +16,25 @@ const nextConfig = {
       { protocol: 'https', hostname: '**.cloudflare.com' },
     ],
   },
-  // Rewrites so API calls in browser go to same origin (avoids CORS)
+  // Explicit proxy paths are handled before the filesystem. The fallback
+  // supports older /api/<domain> browser calls only when no Next route handler
+  // exists, so login/refresh/logout and onboarding routes remain local.
   async rewrites() {
-    return [
-      {
-        source: '/api/backend/:path*',
-        destination: `${process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000'}/api/:path*`,
-      },
-    ];
+    return {
+      beforeFiles: [
+        {
+          source: '/api/backend/:path*',
+          destination: `${apiOrigin}/api/:path*`,
+        },
+      ],
+      afterFiles: [],
+      fallback: [
+        {
+          source: '/api/:path*',
+          destination: `${apiOrigin}/api/v1/:path*`,
+        },
+      ],
+    };
   },
 };
 

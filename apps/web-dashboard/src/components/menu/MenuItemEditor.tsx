@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useMutation, useQueryClient, useQuery } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api-client';
-import { X, Save, Trash2, Camera, ChefHat } from 'lucide-react';
+import { X, Save, Trash2, ChefHat, Image as ImageIcon } from 'lucide-react';
 import { clsx } from 'clsx';
 import Link from 'next/link';
 
@@ -13,7 +13,6 @@ interface MenuItem {
   description: string | null;
   base_price: number;
   category_id: string;
-  tax_rate: number;
   image_url: string | null;
   is_active: boolean;
   sort_order?: number;
@@ -23,6 +22,16 @@ interface MenuItemEditorProps {
   item: MenuItem | null;
   categories: any[];
   onClose: () => void;
+}
+
+function isValidImageUrl(value: string | null | undefined): boolean {
+  if (!value) return true;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' || url.protocol === 'http:';
+  } catch {
+    return false;
+  }
 }
 
 export default function MenuItemEditor({ item, categories, onClose }: MenuItemEditorProps) {
@@ -47,7 +56,6 @@ export default function MenuItemEditor({ item, categories, onClose }: MenuItemEd
         description: item.description ?? '',
         base_price:  Number(item.base_price ?? 0),
         category_id: item.category_id,
-        tax_rate:    Number((item as any).tax_rate ?? 0),
         image_url:   item.image_url ?? null,
         is_active:   item.is_active ?? true,
         sort_order:  (item as any).sort_order ?? 0,
@@ -58,7 +66,6 @@ export default function MenuItemEditor({ item, categories, onClose }: MenuItemEd
         description: '',
         base_price:  0,
         category_id: categories[0]?.id ?? '',
-        tax_rate:    0,
         is_active:   true,
         sort_order:  0,
       });
@@ -74,7 +81,6 @@ export default function MenuItemEditor({ item, categories, onClose }: MenuItemEd
         name:        data.name,
         category_id: data.category_id,
         base_price:  Number(data.base_price ?? 0),
-        tax_rate:    Number(data.tax_rate ?? 0),
         is_active:   data.is_active ?? true,
         sort_order:  data.sort_order ?? 0,
         description: data.description || null,
@@ -90,9 +96,6 @@ export default function MenuItemEditor({ item, categories, onClose }: MenuItemEd
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['menu-items'] });
       onClose();
-    },
-    onError: (err: any) => {
-      console.error('Save menu item failed:', err?.message ?? err);
     },
   });
 
@@ -118,17 +121,30 @@ export default function MenuItemEditor({ item, categories, onClose }: MenuItemEd
       </div>
 
       <div className="flex-1 space-y-4 overflow-y-auto py-4 pr-1 scrollbar-thin">
-        {/* Image Placeholder */}
-        <div className="group relative flex h-32 w-full cursor-pointer items-center justify-center rounded-brand border-2 border-dashed border-slate-700 bg-slate-800/20 hover:border-brand-500/50">
+        <div className="flex h-32 w-full items-center justify-center overflow-hidden rounded-brand border border-slate-700 bg-slate-800/30">
           {formData.image_url ? (
-            <img src={formData.image_url} alt="Item" className="h-full w-full rounded-brand object-cover" />
+            <img src={formData.image_url} alt={formData.name || 'Menu item preview'} className="h-full w-full object-cover" />
           ) : (
-            <div className="text-center">
-              <Camera className="mx-auto h-6 w-6 text-slate-500" />
-              <p className="mt-1 text-xs text-slate-500">Upload Image</p>
+            <div className="text-center text-slate-500">
+              <ImageIcon className="mx-auto h-6 w-6" />
+              <p className="mt-1 text-xs">Add an image URL below to preview</p>
             </div>
           )}
         </div>
+        <div>
+          <label className="mb-1 block text-xs font-medium text-slate-400">Image URL</label>
+          <input
+            type="url"
+            className="input w-full"
+            placeholder="https://cdn.example.com/menu-item.jpg"
+            value={formData.image_url ?? ''}
+            onChange={(e) => setFormData({ ...formData, image_url: e.target.value || null })}
+          />
+        </div>
+
+        {!isValidImageUrl(formData.image_url) && (
+          <p role="alert" className="text-xs text-red-400">Enter a valid HTTP or HTTPS image URL.</p>
+        )}
 
         <div>
           <label className="mb-1 block text-xs font-medium text-slate-400">Name</label>
@@ -154,30 +170,16 @@ export default function MenuItemEditor({ item, categories, onClose }: MenuItemEd
           </select>
         </div>
 
-        <div className="grid grid-cols-2 gap-4">
-          <div>
-            <label className="mb-1 block text-xs font-medium text-slate-400">Base Price (PKR)</label>
-            <input
-              type="number"
-              min="0"
-              step="0.01"
-              className="input w-full"
-              value={formData.base_price ?? 0}
-              onChange={e => setFormData({ ...formData, base_price: Number(e.target.value) })}
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-medium text-slate-400">Tax Rate (%)</label>
-            <input
-              type="number"
-              min="0"
-              max="50"
-              step="0.1"
-              className="input w-full"
-              value={formData.tax_rate ?? 0}
-              onChange={e => setFormData({ ...formData, tax_rate: Number(e.target.value) })}
-            />
-          </div>
+        <div>
+          <label className="mb-1 block text-xs font-medium text-slate-400">Base Price (PKR)</label>
+          <input
+            type="number"
+            min="0"
+            step="0.01"
+            className="input w-full"
+            value={formData.base_price ?? 0}
+            onChange={e => setFormData({ ...formData, base_price: Number(e.target.value) })}
+          />
         </div>
 
         <div>
@@ -254,8 +256,13 @@ export default function MenuItemEditor({ item, categories, onClose }: MenuItemEd
         </div>
 
         {saveMutation.isError && (
-          <p className="rounded border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-400">
-            Failed to save — please try again.
+          <p role="alert" className="rounded border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-400">
+            Failed to save: {(saveMutation.error as Error).message}
+          </p>
+        )}
+        {deleteMutation.isError && (
+          <p role="alert" className="rounded border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-400">
+            Failed to delete: {(deleteMutation.error as Error).message}
           </p>
         )}
       </div>
@@ -269,6 +276,7 @@ export default function MenuItemEditor({ item, categories, onClose }: MenuItemEd
               }
             }}
             className="btn btn-ghost border-red-500/50 text-red-400 hover:bg-red-500/10"
+            disabled={deleteMutation.isPending}
             title="Delete Item"
           >
             <Trash2 className="h-4 w-4" />
@@ -276,7 +284,7 @@ export default function MenuItemEditor({ item, categories, onClose }: MenuItemEd
         )}
         <button
           onClick={() => saveMutation.mutate(formData)}
-          disabled={saveMutation.isPending || !formData.name}
+          disabled={saveMutation.isPending || !formData.name?.trim() || !formData.category_id || categories.length === 0 || Number(formData.base_price ?? 0) < 0 || !isValidImageUrl(formData.image_url)}
           className="btn btn-primary flex-1 gap-2"
         >
           {saveMutation.isPending ? (

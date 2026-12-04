@@ -113,8 +113,14 @@ export default async function ordersRoutes(fastify: FastifyInstance) {
   await registerReceiptReprintRoutes(fastify, {});
 
   // ── GET /api/v1/orders ──────────────────────────────────────────────────────
-  fastify.get("/", async (request: FastifyRequest) => {
+  fastify.get("/", async (request: FastifyRequest, reply) => {
     const { tenantId, id: userId, roleKeys, outletScope } = request.authUser;
+    const orderReadRoles = new Set([
+      "owner", "admin", "outlet_manager", "manager", "accountant", "auditor",
+    ]);
+    if (!roleKeys.some((role) => orderReadRoles.has(role))) {
+      return reply.code(403).send({ error: "FORBIDDEN" });
+    }
     const q = OrderQuerySchema.parse((request as any).query);
 
     // Map mobile aliases → DB enum values and validate against known enum
@@ -142,9 +148,13 @@ export default async function ordersRoutes(fastify: FastifyInstance) {
       outletScope,
       async (db) => {
         const rows = await db.execute(sql`
-        SELECT o.*, u.full_name as cashier_name
+        SELECT o.*, u.full_name as cashier_name, ft.name as table_name
         FROM orders o
         LEFT JOIN users u ON o.cashier_user_id = u.id
+        LEFT JOIN floor_tables ft
+          ON ft.id = o.table_id
+          AND ft.tenant_id = o.tenant_id
+          AND ft.outlet_id = o.outlet_id
         WHERE 1=1
           ${q.outlet_id ? sql`AND o.outlet_id = ${q.outlet_id}` : sql``}
           ${statusFilter}
@@ -393,22 +403,51 @@ export default async function ordersRoutes(fastify: FastifyInstance) {
   fastify.post("/voids/:id/approve", async (request: FastifyRequest, reply) => {
     const { tenantId, id: userId, roleKeys, outletScope } = request.authUser;
     const { id } = (request as any).params;
-    
+    const approverRoles = new Set(["owner", "admin", "outlet_manager", "manager"]);
+    if (!roleKeys.some((role) => approverRoles.has(role))) {
+      return reply.code(403).send({ error: "A manager role is required to approve a void request." });
+    }
+
     return withTenant(tenantId, userId, roleKeys[0] ?? "manager", outletScope, async (db) => {
-      // Find the void request
-      const voidReq = await db.execute(sql`SELECT * FROM voids WHERE id = ${id} AND tenant_id = ${tenantId} AND status = 'pending' LIMIT 1`);
+      // Lock the pending request so concurrent approvals cannot reverse payments twice.
+      const voidReq = await db.execute(sql`
+        SELECT * FROM voids
+        WHERE id = ${id} AND tenant_id = ${tenantId} AND status = 'pending'
+        LIMIT 1
+        FOR UPDATE
+      `);
       if (voidReq.rows.length === 0) return reply.code(404).send({ error: "Pending void request not found" });
       const reqRow = voidReq.rows[0] as any;
 
-      // Update order to voided
-      const voidResult = await db.execute(sql`
-        UPDATE orders SET status = 'voided', updated_at = now(), deleted_at = now(), deleted_by = ${userId}, deleted_reason = ${reqRow.reason}
-        WHERE id = ${reqRow.order_id} AND tenant_id = ${tenantId}
-      `);
-      if ((voidResult as any).rowCount !== 1) return reply.code(404).send({ error: "Order not found" });
+      // A requester must never approve their own destructive action.
+      if (reqRow.requested_by === userId) {
+        return reply.code(403).send({ error: "A different manager must approve this void request." });
+      }
 
-      // Update voids status
-      await db.execute(sql`UPDATE voids SET status = 'approved', approved_by = ${userId} WHERE id = ${id} AND tenant_id = ${tenantId}`);
+      // Update order to voided only if it has not already been voided.
+      const voidResult = await db.execute(sql`
+        UPDATE orders
+        SET status = 'voided', updated_at = now(), deleted_at = now(),
+            deleted_by = ${userId}, deleted_reason = ${reqRow.reason}
+        WHERE id = ${reqRow.order_id} AND tenant_id = ${tenantId}
+          AND status <> 'voided'
+      `);
+      if ((voidResult as any).rowCount !== 1) {
+        return reply.code(409).send({ error: "Order is no longer eligible for void approval." });
+      }
+
+      // The row lock plus pending-state predicate makes this transition single-use.
+      const approvalUpdate = await db.execute(sql`
+        UPDATE voids
+        SET status = 'approved', approved_by = ${userId}
+        WHERE id = ${id} AND tenant_id = ${tenantId} AND status = 'pending'
+      `);
+      if ((approvalUpdate as any).rowCount !== 1) {
+        // Throw so withTenant rolls back the preceding order update.
+        throw Object.assign(new Error("Void request has already been processed."), {
+          statusCode: 409,
+        });
+      }
 
       // Reverse payments
       const payments = await db.execute(sql`SELECT * FROM payments WHERE order_id = ${reqRow.order_id} AND tenant_id = ${tenantId} AND is_voided = FALSE`);
@@ -462,7 +501,13 @@ export default async function ordersRoutes(fastify: FastifyInstance) {
         // B-007: RLS on the connection already filters by tenant; the explicit
         // tenant_id check here is belt-and-braces defence in depth.
         const order = await db.execute(sql`
-        SELECT * FROM orders WHERE id = ${id} AND tenant_id = ${tenantId}
+        SELECT o.*, ft.name as table_name
+        FROM orders o
+        LEFT JOIN floor_tables ft
+          ON ft.id = o.table_id
+          AND ft.tenant_id = o.tenant_id
+          AND ft.outlet_id = o.outlet_id
+        WHERE o.id = ${id} AND o.tenant_id = ${tenantId}
       `);
         if (!order.rows[0]) return null;
 

@@ -8,7 +8,7 @@ import { Modal } from '@/components/ui/Modal';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { CreateTaxProfileSchema } from '@pos/validators/api/tax';
-import { z } from 'zod';
+import type { z } from 'zod';
 
 type TaxFormData = z.infer<typeof CreateTaxProfileSchema>;
 

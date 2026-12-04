@@ -73,10 +73,48 @@ export default function ReportsPage() {
     getCoreRowModel: getCoreRowModel(),
   });
 
+  const dateRangeInvalid = dateFrom > dateTo;
+
   const handleRun = () => {
-    if (reportKey) {
+    if (reportKey && !dateRangeInvalid) {
       executeMutation.mutate(reportKey);
     }
+  };
+
+  const handleDownload = () => {
+    if (!reportKey || reportRows.length === 0) return;
+
+    const keys: string[] = Array.from(
+      new Set<string>(
+        reportRows.flatMap((row: Record<string, unknown>) => Object.keys(row)),
+      ),
+    );
+    const escapeCsv = (value: unknown) => {
+      const raw = value !== null && typeof value === 'object'
+        ? JSON.stringify(value)
+        : String(value ?? '');
+      // Prevent exported text from being interpreted as a spreadsheet formula.
+      const safe = typeof value === 'string' && /^[\s]*[=+@-]/.test(raw)
+        ? `'${raw}`
+        : raw;
+      return `"${safe.replace(/"/g, '""')}"`;
+    };
+    const csv = [
+      keys.map(escapeCsv).join(','),
+      ...reportRows.map((row: Record<string, unknown>) =>
+        keys.map((key) => escapeCsv(row[key])).join(','),
+      ),
+    ].join('\r\n');
+
+    const blob = new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `dineos-${reportKey}-${dateFrom}-to-${dateTo}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   return (
@@ -160,7 +198,7 @@ export default function ReportsPage() {
               <div className="flex gap-2">
                 <button 
                   onClick={handleRun}
-                  disabled={!reportKey || executeMutation.isPending}
+                  disabled={!reportKey || executeMutation.isPending || dateRangeInvalid}
                   className="btn btn-primary h-9 px-5 gap-2 shadow-lg shadow-brand-500/20 font-bold text-xs"
                 >
                   {executeMutation.isPending ? (
@@ -170,13 +208,27 @@ export default function ReportsPage() {
                   )}
                   Execute
                 </button>
-                <button className="btn btn-outline h-9 border-slate-700 text-slate-300 px-3 hover:bg-slate-800">
+                <button
+                  onClick={handleDownload}
+                  disabled={!reportKey || reportRows.length === 0}
+                  title="Download the current report as CSV"
+                  className="btn btn-outline h-9 border-slate-700 text-slate-300 px-3 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
+                >
                   <Download className="h-4 w-4" />
                 </button>
               </div>
             </div>
           </div>
         </div>
+
+        {dateRangeInvalid && (
+          <p role="alert" className="text-xs text-red-400">The start date must be on or before the end date.</p>
+        )}
+        {executeMutation.isError && (
+          <p role="alert" className="text-xs text-red-400">
+            Report execution failed: {(executeMutation.error as Error).message}
+          </p>
+        )}
 
         {/* Results table */}
         <div className="card flex-1 overflow-hidden border-slate-700/60 bg-slate-900/50 shadow-2xl">

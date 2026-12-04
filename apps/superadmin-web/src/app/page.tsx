@@ -7,8 +7,8 @@ import { useRouter } from 'next/navigation';
 
 export default function SuperadminPage() {
   const [isHovered, setIsHovered] = useState(false);
-  const [email, setEmail] = useState('admin@dine-os.com');
-  const [password, setPassword] = useState('admin');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
@@ -106,7 +106,7 @@ export default function SuperadminPage() {
               <input 
                 type="email" 
                 className="glass-input" 
-                placeholder="admin@dine-os.com" 
+                placeholder="Enter your administrator email" 
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required

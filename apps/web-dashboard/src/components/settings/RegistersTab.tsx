@@ -8,7 +8,7 @@ import { Modal } from '@/components/ui/Modal';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { CreateRegisterSchema } from '@pos/validators/api/registers';
-import { z } from 'zod';
+import type { z } from 'zod';
 
 type RegisterFormData = z.infer<typeof CreateRegisterSchema>;
 

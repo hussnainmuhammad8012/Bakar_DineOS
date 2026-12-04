@@ -43,7 +43,6 @@ export default function LedgerPage() {
   useEffect(() => {
     if (selectedAccount) {
       // Mock Entries based on selection
-      let bal = 0;
       const mockEntries: LedgerEntry[] = [
         { id: '1', date: '2026-05-01', type: 'invoice', reference: 'INV-1001', debit: 0, credit: 50000, balance: 50000, notes: 'Monthly Supplies' },
         { id: '2', date: '2026-05-05', type: 'payment', reference: 'CHQ-889', debit: 20000, credit: 0, balance: 30000, notes: 'Partial Payment' },

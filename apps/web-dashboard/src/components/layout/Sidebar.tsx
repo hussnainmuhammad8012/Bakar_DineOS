@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import {
   LayoutDashboard, ShoppingCart, UtensilsCrossed, Users,
   BarChart3, Settings, PackageSearch, Shield, Star, MessageSquare,
-  ChevronLeft, ChefHat,
+  ChevronLeft, ChefHat, Building2, Wallet, ClipboardCheck, Tags,
 } from 'lucide-react';
 import { clsx } from 'clsx';
 import { useState } from 'react';
@@ -21,17 +21,21 @@ interface NavItem {
 }
 
 const navItems: NavItem[] = [
-  { href: '/',           icon: LayoutDashboard, label: 'Dashboard',    roles: ['owner','admin','outlet_manager','manager','accountant','auditor','store_keeper','inventory','brand_hq','brand_manager'] },
-  { href: '/orders',     icon: ShoppingCart,     label: 'Orders',       roles: ['owner','admin','outlet_manager','manager','brand_hq','brand_manager'] },
-  { href: '/menu',       icon: UtensilsCrossed,  label: 'Menu',         roles: ['owner','admin','outlet_manager','manager','brand_hq','brand_manager'] },
-  { href: '/recipes',    icon: ChefHat,          label: 'Recipes',      roles: ['owner','admin','outlet_manager','manager','brand_hq','brand_manager'] },
-  { href: '/users',      icon: Users,            label: 'Users',        roles: ['owner','admin','outlet_manager','manager'] },
-  { href: '/reports',    icon: BarChart3,        label: 'Reports',      roles: ['owner','admin','outlet_manager','manager','accountant','auditor','brand_hq','brand_manager'] },
-  { href: '/inventory',  icon: PackageSearch,    label: 'Inventory',    roles: ['owner','admin','outlet_manager','manager','store_keeper','inventory','brand_hq','brand_manager'] },
-  { href: '/compliance', icon: Shield,           label: 'Compliance',   roles: ['owner','admin','outlet_manager','manager','accountant','auditor'] },
-  { href: '/loyalty',    icon: Star,             label: 'Loyalty',      roles: ['owner','admin','brand_hq','brand_manager'] },
-  { href: '/reviews',    icon: MessageSquare,    label: 'Reviews',      roles: ['owner','admin','outlet_manager','manager','brand_hq','brand_manager'] },
-  { href: '/settings',   icon: Settings,         label: 'Settings',     roles: ['owner','admin','outlet_manager','manager','accountant','auditor','store_keeper','inventory','brand_hq','brand_manager'] },
+  { href: '/home',       icon: LayoutDashboard, label: 'Dashboard', roles: ['owner','admin','outlet_manager','manager','accountant','auditor','store_keeper','inventory','brand_hq','brand_manager'] },
+  { href: '/outlets',    icon: Building2,       label: 'Outlets',   roles: ['owner','admin','brand_hq','brand_manager'] },
+  { href: '/brands',     icon: Tags,             label: 'Brands',    roles: ['owner','admin','brand_hq','brand_manager'] },
+  { href: '/orders',     icon: ShoppingCart,    label: 'Orders',    roles: ['owner','admin','outlet_manager','manager','accountant','auditor'] },
+  { href: '/menu',       icon: UtensilsCrossed, label: 'Menu',      roles: ['owner','admin','outlet_manager','manager','brand_hq','brand_manager'] },
+  { href: '/recipes',    icon: ChefHat,         label: 'Recipes',   roles: ['owner','admin'] },
+  { href: '/users',      icon: Users,           label: 'Users',     roles: ['owner','admin','outlet_manager','manager'] },
+  { href: '/reports',    icon: BarChart3,       label: 'Reports',   roles: ['owner','admin','outlet_manager','manager','accountant','auditor','brand_hq','brand_manager'] },
+  { href: '/finance',    icon: Wallet,          label: 'Finance',   roles: ['owner','admin','accountant'] },
+  { href: '/audit',      icon: ClipboardCheck,  label: 'Audit',     roles: ['owner','admin','auditor'] },
+  { href: '/inventory',  icon: PackageSearch,   label: 'Inventory', roles: ['owner','admin','outlet_manager','manager','store_keeper','inventory','auditor'] },
+  { href: '/compliance', icon: Shield,          label: 'Compliance',roles: ['owner','admin','outlet_manager','manager','auditor'] },
+  { href: '/loyalty',    icon: Star,             label: 'Loyalty',   roles: ['owner','admin'] },
+  { href: '/reviews',    icon: MessageSquare,    label: 'Reviews',  roles: ['owner','admin','outlet_manager','manager'] },
+  { href: '/settings',   icon: Settings,         label: 'Settings', roles: ['owner','admin','outlet_manager','manager','accountant','auditor','store_keeper','inventory','brand_hq','brand_manager'] },
 ];
 
 function hasAnyRole(userRoles: string[], allowed: RoleKey[]): boolean {

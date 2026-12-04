@@ -1,0 +1,286 @@
+'use client';
+
+import { useMemo } from 'react';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { AlertCircle, Loader2, Printer, RefreshCw } from 'lucide-react';
+import { apiClient } from '@/lib/api-client';
+import { useAuthStore } from '@/store/auth';
+import { Modal } from '@/components/ui/Modal';
+
+type OrderItem = {
+  id?: string;
+  name: string;
+  qty: number | string;
+  unit_price_pkr: number | string;
+  line_total_pkr?: number | string;
+  total_pkr?: number | string;
+  special_instructions?: string | null;
+  modifiers?: Array<{ name: string; qty: number | string; unit_price_pkr: number | string }> | null;
+};
+
+type OrderDetail = {
+  id: string;
+  bill_number?: number | string | null;
+  status: string;
+  order_type: string;
+  created_at: string;
+  total_pkr: number | string;
+  subtotal_pkr?: number | string;
+  discount_pkr?: number | string;
+  gst_pkr?: number | string;
+  service_charge_pkr?: number | string;
+  customer_name?: string | null;
+  table_id?: string | null;
+  table_name?: string | null;
+  items: OrderItem[];
+};
+
+type ReprintResponse = {
+  success: boolean;
+  is_duplicate: boolean;
+  order: {
+    id: string;
+    bill_number?: number | string;
+    order_type: string;
+    customer_name?: string | null;
+    created_at: string;
+    subtotal_pkr: number | string;
+    discount_pkr: number | string;
+    gst_pkr: number | string;
+    service_charge_pkr: number | string;
+    total_pkr: number | string;
+  };
+  items: Array<{
+    name: string;
+    qty: number | string;
+    unit_price_pkr: number | string;
+    total_pkr: number | string;
+  }>;
+  payments: Array<{
+    method: string;
+    amount_pkr: number | string;
+    change_pkr?: number | string;
+  }>;
+};
+
+function money(value: number | string | null | undefined): string {
+  return Number(value ?? 0).toLocaleString('en-PK', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
+
+function safeText(value: unknown): string {
+  const entities: Record<string, string> = {
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;',
+  };
+  return String(value ?? '').replace(/[&<>"']/g, (character) =>
+    entities[character] ?? character,
+  );
+}
+
+function printDuplicateReceipt(receipt: ReprintResponse) {
+  const printWindow = window.open('', '_blank', 'width=420,height=720');
+  if (!printWindow) return;
+
+  const itemRows = receipt.items.map((item) => `
+    <tr>
+      <td>${safeText(item.name)}<small>${safeText(item.qty)} × ${money(item.unit_price_pkr)}</small></td>
+      <td class="amount">${money(item.total_pkr)}</td>
+    </tr>
+  `).join('');
+
+  const paymentRows = receipt.payments.map((payment) => `
+    <tr><td>${safeText(payment.method)}</td><td class="amount">${money(payment.amount_pkr)}</td></tr>
+  `).join('');
+
+  printWindow.document.write(`<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Duplicate receipt ${safeText(receipt.order.bill_number ?? receipt.order.id)}</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { width: 300px; margin: 0 auto; padding: 18px 10px; color: #111; font: 12px/1.45 Arial, sans-serif; }
+    h1 { margin: 0; text-align: center; font-size: 19px; letter-spacing: 1px; }
+    .duplicate { margin: 10px 0; border: 2px solid #111; padding: 5px; text-align: center; font-weight: 800; letter-spacing: 2px; }
+    .meta { text-align: center; margin: 8px 0 12px; }
+    .rule { border-top: 1px dashed #333; margin: 10px 0; }
+    table { width: 100%; border-collapse: collapse; }
+    td { padding: 4px 0; vertical-align: top; }
+    td small { display: block; color: #444; }
+    .amount { text-align: right; white-space: nowrap; }
+    .total { font-size: 15px; font-weight: 800; }
+    footer { margin-top: 18px; text-align: center; font-size: 10px; }
+    @media print { body { width: 100%; } }
+  </style>
+</head>
+<body>
+  <h1>DINEOS</h1>
+  <div class="duplicate">DUPLICATE RECEIPT</div>
+  <div class="meta">
+    <strong>Bill #${safeText(receipt.order.bill_number ?? receipt.order.id)}</strong><br />
+    ${safeText(receipt.order.order_type)}<br />
+    ${safeText(new Date(receipt.order.created_at).toLocaleString())}
+    ${receipt.order.customer_name ? `<br />Customer: ${safeText(receipt.order.customer_name)}` : ''}
+  </div>
+  <div class="rule"></div>
+  <table><tbody>${itemRows}</tbody></table>
+  <div class="rule"></div>
+  <table>
+    <tr><td>Subtotal</td><td class="amount">PKR ${money(receipt.order.subtotal_pkr)}</td></tr>
+    <tr><td>Discount</td><td class="amount">PKR ${money(receipt.order.discount_pkr)}</td></tr>
+    <tr><td>GST</td><td class="amount">PKR ${money(receipt.order.gst_pkr)}</td></tr>
+    <tr><td>Service charge</td><td class="amount">PKR ${money(receipt.order.service_charge_pkr)}</td></tr>
+    <tr class="total"><td>Total</td><td class="amount">PKR ${money(receipt.order.total_pkr)}</td></tr>
+  </table>
+  ${paymentRows ? `<div class="rule"></div><strong>Payments</strong><table><tbody>${paymentRows}</tbody></table>` : ''}
+  <footer>Duplicate copy generated by DineOS</footer>
+</body>
+</html>`);
+  printWindow.document.close();
+  printWindow.focus();
+  printWindow.print();
+}
+
+export default function OrderDetailsModal({
+  orderId,
+  onClose,
+}: {
+  orderId: string | null;
+  onClose: () => void;
+}) {
+  const roleKeys = useAuthStore((state) => state.user?.role_keys ?? []);
+  const canReprint = roleKeys.some((role) =>
+    ['owner', 'admin', 'outlet_manager', 'manager', 'cashier'].includes(role),
+  );
+
+  const { data: order, isLoading, isError, error, refetch } = useQuery({
+    queryKey: ['order-detail', orderId],
+    queryFn: () => apiClient.get<OrderDetail>(`/orders/${orderId}`),
+    enabled: Boolean(orderId),
+  });
+
+  const reprint = useMutation({
+    mutationFn: () =>
+      apiClient.post<ReprintResponse>(`/orders/${orderId}/reprint`, {
+        order_id: orderId,
+      }),
+  });
+
+  const itemCount = useMemo(
+    () => order?.items?.reduce((total, item) => total + Number(item.qty ?? 0), 0) ?? 0,
+    [order],
+  );
+
+  return (
+    <Modal isOpen={Boolean(orderId)} onClose={onClose} title="Order details" size="xl">
+      {isLoading ? (
+        <div className="flex items-center justify-center gap-3 py-16 text-sm text-slate-400">
+          <Loader2 className="h-5 w-5 animate-spin" /> Loading order details…
+        </div>
+      ) : isError || !order ? (
+        <div className="flex items-start gap-3 rounded-xl border border-red-500/20 bg-red-500/5 p-4 text-sm text-red-300">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <div className="flex-1">
+            <p>Could not load this order.</p>
+            <p className="mt-1 text-xs text-red-300/70">{(error as Error)?.message ?? 'Order not found.'}</p>
+            <button onClick={() => void refetch()} className="btn btn-sm btn-outline mt-3">Try again</button>
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-5">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="rounded-xl border border-slate-700/60 bg-slate-800/40 p-3">
+              <p className="text-[10px] uppercase tracking-wider text-slate-500">Bill number</p>
+              <p className="mt-1 font-mono text-sm text-slate-100">{order.bill_number ?? order.id}</p>
+            </div>
+            <div className="rounded-xl border border-slate-700/60 bg-slate-800/40 p-3">
+              <p className="text-[10px] uppercase tracking-wider text-slate-500">Status</p>
+              <p className="mt-1 text-sm font-semibold capitalize text-slate-100">{order.status}</p>
+            </div>
+            <div className="rounded-xl border border-slate-700/60 bg-slate-800/40 p-3">
+              <p className="text-[10px] uppercase tracking-wider text-slate-500">Order type</p>
+              <p className="mt-1 text-sm capitalize text-slate-100">{order.order_type?.replaceAll('_', ' ')}</p>
+            </div>
+            <div className="rounded-xl border border-slate-700/60 bg-slate-800/40 p-3">
+              <p className="text-[10px] uppercase tracking-wider text-slate-500">Table</p>
+              <p className="mt-1 text-sm text-slate-100">{order.table_name ?? 'Not assigned'}</p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-sm font-semibold text-slate-100">Items ({itemCount})</p>
+              <p className="text-xs text-slate-500">{new Date(order.created_at).toLocaleString()}</p>
+            </div>
+            {canReprint && (
+              <button
+                onClick={() => reprint.mutate()}
+                disabled={reprint.isPending}
+                className="btn btn-outline border-slate-700 text-slate-200"
+              >
+                {reprint.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+                Reprint receipt
+              </button>
+            )}
+          </div>
+
+          <div className="overflow-x-auto rounded-xl border border-slate-700/60">
+            <table className="data-table min-w-[520px]">
+              <thead><tr><th>Item</th><th className="text-right">Qty</th><th className="text-right">Unit price</th><th className="text-right">Total</th></tr></thead>
+              <tbody>
+                {(order.items ?? []).map((item, index) => (
+                  <tr key={item.id ?? index}>
+                    <td>
+                      <p className="font-medium text-slate-200">{item.name}</p>
+                      {item.special_instructions && <p className="mt-1 text-xs text-slate-500">{item.special_instructions}</p>}
+                    </td>
+                    <td className="text-right tabular-nums">{Number(item.qty).toLocaleString()}</td>
+                    <td className="text-right tabular-nums">PKR {money(item.unit_price_pkr)}</td>
+                    <td className="text-right tabular-nums">PKR {money(item.line_total_pkr ?? item.total_pkr)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="ml-auto max-w-sm space-y-2 rounded-xl border border-slate-700/60 bg-slate-800/30 p-4 text-sm">
+            <div className="flex justify-between text-slate-400"><span>Subtotal</span><span>PKR {money(order.subtotal_pkr)}</span></div>
+            <div className="flex justify-between text-slate-400"><span>Discount</span><span>PKR {money(order.discount_pkr)}</span></div>
+            <div className="flex justify-between text-slate-400"><span>GST</span><span>PKR {money(order.gst_pkr)}</span></div>
+            <div className="flex justify-between text-slate-400"><span>Service charge</span><span>PKR {money(order.service_charge_pkr)}</span></div>
+            <div className="flex justify-between border-t border-slate-700 pt-2 text-base font-bold text-slate-100"><span>Total</span><span>PKR {money(order.total_pkr)}</span></div>
+          </div>
+
+          {reprint.isError && (
+            <p role="alert" className="text-sm text-red-400">{(reprint.error as Error).message}</p>
+          )}
+
+          {reprint.data && (
+            <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <p className="text-sm font-semibold text-amber-200">Duplicate receipt prepared</p>
+                  <p className="mt-1 text-xs text-slate-400">This reprint has been recorded in the audit log.</p>
+                </div>
+                <button
+                  onClick={() => {
+                    if (reprint.data) printDuplicateReceipt(reprint.data);
+                  }}
+                  className="btn btn-primary"
+                >
+                  <Printer className="h-4 w-4" /> Print duplicate
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </Modal>
+  );
+}

@@ -29,7 +29,7 @@ export default function InventoryPage() {
     ? `/inventory/items?outlet_id=${outletId}`
     : '/inventory/items';
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, error } = useQuery({
     queryKey: ['inventory', 'stock', scope],
     queryFn: () => apiClient.get<{ data: any[] }>(itemsUrl),
   });
@@ -78,7 +78,19 @@ export default function InventoryPage() {
               : 'Tenant catalog — select a branch below to manage stock'}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="text-xs text-slate-500" htmlFor="inventory-outlet-scope">Stock scope</label>
+          <select
+            id="inventory-outlet-scope"
+            className="input h-9 min-w-[180px] border-slate-700/60 bg-slate-800/40 text-xs"
+            value={scope}
+            onChange={(event) => setScope(event.target.value)}
+          >
+            <option value="all">All assigned branches</option>
+            {outlets.map((outlet) => (
+              <option key={outlet.id} value={outlet.id}>{outlet.name}</option>
+            ))}
+          </select>
           <Link href="/inventory/branches" className="btn btn-outline border-slate-700/60 bg-slate-800/20 text-slate-300 flex items-center gap-1.5">
             <Building2 className="h-4 w-4" /> Branch Assignment
           </Link>
@@ -217,6 +229,12 @@ export default function InventoryPage() {
                     </div>
                   </td>
                 </tr>
+              ) : isError ? (
+                <tr>
+                  <td colSpan={8} className="py-16 text-center text-sm text-red-400">
+                    Could not load inventory: {(error as Error).message}
+                  </td>
+                </tr>
               ) : filteredItems.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="py-24 text-center">
@@ -289,7 +307,7 @@ export default function InventoryPage() {
                           {/* Edit — always visible */}
                           <button
                             onClick={() => setEditingItem(item)}
-                            className="btn btn-ghost btn-sm text-[10px] font-bold uppercase tracking-wider text-slate-400 hover:bg-slate-700/50 opacity-0 group-hover:opacity-100 transition-opacity"
+                            className="btn btn-ghost btn-sm text-[10px] font-bold uppercase tracking-wider text-slate-400 hover:bg-slate-700/50"
                           >
                             <Eye className="h-3 w-3 mr-1" /> Edit
                           </button>

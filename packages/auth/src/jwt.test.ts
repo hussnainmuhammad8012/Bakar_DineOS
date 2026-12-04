@@ -28,6 +28,7 @@ describe('JWT Utils', () => {
     expect(verified.sub).toBe('device-123');
     expect(verified.ctx).toBe('pos');
     expect(verified.aud).toBe('pos');
+    expect(verified.token_type).toBe('access');
   });
 
   it('signs and verifies a token successfully for Dashboard context', () => {
