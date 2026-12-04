@@ -1,148 +1,162 @@
 # DineOS
 
-**A multi-tenant restaurant operations platform for food businesses managing one or more branches.**
+**A multi-tenant restaurant operations platform for managing brands, branches, menus, inventory and day-to-day restaurant workflows.**
 
-DineOS brings platform administration and restaurant operations into one system. It is organized around two web portals:
+DineOS is a TypeScript monorepo containing separate Business and Super Admin web portals, backend services, shared domain packages and client applications. The current portfolio release focuses on the browser-based restaurant operations experience and its supporting APIs.
 
-- **Super Admin Portal:** manages the DineOS platform, client businesses, plans, licenses, invoices, support tickets, fleet operations and platform audit activity.
-- **Business Portal:** helps restaurant owners and staff manage brands, branches, menus, recipes, raw-material inventory, orders, payments, receipts and reports.
-
-> **Project status:** Active portfolio project. The repository contains a broad set of business modules and supporting services. Full cross-portal workflows, financial calculations, tenant boundaries and privileged Super Admin security still require end-to-end acceptance testing. See the [acceptance test register](docs/testing/acceptance-test-register.md).
-
-## Product overview
-
-### Super Admin Portal
-- Client/business account administration
-- Subscription plans and licenses
-- Platform dashboard and operational visibility
-- Fleet/device operations
-- Invoices and support tickets
-- Platform audit activity
-- Version and platform administration areas
+## Product
 
 ### Business Portal
+The Business Portal provides restaurant teams with a shared workspace for operational management:
+
 - Tenant, brand and branch context
-- Role-aware dashboards and outlet visibility
+- Role-aware dashboard and outlet navigation
 - Menu categories, items and variants
-- Recipes and ingredient definitions
-- Raw-material catalogue and inventory movements
-- Stock receiving, adjustments and purchasing-related operations
+- Raw-material catalogue and inventory operations
+- Stock receiving and adjustments
+- Recipes and bill-of-materials (BOM) definitions
 - Order monitoring, order details and receipts
-- Reports and CSV exports
-- Finance, approvals, audit and end-of-day areas
+- Reports, exports, finance and audit areas
 
-The exact availability of each action depends on implementation, user role, tenant configuration and release state. The acceptance register distinguishes existing screens from verified workflows.
+### Super Admin Portal
+The platform administration portal contains areas for:
 
-## How it fits together
+- Client and business administration
+- Subscription plans and licenses
+- Platform dashboard and operational visibility
+- Fleet and device operations
+- Invoices and support tickets
+- Platform audit activity
+- Version and platform administration
 
-A client business (tenant) uses DineOS to manage one or more restaurant branches. The business defines its menu, connects sellable items to recipes, tracks the ingredients held at each branch, records customer orders and payments, and reviews operational reports. Authorized users can access only the tenant and outlets permitted by their role.
+The availability of individual actions depends on implementation state, account permissions and tenant configuration. A visible screen should not be interpreted as proof that its complete business workflow has passed acceptance testing.
 
 ## Architecture
 
-- **Web portals:** Next.js 14, React 18 and TypeScript.
-- **Business API:** Fastify 4 and TypeScript for restaurant operations.
-- **Super Admin API:** a separate Fastify service for platform administration.
-- **Database:** PostgreSQL 16 with Drizzle ORM.
-- **Cache and background jobs:** Redis 7 and BullMQ.
-- **Validation:** Zod.
-- **Monorepo:** pnpm workspaces and Turborepo.
-- **Testing:** Vitest and Playwright.
+| Layer | Technology |
+|---|---|
+| Web applications | Next.js 14, React 18, TypeScript |
+| Business API | Fastify 4, TypeScript |
+| Super Admin API | Fastify 4, TypeScript |
+| Database | PostgreSQL 16, Drizzle ORM |
+| Cache and background jobs | Redis 7, BullMQ |
+| Validation | Zod |
+| Monorepo | pnpm workspaces, Turborepo |
+| Testing | Vitest, Playwright |
 
-### Main domain packages
-- packages/db: database schema, migrations and tenant-aware database access.
-- packages/auth: authentication and token utilities.
-- packages/recipe-engine: recipe and ingredient-related domain logic.
-- packages/tax-engine: tax and order calculation logic.
-- packages/reports-engine: report definitions and query building.
-- packages/validators: shared request validation contracts.
+### Repository structure
 
-### Repository layout
+```text
+apps/
+  api/                 Business API
+  worker/              Background job worker
+  web-dashboard/       Business Portal
+  superadmin-api/      Platform administration API
+  superadmin-web/      Super Admin Portal
+  e2e/                 Playwright browser tests
+  pos-desktop/         Desktop POS client
+  kds-desktop/         Kitchen display client
+  mobile/              Mobile client
 
-    apps/
-      api/                 Business API
-      worker/              Background job worker
-      web-dashboard/       Business Portal
-      superadmin-api/      Platform administration API
-      superadmin-web/      Super Admin Portal
-      e2e/                 Playwright browser tests
-      pos-desktop/         Desktop POS client
-      kds-desktop/         Kitchen display client
-      mobile/              Mobile client
-    packages/
-      auth/                Authentication utilities
-      db/                  Database schema and access
-      recipe-engine/       Recipe and ingredient logic
-      tax-engine/          Tax and order calculations
-      reports-engine/      Reporting logic
-      validators/          Shared validation
-    docs/
-      portfolio/           Portfolio and release notes
-      testing/              Acceptance test register
+packages/
+  auth/                Authentication and token utilities
+  db/                  Database schema, migrations and tenant access
+  recipe-engine/       Recipe and ingredient domain logic
+  tax-engine/          Tax and order calculation logic
+  reports-engine/      Reporting definitions and query building
+  validators/          Shared request validation contracts
 
-## Local development
+docs/
+  portfolio/           Portfolio and release documentation
+  testing/              Acceptance test register
+```
 
-### Requirements
+## How the system fits together
+
+A client business operates within its tenant context and manages one or more restaurant branches. Authorized staff maintain menu and ingredient information, manage branch-level inventory, define recipes, record orders and review operational data. The platform separates restaurant operations from platform-level administration.
+
+## Run locally
+
+### Prerequisites
+
 - Node.js 20+
 - pnpm 9.4.0
+- Docker Desktop
 - PostgreSQL 16
 - Redis 7
-- Docker Desktop (recommended)
 
-### Install dependencies
+### Install
 
-    corepack enable
-    corepack prepare pnpm@9.4.0 --activate
-    pnpm install
+```bash
+corepack enable
+corepack prepare pnpm@9.4.0 --activate
+pnpm install
+```
 
 ### Configure environment
 
-Copy .env.example to .env and configure local database, Redis, cookie and context-specific authentication settings. Never commit real credentials or share secret values.
+Copy `.env.example` to `.env` and configure the local database, Redis, cookie and authentication settings required by the services.
+
+Never commit real credentials, tokens or production environment files.
 
 ### Start infrastructure and migrate
 
-    docker compose -f docker-compose.dev.yml up -d postgres redis
-    pnpm db:migrate
+```bash
+docker compose -f docker-compose.dev.yml up -d postgres redis
+pnpm db:migrate
+```
 
-### Start the web applications and services
+### Start the web stack
 
-    pnpm dev:web
+```bash
+pnpm dev:web
+```
 
-The development command starts the Business Portal, Super Admin Portal, both APIs and the worker.
+The development command starts the Business Portal, Super Admin Portal, both APIs and the background worker.
 
-| Application | Local address |
+| Service | Local URL |
 |---|---|
 | Business Portal | http://localhost:3000 |
 | Super Admin Portal | http://localhost:3001 |
 | Business API | http://localhost:4000 |
 | Super Admin API | http://localhost:4001 |
 
-### Quality commands
+## Quality and test commands
 
-    pnpm typecheck:web
-    pnpm lint:web
-    pnpm test:web
-    pnpm build:web
-    pnpm test:e2e
+```bash
+pnpm typecheck:web
+pnpm lint:web
+pnpm test:web
+pnpm build:web
+pnpm test:e2e
+```
 
-The web quality scripts currently target the business API, worker, Business Portal and selected shared packages. They do not establish that the Super Admin applications have passed the same checks. Playwright uses already-running local services and does not create, migrate or seed a test database.
+The Playwright suite uses already-running local services. It does not create, migrate or seed a test database. Authenticated workflow tests require the corresponding E2E environment variables and should run only against a dedicated test database.
 
-## Testing and evidence
+See:
+- [Acceptance test register](docs/testing/acceptance-test-register.md)
+- [E2E test guide](apps/e2e/README.md)
+- [Project understanding guide](docs/project-understanding-guide.md)
 
-- [Acceptance test register](docs/testing/acceptance-test-register.md): scenarios, expected outcomes and execution status.
-- [Project understanding guide](docs/project-understanding-guide.md): plain-English explanation of the business, modules, architecture and interview talking points.
+## Verification status and known boundaries
 
-Current browser evidence is limited to API health and login-page smoke checks. Branch creation, recipe-to-stock deduction, purchasing, order/payment lifecycle and report reconciliation must be tested against a dedicated synthetic database before being described as verified.
+The current browser checks confirmed that the Recipes page loads, the branch inventory page loads and prompts the user to select a branch, and the Super Admin Audit page displays audit logs.
 
-## Known release boundaries
+The latest Playwright run passed four smoke tests and failed three authenticated page/workflow checks. Those failures have not been represented as passing or as proof of completed end-to-end business workflows.
 
-- Super Admin authentication has a source-reviewed MFA bypass and insecure secret fallback that must be fixed before real privileged use.
-- Full cross-portal tenant provisioning and branch setup need end-to-end verification.
-- Recipe-to-stock deduction, weighted-average costing, purchasing, order/payment lifecycle and report reconciliation need database-backed acceptance evidence.
-- The dashboard cancellation/second-approver flow was previously identified as incomplete.
-- Realtime, external tax/payment/delivery integrations and production deployment require their own configuration and validation.
-- A successful login-page smoke test is not proof of secure authentication or authorization.
+The following areas still require dedicated acceptance and security verification before production use:
 
-## Project ownership
+- Full tenant provisioning and branch setup across both portals
+- Complete inventory receiving, assignment and costing workflows
+- Recipe-to-stock deduction and reconciliation
+- Order and payment lifecycle
+- Report reconciliation against source transactions
+- Super Admin second-factor authentication and privileged access controls
+- Production deployment, secrets management and external integrations
+
+The Super Admin authentication implementation has a known MFA verification gap. It must not be treated as production-secure until that is corrected and independently tested.
+
+## Project
 
 Independently developed as a portfolio project by **Hussnain Muhammad**.
 
